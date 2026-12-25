@@ -1,11 +1,11 @@
-import { cima, economia, tarjetas, type Estado, type Evento, type NombreMazo } from '@soles/motor'
-import { Color, Euler, Matrix4, Quaternion, Vector3, type InstancedMesh, type MeshBasicMaterial, type SpriteMaterial } from 'three'
+import { cima, economia, propiedad, propiedadesDe, tarjetas, tieneGrupo, titulo, type Estado, type Evento, type NombreMazo } from '@soles/motor'
+import { Color, Euler, Matrix4, Quaternion, Vector3, type Group, type InstancedMesh, type MeshBasicMaterial, type SpriteMaterial } from 'three'
 import { colorDe, soles } from '../../comun/catalogo.ts'
 import type { Asiento } from '../../comun/contrato.ts'
 import {
   cercano, escalaRemate, exponer, poseCompra, poseRemate, postores, puestoRemate, TARIMA, tomaCasilla, tomaCompra, tomaGeneral, tomar, tomaRemate,
 } from './camara.ts'
-import { crearCarta, lectura, mover, sostener, tendida, voltear, volteada, type Pose } from './cartas.ts'
+import { crearCarta, crearDiptico, DIPTICO, lectura, MAZO, type Diptico, mover, sostener, tendida, voltear, volteada, type Pose } from './cartas.ts'
 import { detalleAlquiler, relatar } from './anuncios.ts'
 import { MEDIO_DADO, orientacionDado, tirarDados } from './dados.ts'
 import { APAGADA, ponerEstado, subirAlPodio } from './estado.ts'
@@ -313,7 +313,8 @@ async function repartir(m: Mundo, pagos: Pago[]): Promise<void> {
 // ───────────── Construcciones
 
 async function construccion(m: Mundo, casilla: number, nivel: number, antes: number): Promise<void> {
-  tomaCasilla(m, casilla, { zoom: 0.27, theta: 1.0, punto: enCasilla(casilla, 0.75, 0, 0.3) })
+  // Contrapicado, casi al ras: la obra se ve crecer
+  tomaCasilla(m, casilla, { zoom: nivel === 5 ? 0.21 : 0.24, theta: 1.16, phi: cercano(ubicar(casilla).theta + 0.3, m.toma.phi), punto: enCasilla(casilla, 0.8, 0, nivel === 5 ? 0.42 : 0.28), luz: 0.9 })
   await m.tiempo.espera(420)
   const quitar = async (pred: (c: Mundo['construcciones'][number]) => boolean, alto: number) => {
     const sel = m.construcciones.filter(c => c.casilla === casilla && pred(c))
@@ -355,6 +356,12 @@ async function construccion(m: Mundo, casilla: number, nivel: number, antes: num
 
 // ───────────── Cartas
 
+/** La carta sale de la pantalla hacia el lado de su dueño: en su celular aparece en el archivador. */
+const alCelular = (m: Mundo, g: Group, desde: () => Pose, jugador: string, alto: number, razon: number): Promise<void> => {
+  m.sonido.reproducir('tarjeta')
+  return mover(m, g, desde, () => m.presentar(alto, (m.lado(jugador) || 1) * 1.7, -0.15, razon, true), 560, 0.12)
+}
+
 /** La carta del mazo sale boca abajo, llega al frente y se voltea para que toda la mesa la lea. */
 async function sacarTarjeta(m: Mundo, mazo: NombreMazo, id: string, jugador: string): Promise<void> {
   const datos = tarjetas.get(id)
@@ -363,21 +370,20 @@ async function sacarTarjeta(m: Mundo, mazo: NombreMazo, id: string, jugador: str
   tomar(m, { punto: mesa.clone().setY(0.2), zoom: 0.5, theta: 0.8, phi: cercano(0, m.toma.phi), rapidez: 260 })
   m.alFrente(true)
   const c = await crearCarta(m, id, `dorso-${mazo}`)
-  const enMazo = (): Pose => ({ p: new Vector3(mesa.x, mesa.y + 0.2, mesa.z), q: tendida(false), s: 0.89 })
-  const alFrente = (): Pose => (m.parada() ? m.presentar(0.6, 0, 0.12) : m.presentar(0.78, 0, 0.04))
+  const enMazo = (): Pose => ({ p: new Vector3(mesa.x, mesa.y + 0.2, mesa.z), q: tendida(false), s: 0.84 })
+  const alFrente = (): Pose => (m.parada() ? m.presentar(0.6, 0, 0.12, MAZO) : m.presentar(0.66, 0, 0.06, MAZO))
   const deEspaldas = (): Pose => { const p = alFrente(); return { ...p, q: volteada(p.q) } }
   m.sonido.reproducir('tarjeta')
   await mover(m, c.grupo, enMazo, () => ({ p: new Vector3(mesa.x, 1.5, mesa.z), q: tendida(false, 0.15), s: 1.1 }), 420)
-  tomaGeneral(m)
+  tomar(m, { punto: new Vector3(0, 0.2, -0.6), zoom: 0.8, phi: cercano(0, m.toma.phi), rapidez: 340, luz: 0.5 })
   await mover(m, c.grupo, () => ({ p: new Vector3(mesa.x, 1.5, mesa.z), q: tendida(false, 0.15), s: 1.1 }), deEspaldas, 560, 0.3)
   m.sonido.reproducir('tension')
   await m.tiempo.anima(260, () => { const p = deEspaldas(); c.grupo.position.copy(p.p); c.grupo.quaternion.copy(p.q); c.grupo.scale.setScalar(p.s) })
   m.sonido.reproducir('tarjeta')
-  await voltear(m, c.grupo, alFrente, 620)
+  await voltear(m, c, alFrente, 560)
   await sostener(m, c.grupo, alFrente, lectura(datos.texto))
   // Las que se guardan vuelan a su dueño; las demás vuelven al mazo
-  const f = datos.efecto.tipo === 'salvoconducto' ? ficha(m, jugador) : undefined
-  if (f) await mover(m, c.grupo, alFrente, () => ({ p: f.pivote.position.clone().setY(0.7), q: m.presentar(0.5).q, s: 0.05 }), 620, 0.6)
+  if (datos.efecto.tipo === 'salvoconducto') await alCelular(m, c.grupo, alFrente, jugador, 0.4, MAZO)
   else await mover(m, c.grupo, alFrente, enMazo, 520, 0.4)
   c.soltar()
   m.alFrente(false)
@@ -400,7 +406,7 @@ async function volarTitulo(m: Mundo, casilla: number, de: string, para: string, 
   const a = puntoCuenta(m, de).setY(0.9), b = puntoCuenta(m, para).setY(0.9)
   const q = () => m.presentar(0.5).q
   m.sonido.reproducir('tarjeta')
-  await mover(m, c.grupo, () => ({ p: a, q: q(), s: 0.4 }), () => ({ p: b, q: q(), s: 0.4 }), 1050, 2.2, 1)
+  await mover(m, c.grupo, () => ({ p: a, q: q(), s: 0.8 }), () => ({ p: b, q: q(), s: 0.8 }), 1050, 2.2, 1)
   c.soltar()
 }
 
@@ -446,6 +452,52 @@ async function embestir(m: Mundo, id: string, lider: string | null, orden: strin
   await flotar(m, soles(monto), arriba.clone().add(new Vector3(1.55, 0.35, 0.2)), `#${colorDeJugador(asientos, id).getHexString()}`, colorDe(asientos.find(a => a.id === id)?.color ?? '').tinta, 820, 1.25)
 }
 
+// ───────────── Alquiler
+
+/** La postal se levanta de su casilla y se abre como un libro con el título del lugar. */
+async function levantar(m: Mundo, d: Diptico, casilla: number, pose: () => Pose): Promise<void> {
+  const suelo = (): Pose => ({ p: enCasilla(casilla, 0, 0, 0.2), q: tendida(true, ubicar(casilla).theta), s: 0.55 })
+  d.abrir(0)
+  m.sonido.reproducir('tarjeta')
+  await Promise.all([
+    mover(m, d.grupo, suelo, pose, 620, 0.35),
+    m.tiempo.espera(330).then(() => { m.sonido.reproducir('tarjeta'); return m.tiempo.anima(430, k => d.abrir(ease.entrada(k))) }),
+  ])
+}
+
+const filaCobrada = (e: Estado, casilla: number): number => {
+  const p = propiedad(casilla), t = titulo(e, casilla)
+  if (p.tipo !== 'predio') return Math.max(0, propiedadesDe(e, t.dueno ?? '').filter(x => x.tipo === p.tipo).length - 1)
+  return t.nivel > 0 ? t.nivel + 1 : t.dueno && tieneGrupo(e, t.dueno, p.grupo) ? 1 : 0
+}
+
+/** Alguien cayó en terreno ajeno: se ve de quién es, qué fila se cobra, y los billetes cruzan la mesa. Los montos chicos van en corto. */
+async function cobrarAlquiler(m: Mundo, ev: Pago, casilla: number, e: Estado): Promise<void> {
+  const anuncio = { tipo: 'cobro', de: ev.de, a: ev.a, casilla, monto: ev.monto, detalle: detalleAlquiler(e, casilla, ev.monto) } as const
+  if (ev.monto <= 50) {
+    m.anunciar(anuncio)
+    await pagar(m, ev.de, ev.a, ev.monto)
+    m.anunciar(null)
+    return
+  }
+  const grande = ev.monto >= 500
+  tomaCompra(m, casilla)
+  m.toma.luz = 0.45
+  m.alFrente(true)
+  const d = await crearDiptico(m, casilla)
+  const pose = (): Pose => (m.parada() ? m.presentar(0.34, 0, 0.6, DIPTICO) : m.presentar(0.6, -0.9, 0.06, DIPTICO))
+  await levantar(m, d, casilla, pose)
+  m.anunciar(anuncio)
+  m.sonido.reproducir(grande ? 'tension' : 'sello')
+  void d.marcar(filaCobrada(e, casilla))
+  await sostener(m, d.grupo, pose, grande ? 1500 : 1000)
+  await mover(m, d.grupo, pose, () => m.presentar(0.5, -0.9, -2.4, DIPTICO, true), 340)
+  d.soltar()
+  m.alFrente(false)
+  await pagar(m, ev.de, ev.a, ev.monto)
+  m.anunciar(null)
+}
+
 // ───────────── Eventos
 
 /** Reproduce la lista de eventos del motor, en fila; al terminar, la escena queda igual que `despues`. */
@@ -474,11 +526,7 @@ export async function animarEventos(m: Mundo, eventos: Evento[], despues: Estado
     await exponer(m, f.casilla, poseCompra(m))
     const x = m.expuesta
     if (x) {
-      const suelo = (): Pose => ({ p: enCasilla(f.casilla, 0, 0, 0.3), q: tendida(false, ubicar(f.casilla).theta), s: 0.6 })
-      const atras = (): Pose => { const p = x.pose(); return { ...p, q: volteada(p.q) } }
-      m.sonido.reproducir('tarjeta')
-      await mover(m, x.carta.grupo, suelo, atras, 560, 0.6)
-      await voltear(m, x.carta.grupo, x.pose, 560)
+      await levantar(m, x.carta, f.casilla, x.pose)
     }
   }
   ponerEstado(m, despues, asientos)
@@ -509,6 +557,8 @@ async function manejar(m: Mundo, ev: Evento, asientos: Asiento[], despues: Estad
       m.anillo.position.set(f.pivote.position.x, Y_SUPERFICIE + 0.012, f.pivote.position.z)
       tomaCasilla(m, f.casilla, { zoom: 0.44, theta: 0.95, rapidez: 230 })
       m.anunciar({ tipo: 'turno', jugador: ev.jugador })
+      const tono = m.filete.color.clone(), suyo = colorDeJugador(asientos, ev.jugador)
+      void m.tiempo.anima(700, k => { m.filete.color.lerpColors(tono, suyo, k) })
       await m.tiempo.espera(420)
       m.sonido.reproducir('zumbido', 0.4)
       await brincar(m, f, f.pivote.position.clone(), f.pivote.rotation.y, f.cuerpo.scale.x, 520, 0.55, 1)
@@ -560,8 +610,9 @@ async function manejar(m: Mundo, ev: Evento, asientos: Asiento[], despues: Estad
       tomaCasilla(m, ev.desde, { zoom: 0.4 })
       m.sonido.reproducir('tension')
       await flotar(m, '¡Alto!', f.pivote.position.clone().setY(1.4), '#2f6be0', '#ffffff', 800)
-      tomaCasilla(m, 9, { zoom: 0.4, rapidez: 380 })
-      await saltarA(m, ev.jugador, 9, 1100, 2.6, 2)
+      tomaCasilla(m, 9, { zoom: 0.36, theta: 1.02, rapidez: 380, luz: 0.6 })
+      void m.tiempo.anima(2300, k => { m.sirena = k < 1 ? 0.75 * Math.sin(k * Math.PI) : 0 })
+      await saltarA(m, ev.jugador, 9, 1000, 2.6, 2)
       m.rejas.visible = true
       const base = enCasilla(9, 0, 0)
       let sono = false
@@ -583,8 +634,10 @@ async function manejar(m: Mundo, ev: Evento, asientos: Asiento[], despues: Estad
     }
     case 'tarjeta': return sacarTarjeta(m, ev.mazo, ev.tarjeta, ev.jugador)
     case 'dinero': {
-      if (ev.monto > 0) await pagar(m, ev.de, ev.a, ev.monto)
-      return
+      if (ev.monto <= 0) return
+      const donde = ficha(m, ev.de)?.casilla
+      if (ev.motivo === 'alquiler' && donde !== undefined && despues.titulos[donde]?.dueno === ev.a) return cobrarAlquiler(m, ev, donde, despues)
+      return pagar(m, ev.de, ev.a, ev.monto)
     }
     case 'propiedad': {
       if (ev.a === null) {
@@ -596,14 +649,14 @@ async function manejar(m: Mundo, ev: Evento, asientos: Asiento[], despues: Estad
       if (ev.de === null) {
         // Compra: la carta que estaba a la vista se la lleva su nuevo dueño
         const vista = m.expuesta?.casilla === ev.casilla ? m.expuesta : null
-        const c = vista?.carta ?? await crearCarta(m, `titulo-${ev.casilla}`, 'dorso-titulo')
+        const c = vista?.carta ?? await crearDiptico(m, ev.casilla)
         const desde = vista?.pose ?? poseCompra(m)
         m.expuesta = null
         tomaCompra(m, ev.casilla)
-        const f = ficha(m, ev.a)
         await sostener(m, c.grupo, desde, vista ? 120 : 700)
-        m.sonido.reproducir('tarjeta')
-        await mover(m, c.grupo, desde, () => ({ p: (f?.pivote.position ?? enCasilla(ev.casilla, 0, 0)).clone().setY(0.8), q: m.presentar(0.5).q, s: 0.06 }), 620, 0.5, 1)
+        // Se cierra como un libro y sale hacia el celular de quien la compró
+        await m.tiempo.anima(260, k => { const p = desde(); c.grupo.position.copy(p.p); c.grupo.quaternion.copy(p.q); c.grupo.scale.setScalar(p.s); c.abrir(1 - ease.suave(k)) })
+        await alCelular(m, c.grupo, desde, ev.a, 0.34, DIPTICO)
         c.soltar()
         tomaCasilla(m, ev.casilla, { zoom: 0.32 })
         const col = colorDe(asientos.find(a => a.id === ev.a)?.color ?? '')

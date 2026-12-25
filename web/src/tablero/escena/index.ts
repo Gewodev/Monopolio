@@ -64,6 +64,7 @@ const CALIDADES = {
   baja: { pixel: 1, sombra: 512 },
 } as const
 type Nivel = keyof typeof CALIDADES
+const LAMPARA = new Color('#ffe9cb'), AZUL = new Color('#3f6bff'), ROJA = new Color('#ff3b3b')
 
 /** Crea la escena 3D del tablero dentro de `contenedor`. Las órdenes que llegan antes de estar lista se guardan. */
 export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): Escena {
@@ -78,13 +79,13 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
   contenedor.appendChild(renderer.domElement)
 
   const scene = new Scene()
-  scene.background = new Color('#130c08')
+  scene.background = new Color('#0d0a12')
   scene.environment = crearEntorno(renderer)
-  scene.environmentIntensity = 0.68
+  scene.environmentIntensity = 0.62
 
-  // Luz de día que entra por una ventana, a la izquierda y arriba
-  const relleno = new HemisphereLight('#f4f8ff', '#a88d74', 0.7)
-  const sol = new DirectionalLight('#fff4e6', 2.0)
+  // Mesa de noche: una lámpara cálida arriba a la izquierda y un relleno frío
+  const relleno = new HemisphereLight('#dfe6ff', '#8d7461', 0.55)
+  const sol = new DirectionalLight('#ffe9cb', 2.3)
   sol.position.set(-6.5, 11, 3.5)
   sol.target.position.set(0, 0, 0)
   sol.castShadow = true
@@ -96,7 +97,7 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
   sol.shadow.bias = -0.0004
   sol.shadow.normalBias = 0.02
   sol.shadow.radius = 3
-  const contraluz = new DirectionalLight('#cfe0ff', 0.5)
+  const contraluz = new DirectionalLight('#aebfff', 0.45)
   contraluz.position.set(8, 5, -6)
   scene.add(relleno, sol, sol.target, contraluz)
 
@@ -129,6 +130,7 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
   let zoom = 1
   let phi = 0
   let dx = 0, dy = 0
+  let luz = 1, sirena = false
   /** Giro que el usuario le da a la mesa arrastrando; vuelve solo. */
   let paseo = { phi: 0, theta: 0, hasta: 0 }
   let tocada: number | null = null
@@ -241,8 +243,8 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
 
     // Cámara: persigue la toma pedida con suavidad, sea cual sea la velocidad de cuadros
     encuadrar()
-    if (exhibidos) m.toma.phi += dt * 0.00006
     const t = m.toma
+    t.phi += (dt / 1000) * t.orbita
     const k = 1 - Math.exp(-(dt * Math.max(1, tiempo.velocidad)) / t.rapidez)
     const objetivo = t.sigue ? t.sigue() : t.punto
     const quieta = paseo.hasta < ahora
@@ -254,6 +256,15 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
     phi = lerp(phi, t.phi, k)
     dx = lerp(dx, t.dx, k)
     dy = lerp(dy, t.dy, k)
+    if (Math.abs(luz - t.luz) > 0.004 || m.sirena > 0 || sirena) {
+      luz = lerp(luz, t.luz, k)
+      sol.intensity = 2.3 * luz
+      relleno.intensity = 0.55 * luz
+      scene.environmentIntensity = 0.62 * luz
+      sirena = m.sirena > 0
+      sol.color.copy(LAMPARA).lerp(Math.sin(ahora / 190) > 0 ? AZUL : ROJA, m.sirena)
+      sucio = true
+    }
     const th = Math.min(1.25, Math.max(0.05, theta + paseo.theta)), fi = phi + paseo.phi
     const d = distancia * zoom
     camara.position.set(mirar.x + Math.sin(fi) * Math.sin(th) * d, mirar.y + Math.cos(th) * d, mirar.z + Math.cos(fi) * Math.sin(th) * d)
@@ -269,7 +280,7 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
       g.position.copy(p.p)
       g.quaternion.copy(p.q)
       g.scale.setScalar(p.s)
-      g.rotateY(Math.sin(ahora / 900) * 0.06)
+      g.rotateY(Math.sin(ahora / 1100) * 0.035)
     }
 
     // Anillo de turno y resaltados laten
@@ -373,7 +384,7 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
       f.pivote.rotation.y = p.giro
       f.cuerpo.scale.setScalar(p.escala)
     }
-    Object.assign(m.toma, { punto: new Vector3(0, 0, 0), zoom: 0.8, theta: 0.86, dx: camara.aspect > 1 ? 0.1 : 0, dy: 0, sigue: null, rapidez: 700 })
+    Object.assign(m.toma, { punto: new Vector3(0, 0, 0), zoom: 0.8, theta: 0.86, dx: camara.aspect > 1 ? 0.1 : 0, dy: 0, sigue: null, rapidez: 700, luz: 1, orbita: 0.06 })
   }
 
   let cola: Promise<void> = Promise.resolve()
@@ -394,12 +405,15 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
       gestos.delete(id)
       return { lado: lado(id), fuerza: g?.fuerza ?? 0.4 + Math.random() * 0.25, angulo: g?.angulo ?? (Math.random() - 0.5) * 16 }
     }
-    m.presentar = (alto, x = 0, y = 0) => {
+    m.presentar = (alto, x = 0, y = 0, razon = 1.6, libre = false) => {
       const lejos = Math.min(7, camara.position.distanceTo(mirar) * 0.45)
+      const a = Math.min(alto, (0.92 * camara.aspect) / razon), mx = 1 - (a * razon) / camara.aspect - 0.05, my = 1 - a - 0.05
+      if (!libre) { x = Math.max(-mx, Math.min(mx, x)); y = Math.max(-my, Math.min(my, y)) }
       dir.set(x, y, 0.5).unproject(camara).sub(camara.position).normalize()
       const visible = 2 * lejos * Math.tan((FOV / 2) * (Math.PI / 180))
-      const s = Math.min(alto * visible, (0.92 * visible * camara.aspect) / 1.5)
-      return { p: camara.position.clone().addScaledVector(dir, lejos), q: camara.quaternion.clone(), s }
+      // La distancia se mide sobre el eje de la cámara: la carta mide lo mismo en el centro que en un costado
+      const eje = camara.getWorldDirection(new Vector3()).dot(dir)
+      return { p: camara.position.clone().addScaledVector(dir, lejos / eje), q: camara.quaternion.clone(), s: a * visible }
     }
     scene.add(m.raiz)
     if (pendiente) ponerEstado(m, pendiente.estado, pendiente.asientos)

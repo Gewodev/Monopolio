@@ -1,6 +1,6 @@
 import { cima, type Estado, type FaseSubasta } from '@soles/motor'
 import { Vector3 } from 'three'
-import { crearCarta, type Pose } from './cartas.ts'
+import { crearDiptico, DIPTICO, type Pose } from './cartas.ts'
 import { ubicar, Y_MAPA, type Mundo, type Toma } from './mundo.ts'
 
 const VUELTA = Math.PI * 2
@@ -10,7 +10,7 @@ export function cercano(angulo: number, actual: number): number {
 }
 
 export function tomar(m: Mundo, t: Partial<Toma>): void {
-  Object.assign(m.toma, { dx: 0, dy: 0, theta: null, sigue: null, rapidez: 260 }, t)
+  Object.assign(m.toma, { dx: 0, dy: 0, theta: null, sigue: null, rapidez: 260, luz: 1, orbita: 0 }, t)
 }
 export const tomaGeneral = (m: Mundo, rapidez = 340): void => tomar(m, { punto: new Vector3(), zoom: 1, phi: cercano(0, m.toma.phi), rapidez })
 
@@ -37,14 +37,14 @@ export const escalaRemate = (n: number): number => (n > 6 ? 0.86 : n > 4 ? 0.98 
 /** Postores en el orden de la mesa, para que nadie salte de sitio entre pujas. */
 export const postores = (e: Estado, f: FaseSubasta): string[] => e.jugadores.filter(j => f.enPie.includes(j.id)).map(j => j.id)
 
-export const poseCompra = (m: Mundo) => (): Pose => (m.parada() ? m.presentar(0.36, 0, 0.42) : m.presentar(0.60, -0.40, 0.16))
-export const poseRemate = (m: Mundo) => (): Pose => (m.parada() ? m.presentar(0.30, 0, 0.46) : m.presentar(0.40, 0, 0.52))
+export const poseCompra = (m: Mundo) => (): Pose => (m.parada() ? m.presentar(0.36, 0, 0.42, DIPTICO) : m.presentar(0.62, -0.9, 0.08, DIPTICO))
+export const poseRemate = (m: Mundo) => (): Pose => (m.parada() ? m.presentar(0.26, 0, 0.62, DIPTICO) : m.presentar(0.40, -0.42, 0.9, DIPTICO))
 
 export function tomaCompra(m: Mundo, casilla: number): void {
-  tomaCasilla(m, casilla, m.parada() ? { zoom: 0.42, dy: 0.14, theta: 0.92 } : { zoom: 0.36, dx: 0.23, dy: 0.02, theta: 0.98 })
+  tomaCasilla(m, casilla, m.parada() ? { zoom: 0.42, dy: 0.14, theta: 0.92, luz: 0.62 } : { zoom: 0.36, dx: 0.27, dy: 0.02, theta: 0.98, luz: 0.62 })
 }
 export function tomaRemate(m: Mundo): void {
-  tomar(m, { punto: new Vector3(0, 0.5, 1.0), zoom: m.parada() ? 0.62 : 0.50, theta: 0.98, phi: cercano(0, m.toma.phi), dy: 0.17, rapidez: 320 })
+  tomar(m, { punto: new Vector3(0, 0.5, 1.0), zoom: m.parada() ? 0.62 : 0.50, theta: 0.98, phi: cercano(0, m.toma.phi), dx: m.parada() ? 0 : -0.13, dy: m.parada() ? 0.02 : 0.15, rapidez: 320, luz: 0.85 })
 }
 
 /** Deja una carta a la vista (o la quita). Mientras está, la escena la mantiene frente a la cámara. */
@@ -57,7 +57,7 @@ export async function exponer(m: Mundo, casilla: number | null, pose?: () => Pos
   m.expuesta = null
   m.alFrente(casilla !== null)
   if (casilla === null || !pose) return
-  const carta = await crearCarta(m, `titulo-${casilla}`, 'dorso-titulo')
+  const carta = await crearDiptico(m, casilla)
   if (m.expuesta) carta.soltar()
   else m.expuesta = { carta, casilla, pose }
 }

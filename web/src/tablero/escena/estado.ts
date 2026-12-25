@@ -89,6 +89,8 @@ export function ponerEstado(m: Mundo, e: Estado, asientos: Asiento[]): void {
     m.anillo.position.set(ft.pivote.position.x, Y_SUPERFICIE + 0.012, ft.pivote.position.z)
   }
 
+  if (turno) m.filete.color.set(color(turno.id))
+  m.sirena = 0
   m.martillo.visible = m.sobre.visible = false
   if (f.tipo !== 'fin') {
     m.podio.visible = false
