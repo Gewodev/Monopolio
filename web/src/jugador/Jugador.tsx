@@ -217,6 +217,7 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
   const quien = esperando.find(id => id !== yo) ?? vista.jugadores[vista.turno]?.id ?? yo
   const miTurno = esperando.includes(yo)
   const estado = !jugador?.activo ? 'Fuera de la partida' : miTurno ? 'Es tu turno' : jugador.comisaria !== null ? 'En la Comisaría' : 'Esperas tu turno'
+  const avisoVisto = paso || (escenaAbierta && aviso?.deFondo) ? null : aviso
   const tapado = escenaAbierta || !!paso || !!carta || !!obra || tratando || capa !== null
 
   return (
@@ -256,7 +257,7 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
       {carta && <CartaAbierta {...carta} vista={vista} opciones={opciones} yo={yo} asientos={info.asientos} ocupado={enviando} jugar={jugar} cambiar={id => setCarta({ ...carta, id })} alCerrar={() => setCarta(null)} />}
       {paso && <VerPaso key={paso.id} paso={paso} asientos={info.asientos} efectivo={visto} alSeguir={() => setPasos(prev => prev.slice(1))} />}
       <Vuelos items={vuelos} />
-      <p class={`aviso${aviso && !paso ? ` ${aviso.tono}` : ' nada'}`} role="status" aria-live="polite">{paso ? '' : aviso?.texto}</p>
+      <p class={`aviso${avisoVisto ? ` ${avisoVisto.tono}` : ' nada'}${escenaAbierta || tratando || obra ? ' en-alto' : ''}`} role="status" aria-live="polite">{avisoVisto?.texto}</p>
       {info.pausada && <div class="pausa" role="alert"><Anfitrion pose="piensa" quien="ella" /><h2>Partida en pausa</h2><p>Sigue cuando la reanuden en la pantalla grande.</p></div>}
     </main>
   )

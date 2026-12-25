@@ -58,7 +58,7 @@ export function Lomo({ id, vista, clase = '', elegida, alTocar, dato }: {
   id: number; vista: Vista; clase?: string; elegida?: boolean; alTocar?: (() => void) | undefined; dato?: ComponentChildren
 }) {
   const t = titulo(vista, id), s = serieDe(id)
-  const cuerpo = <><img src={foto(id, true)} alt="" loading="lazy" /><b>{lugar(id)}</b><Obras nivel={t.nivel} /><span>{dato ?? (t.hipotecada ? 'Hipotecada' : cobraHoy(vista, id))}</span></>
+  const cuerpo = <><img src={foto(id, true)} alt="" /><b>{lugar(id)}</b><Obras nivel={t.nivel} /><span>{dato ?? (t.hipotecada ? 'Hipotecada' : cobraHoy(vista, id))}</span></>
   const props = { class: `lomo ${clase}${t.hipotecada ? ' hipotecada' : ''}${elegida ? ' elegida' : ''}`, style: { '--g': s.color, '--gt': s.tinta } }
   return alTocar ? <button type="button" {...props} aria-pressed={elegida} onClick={alTocar}>{cuerpo}</button> : <span {...props}>{cuerpo}</span>
 }
