@@ -103,7 +103,7 @@ export function Entrada({ mesa, info }: { mesa: MesaCelular; info: InfoSala }) {
       <footer>
         <button class="boton accion principal" type="submit" disabled={!!falta || ocupado}>{ocupado ? 'Entrando' : falta ?? 'Sentarme a jugar'}</button>
         {info.etapa === 'jugando' && <button class="enlace" type="button" onClick={() => setVolver(true)}>Ya tenía asiento: volver con mi PIN</button>}
-        <BotonGuia config={info.config} clase="enlace" />
+        <BotonGuia config={info.config} clase="boton oscuro bajo" />
       </footer>
     </form>
   )

@@ -30,8 +30,8 @@ export default function Inicio() {
         <div class="acciones">
           <a class="boton sol grande" href="/tablero">Abrir el tablero</a>
           <button class="boton" onClick={() => setAbierto('unirse')}>Tengo un código</button>
+          <BotonGuia clase="boton" />
           <div class="acciones-enlaces">
-            <BotonGuia clase="enlace" />
             <button class="enlace" onClick={() => setAbierto('como')}>Cómo conectarse</button>
             <button class="enlace" onClick={() => setAbierto('creditos')}>Créditos</button>
           </div>

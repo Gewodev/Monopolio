@@ -28,7 +28,7 @@ const Reglas = ({ children }: { children: ComponentChildren }) => <ul class="gui
 const Cifras = ({ datos }: { datos: [string, string][] }) => <dl class="guia-cifras">{datos.map(([que, cuanto]) => <div key={que}><dt>{que}</dt><dd>{cuanto}</dd></div>)}</dl>
 /** Zona que se toca. Todo lo de dentro responde. */
 const Prueba = ({ titulo: t, children, clase = '' }: { titulo: string; children: ComponentChildren; clase?: string }) =>
-  <section class={`guia-prueba ${clase}`} aria-label={t}><h2><Icono nombre="mano" tam={22} />{t}</h2>{children}</section>
+  <section class={`guia-prueba ${clase}`} aria-label={t}><h2><Icono nombre="seguir" tam={20} />{t}</h2>{children}</section>
 const Obras = ({ nivel, alto = 20 }: { nivel: number; alto?: number }) =>
   <span class="guia-obras">{nivel >= 5 ? <Hotel alto={alto * 1.2} /> : Array.from({ length: nivel }, (_, i) => <Casa key={i} alto={alto} />)}</span>
 const Elegir = <T extends string>({ de, valor, alElegir, nombre }: { de: readonly (readonly [T, string])[]; valor: T; alElegir: (v: T) => void; nombre: string }) => (
@@ -46,7 +46,7 @@ export function Minuto({ config }: Props) {
         <li><div class="dibujo dados"><Dado n={5} /><Dado n={3} /></div><div><h2>Lanza</h2><p>Desliza los dados hacia arriba en tu celular. Caen en el tablero y tu ficha avanza sola.</p></div></li>
         <li><div class="dibujo carta-chica"><Titulo id={p.id} /></div><div><h2>Compra</h2><p>Si el terreno no tiene dueño, puedes comprarlo al precio de su carta. {config.subastas ? 'Si no lo quieres, sale a subasta entre todos.' : 'Si no lo quieres, queda libre.'}</p></div></li>
         <li><div class="dibujo billetes"><Billete valor={50} chico /><Billete valor={20} chico /><Billete valor={10} chico /></div><div><h2>Cobra</h2><p>Cuando otra persona pare en lo tuyo, te paga alquiler. El juego cobra solo: no hay que reclamar.</p></div></li>
-        <li><div class="dibujo obra"><Casa alto={42} /><Casa alto={42} /><Hotel alto={58} /></div><div><h2>Construye</h2><p>Con todos los terrenos de un color puedes poner casas y después un hotel. Ahí el alquiler se dispara.</p></div></li>
+        <li><div class="dibujo obra"><Casa alto={34} /><Hotel alto={48} /></div><div><h2>Construye</h2><p>Con todos los terrenos de un color puedes poner casas y después un hotel. Ahí el alquiler se dispara.</p></div></li>
         <li><div class="dibujo trofeo"><Icono nombre="trofeo" tam={72} /></div><div><h2>Resiste</h2><p>Quien no puede pagar ni vendiendo todo, quiebra y sale. El último en pie gana.</p></div></li>
       </ol>
     </>
@@ -204,11 +204,11 @@ export function Alquiler({ config }: Props) {
       </Prueba>
       <h2>Terminales</h2>
       <p>Cobran por cuántos tenga su dueño, no por casas.</p>
-      <Cifras datos={economia.alquilerTerminal.map((v, i) => [i ? `${i + 1} terminales` : '1 terminal', soles(v)])} />
+      <Cifras datos={economia.alquilerTerminal.map((v, i) => [`Con ${i + 1}`, soles(v)])} />
       <h2>Servicios</h2>
       <p>Se multiplica lo que salió en los dados. Si alguien saca 8 y tienes uno, paga {soles(8 * economia.multiplicadorServicio[0]!)}; si tienes los dos, {soles(8 * economia.multiplicadorServicio[1]!)}.</p>
       <h2>Si no quieres comprar</h2>
-      <p>{config.subastas ? 'Toca «No comprar» y el terreno sale a subasta para toda la mesa. Tú también puedes ofertar.' : 'El terreno queda libre para quien pare después. En esta mesa no hay subastas.'}</p>
+      <p>{config.subastas ? 'Toca «Subastar» y el terreno sale a remate para toda la mesa. Tú también puedes ofertar.' : 'El terreno queda libre para quien pare después. En esta mesa no hay subastas.'}</p>
     </>
   )
 }
@@ -310,7 +310,7 @@ export function Construir(_: Props) {
         ))}</ul>
         <p class={nota ? 'guia-no' : 'guia-respuesta'} role="status">{guia}</p>
         <Cifras datos={[['Te queda', soles(jugadorDe(mesa, YO).efectivo)], [quitar ? 'Te dan por cada una' : 'Cada casa cuesta', soles(quitar ? precioVenta(g) : casa)]]} />
-        <div class="guia-par">
+        <div class="guia-par ancha">
           <Elegir nombre="Qué hacer" de={[['si', 'Construir'], ['no', 'Vender']]} valor={quitar ? 'no' : 'si'} alElegir={v => { setQuitar(v === 'no'); setNota(null) }} />
           <button type="button" class="boton" onClick={() => empezar(g)}><Icono nombre="girar" />De nuevo</button>
         </div>
@@ -402,7 +402,7 @@ export function Comisaria({ config }: Props) {
       <h2>Cómo se entra</h2>
       <Reglas>
         <Regla si="Caes en el Control Policial.">Está en la esquina opuesta a la Comisaría.</Regla>
-        <Regla si="Sacas dobles tres veces seguidas.">Demasiada velocidad.</Regla>
+        <Regla si="Sacas dobles tres veces seguidas.">La tercera vez ya no avanzas.</Regla>
         <Regla si="Te sale una carta">que te manda directo.</Regla>
       </Reglas>
       <p>En los tres casos vas sin cobrar la vuelta y tu turno ya no sigue avanzando. Si solo llegas con los dados, estás de visita.</p>
@@ -448,7 +448,7 @@ export function Quiebra({ config }: Props) {
       <p class="guia-entrada">Si te toca pagar y no te alcanza, el juego espera. Tienes que juntar el dinero con lo que tengas.</p>
       <Prueba titulo="Sal de esta deuda" clase="deuda">
         <Elegir nombre="Caso" de={[['si', 'Te alcanza'], ['no', 'No te alcanza']]} valor={alcanza ? 'si' : 'no'} alElegir={v => empezar(v === 'si')} />
-        <div class="guia-debes"><Persona id={ROSA} /><p>Paraste en {propiedad(CAIDA).nombre}, de Rosa, {alcanza ? 'con tres casas' : 'con hotel'}.<strong>{debe ? `Debes ${soles(debe)}` : quebro ? 'Quebraste' : 'Deuda pagada'}</strong></p></div>
+        <div class="guia-debes"><Persona id={ROSA} /><p>Paraste en {propiedad(CAIDA).nombre}, de Rosa, {alcanza ? 'con tres casas' : 'con hotel'}.<strong class={debe || quebro ? '' : 'bien'}>{debe ? `Debes ${soles(debe)}` : quebro ? 'Quebraste' : 'Deuda pagada'}</strong></p></div>
         {!quebro && <div class="guia-barra" role="img" aria-label={`Tienes ${soles(yo.efectivo)}`} style={{ '--lleva': Math.min(1, debe ? yo.efectivo / debe : 1) }}><i /><span>En la mano<b>{soles(yo.efectivo)}</b></span></div>}
         {debe > 0 && <ul class="guia-vende">{mias.map(p => {
           const t = titulo(mesa, p.id)
