@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { crearPartida, HOTEL, type Evento } from '@soles/motor'
 import { soles } from '../../src/comun/catalogo.ts'
-import { detalleAlquiler, relatar, relatarLlegada, ultimaLlegada } from '../../src/tablero/escena/anuncios.ts'
+import { destinoDe, detalleAlquiler, relatar, relatarLlegada, ultimaLlegada } from '../../src/tablero/escena/anuncios.ts'
 
 const partida = () => crearPartida({ partida: 'p', jugadores: [{ id: 'a', nombre: 'A', ficha: 'x' }, { id: 'b', nombre: 'B', ficha: 'y' }] }, () => 0.5).estado
 const ponerDueno = (e: ReturnType<typeof partida>, casillas: number[], nivel = 0) => { for (const c of casillas) Object.assign(e.titulos[c]!, { dueno: 'a', nivel }) }
@@ -37,5 +37,28 @@ describe('la llegada', () => {
     expect(relatarLlegada('a', 21, 'b', false)).toContainEqual({ jugador: 'b' })
     expect(relatarLlegada('a', 21, 'a', false)).toEqual([{ jugador: 'a' }, ' cayó en su terreno: Lampa'])
     expect(relatarLlegada('a', 21, 'b', true).at(-1)).toMatch(/no cobra/)
+  })
+})
+
+describe('cómo le cae la casilla de destino', () => {
+  const de = (e: ReturnType<typeof partida>, quien: string, casilla: number, siguen: Evento[] = []) => destinoDe(quien, casilla, e, siguen, id => id.toUpperCase())
+  it('distingue libre, suya, ajena e hipotecada', () => {
+    const e = partida()
+    expect(de(e, 'b', 21)).toMatchObject({ signo: 'libre', nombre: 'Lampa', texto: `Libre: cuesta ${soles(220)}` })
+    ponerDueno(e, [21])
+    expect(de(e, 'a', 21).signo).toBe('bien')
+    expect(de(e, 'b', 21)).toMatchObject({ signo: 'mal', texto: `De A: cobra ${soles(16)}` })
+    e.titulos[21]!.hipotecada = true
+    expect(de(e, 'b', 21)).toMatchObject({ signo: 'bien', texto: 'De A, hipotecado: no cobra' })
+  })
+  it('usa lo que de verdad se cobró, también si quedó como deuda', () => {
+    const e = partida()
+    ponerDueno(e, [14])
+    expect(de(e, 'b', 14, [{ tipo: 'dinero', de: 'b', a: 'a', monto: 50, motivo: 'alquiler' }]).texto).toBe(`De A: cobra ${soles(50)}`)
+    expect(de(e, 'b', 14, [{ tipo: 'deuda', deudor: 'b', partes: [{ a: 'a', monto: 75 }], motivo: 'alquiler' }]).texto).toBe(`De A: cobra ${soles(75)}`)
+  })
+  it('una carta que mueve otra vez no cambia lo que se dice de la primera casilla', () => {
+    const e = partida()
+    expect(de(e, 'b', 2, [{ tipo: 'mover', jugador: 'b', desde: 2, hasta: 4, pasos: 2 }])).toMatchObject({ signo: 'nada', texto: 'Saca una carta' })
   })
 })

@@ -27,9 +27,9 @@ export function Relato({ escena, asientos, activo }: { escena: Escena; asientos:
       <div class={`bandas${activo ? ' si' : ''}`} aria-hidden="true" />
       {anuncio?.tipo === 'turno' && <div class="rotulo-turno" >{de(anuncio.jugador) && <Disco asiento={de(anuncio.jugador)!} />}<p><small>Es el turno de</small><b>{de(anuncio.jugador)?.nombre}</b></p></div>}
       {anuncio?.tipo === 'suma' && (
-        <div class={`rotulo-suma${anuncio.doble ? ' doble' : ''}`}>
-          <b>{anuncio.dados[0] + anuncio.dados[1]}</b>
-          <p><Dado v={anuncio.dados[0]} /><Dado v={anuncio.dados[1]} />{anuncio.doble && <span>¡Doble!</span>}</p>
+        <div class={`rotulo-suma${anuncio.doble ? ' doble' : ''}${anuncio.enCamino ? ' en-camino' : ''}`} role="status">
+          {anuncio.dados && <p class="suma-dados"><Dado v={anuncio.dados[0]} /><Dado v={anuncio.dados[1]} /><b>{anuncio.dados[0] + anuncio.dados[1]}</b>{anuncio.doble && <span>¡Doble!</span>}</p>}
+          {anuncio.destino && <p class={`suma-destino ${anuncio.destino.signo}`}><strong>{anuncio.destino.nombre}</strong><span>{anuncio.destino.texto}</span></p>}
         </div>
       )}
       {anuncio?.tipo === 'cobro' && (
@@ -40,7 +40,7 @@ export function Relato({ escena, asientos, activo }: { escena: Escena; asientos:
           <div><Cara id={anuncio.de} /><span><small>Paga</small>{de(anuncio.de)?.nombre}</span><i aria-hidden="true" /><Cara id={anuncio.a} /><span><small>Cobra</small>{de(anuncio.a)?.nombre}</span></div>
         </div>
       )}
-      {!!frase?.t.length && activo && <p class="relato" key={frase.n} role="status">{frase.t.map((x, i) => (typeof x === 'string' ? x : <strong key={i} style={tinte(x.jugador)}>{de(x.jugador)?.nombre ?? 'Alguien'}</strong>))}</p>}
+      {!!frase?.t.length && activo && anuncio?.tipo !== 'suma' && <p class="relato" key={frase.n} role="status">{frase.t.map((x, i) => (typeof x === 'string' ? x : <strong key={i} style={tinte(x.jugador)}>{de(x.jugador)?.nombre ?? 'Alguien'}</strong>))}</p>}
     </>
   )
 }

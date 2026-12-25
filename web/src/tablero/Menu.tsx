@@ -33,6 +33,8 @@ const OPCIONES = [
 export function Menu({ mesa, escena, cerrar }: { mesa: MesaTablero; escena: Escena | null; cerrar: () => void }) {
   const [parte, setParte] = useState<'gente' | 'ajustes'>('gente')
   const [salir, setSalir] = useState(false)
+  // La pantalla la ve toda la mesa: el PIN sale solo si se pide, y de una persona a la vez
+  const [pin, setPin] = useState<string | null>(null)
   const { asientos, sala, etapa } = mesa.info.value
   const estado = mesa.estado.value
   const enlace = mesa.enlaces.value[0]
@@ -58,7 +60,7 @@ export function Menu({ mesa, escena, cerrar }: { mesa: MesaTablero; escena: Esce
                 return (
                   <li key={a.id} style={{ '--c': colorDe(a.color).hex }}>
                     <Retrato ficha={a.ficha} acabado={a.acabado} color={a.color} nombre={a.nombre} />
-                    <span><b>{a.nombre}</b><small>{activo ? <>PIN {mesa.pines.value[a.id] ?? '····'}{!a.conectado && ' · sin conexión'}</> : 'Fuera de la partida'}</small></span>
+                    <span><b>{a.nombre}</b><small>{activo ? <>{pin === a.id ? `PIN ${mesa.pines.value[a.id] ?? '····'}` : <button class="enlace" onClick={() => setPin(a.id)} aria-label={`Ver el PIN de ${a.nombre}`}>Ver su PIN</button>}{!a.conectado && ' · sin conexión'}</> : 'Fuera de la partida'}</small></span>
                     {etapa === 'jugando' && activo && <Retirar mesa={mesa} id={a.id} />}
                   </li>
                 )
