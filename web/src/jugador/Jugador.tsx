@@ -193,6 +193,8 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
           else volar({ id, monto })
         }
       }
+      // Una contraoferta cierra el trato anterior, pero nadie lo rechazó: la negociación sigue.
+      if (ev.tipo === 'tratoCerrado' && ev.como !== 'aceptado' && eventos.some(x => x.tipo === 'tratoPropuesto')) continue
       const cierre = cierreDe(ev, v, yo)
       if (cierre) setCierres(prev => [...prev, cierre].slice(-3))
       const a = avisoDe(ev, yo, nombre)
