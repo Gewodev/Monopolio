@@ -19,6 +19,7 @@ export function Final({ mesa, estado, fin }: { mesa: MesaTablero; estado: Estado
   })
   const primero = filas[0]
   if (!primero) return null
+  const segundo = filas[1], desempate = !!segundo && !segundo.gana && !segundo.quebro && segundo.total === primero.total
   const partes = [['Dinero', primero.b.dinero, 'dinero'], ['Terrenos', primero.b.terrenos, 'terrenos'], ['Construcciones', primero.b.obras, 'obras']] as const
   return (
     <section class={`final${filas.length > 5 ? ' llena' : ''}`} role="dialog" aria-label="Fin de la partida">
@@ -26,6 +27,7 @@ export function Final({ mesa, estado, fin }: { mesa: MesaTablero; estado: Estado
         <p>{MOTIVO[fin.motivo]} en la ronda {estado.ronda}</p>
         <h1>{titular(fin.ganadores.map(id => de(id)?.nombre ?? ''))}</h1>
         <output>{soles(primero.total)}</output>
+        {desempate && <p>Mismo total: gana quien tiene más dinero.</p>}
       </header>
       <div class="final-partes">
         <div class="final-barra" aria-hidden="true">{partes.map(([n, v, c]) => v > 0 && <i key={n} class={c} style={{ flexGrow: v }} />)}</div>

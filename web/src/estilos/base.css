@@ -70,3 +70,7 @@ img, svg, canvas { display: block; }
 }
 .sin-movimiento *, .sin-movimiento *::before, .sin-movimiento *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
 .junto { white-space: nowrap; }
+
+/* La página no pudo descargarse ni recargando */
+.no-cargo { min-height: 100dvh; display: grid; align-content: center; justify-items: center; gap: 16px; padding: 24px; text-align: center; }
+.no-cargo h1 { font: 900 2rem/1.05 var(--titulo); } .no-cargo p { max-width: 34ch; text-wrap: balance; }

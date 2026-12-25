@@ -13,6 +13,7 @@ const cargar: () => Promise<{ default: ComponentType }> =
 
 // Si se publica una versión nueva a media partida, las piezas viejas ya no existen: recargar una vez trae las nuevas.
 // El asiento y la partida están guardados en cada aparato.
+let recargando = false
 addEventListener('vite:preloadError', ev => {
   const CLAVE = 'perupoly.recarga'
   try {
@@ -20,10 +21,24 @@ addEventListener('vite:preloadError', ev => {
     sessionStorage.setItem(CLAVE, String(Date.now()))
   } catch { return }
   ev.preventDefault()
+  recargando = true
   location.reload()
 })
+
+/** La recarga automática tampoco pudo: antes que una página en blanco, un aviso con su botón. */
+const NoCargo = () => (
+  <main class="no-cargo">
+    <h1>No terminó de cargar</h1>
+    <p>Revisa la conexión y vuelve a cargar. Tu partida y tu lugar están guardados.</p>
+    <button type="button" class="boton accion" onClick={() => location.reload()}>Volver a cargar</button>
+  </main>
+)
 
 const raiz = document.getElementById('app')
 // En internet siempre con https: sin él, el navegador no deja mantener la pantalla encendida.
 if (location.protocol === 'http:' && location.hostname.endsWith('.workers.dev')) location.replace(`https:${location.href.slice(5)}`)
-else if (raiz) void cargar().then(({ default: Vista }) => render(<Vista />, raiz))
+else if (raiz) void cargar().then(({ default: Vista }) => render(<Vista />, raiz)).catch((e: unknown) => {
+  if (recargando) return
+  console.error(e)
+  if (!raiz.firstChild) render(<NoCargo />, raiz)
+})

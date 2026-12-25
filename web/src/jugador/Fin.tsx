@@ -28,6 +28,7 @@ export function Fin({ vista, yo, asientos, alVolver, fase }: PropsEscena & { fas
   })
   const mia = filas.find(f => f.id === yo), gane = mia?.puesto === 1, empate = fase.ganadores.length > 1
   const rotulo = gane ? (empate ? '¡Empate en el primer puesto!' : '¡Ganaste!') : `${empate ? 'Empatan' : 'Ganó'} ${unir(fase.ganadores.map(id => nombreDe(vista, id, yo)))}`
+  const [primero, segundo] = filas, desempate = !!primero && !!segundo && segundo.puesto > 1 && !segundo.quebro && segundo.total === primero.total
   const partes = mia ? [['Dinero', mia.b.dinero], ['Terrenos', mia.b.terrenos], ['Construcciones', mia.b.obras]] as const : []
   return (
     <Escena titulo={rotulo} clase="fin" pie={<button class="boton oscuro" type="button" onClick={alVolver}>Ver mis cartas</button>}
@@ -39,6 +40,7 @@ export function Fin({ vista, yo, asientos, alVolver, fase }: PropsEscena & { fas
         <h2>{gane ? 'Tu patrimonio' : mia.quebro ? `Quebraste: ${mia.puesto}.º puesto` : `Quedaste en el ${mia.puesto}.º puesto`}</h2>
         {!mia.quebro && <><strong>{soles(mia.total)}</strong><dl>{partes.map(([n, v]) => <div key={n}><dt>{n}</dt><dd>{soles(v)}</dd></div>)}</dl></>}
       </section>}
+      {desempate && <p class="fin-desempate">Mismo total: gana quien tiene más dinero.</p>}
       <ol class="clasificacion">{filas.map(f => (
         <li key={f.id} class={f.id === yo ? 'yo' : ''}><b>{f.puesto}</b><Disco a={de(f.id)} tam={40} /><span>{nombreDe(vista, f.id, yo)}</span><strong>{f.quebro ? 'Quebró' : soles(f.total)}</strong></li>
       ))}</ol>
