@@ -126,7 +126,8 @@ Un juego original con aspecto de juego de mesa impreso: cartulina blanca, tintas
 - **Cartas.** Horizontales. Título: foto y nombre a la izquierda, alquileres a la derecha; el reverso es la hipoteca. Chasqui (turquesa) y Feria (fucsia): el Chuto a la izquierda, lo que pasó en blanco y la orden en amarillo.
 - **Dinero.** Billetes de 10, 20, 50, 100 y 200 del «Banco del Tunante», con diseño propio; no imitan billetes reales ni de otros juegos.
 - **Color.** Azul noche `#101b33`, blanco y amarillo sol `#ffc42e`. Los colores vivos son de los barrios y de los jugadores.
-- **Letra.** Archivo variable: ancha y pesada en el logotipo, condensada en las casillas, cifras de ancho fijo.
+- **Letra.** Archivo variable: ancha y pesada en los títulos, condensada en las casillas, cifras de ancho fijo.
+- **Isologo.** Letras propias: el hueco de P y R es una casa y el pie lleva una faja de rombos. Encima camina una llama con una casa al lomo, que sola es el ícono. Colores planos, sin degradados.
 - **Cámara.** General para esperar; se acerca a quien tiene el turno, sigue la ficha casilla por casilla y gira para que cada lado se lea derecho. Al comprar: carta a la izquierda, ficha a la derecha, decisión abajo. En el remate, quien puja embiste a quien va ganando y ocupa la tarima. Tocar una casilla la acerca y muestra su título; arrastrar gira la mesa un momento.
 - **Dados.** Se simulan con física (`escena/dados.ts`) y se elige qué cara lleva cada lado para que termine en el valor del motor. En el celular se arrastran y se lanzan hacia arriba.
 

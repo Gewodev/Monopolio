@@ -41,7 +41,7 @@ export function Sala({ mesa, alEmpezar }: { mesa: MesaTablero; alEmpezar: () => 
   return (
     <main class={`sala${reglas ? ' con-reglas' : ''}`}>
       <section class="invitacion" aria-label="Entrar a la partida">
-        <h1><Logo /></h1>
+        <h1><Logo forma="lado" /></h1>
         <div class="invitacion-qr">
           {enlace ? <Qr texto={enlace} titulo={`Código QR para entrar a la mesa ${sala}`} /> : <p class="espera">{mesa.conexion.value === 'caida' ? 'No encuentro el servidor del juego. Revisa que siga abierto.' : 'Preparando la mesa…'}</p>}
         </div>

@@ -38,7 +38,7 @@
 .sala { position: absolute; inset: 0; overflow: auto; display: grid; grid-template: 'entra titulo' auto 'entra .' minmax(0, 1fr) 'entra pie' auto / clamp(340px, 31vw, 37rem) minmax(0, 1fr); gap: clamp(12px, 2dvh, 1.5rem) clamp(20px, 3vw, 3.5rem); padding: 0 clamp(18px, 2.6vw, 3rem) 0 0; color: var(--claro); background: linear-gradient(0deg, rgb(13 10 18 / 0.86), transparent 34%); }
 .sala .disco { --disco: 100%; }
 .invitacion { grid-area: entra; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; justify-items: center; gap: clamp(8px, 1.9dvh, 1.4rem); padding: clamp(16px, 2.4vw, 2.75rem); background: var(--noche); color: var(--claro); text-align: center; box-shadow: 0 0 60px rgb(0 0 0 / 0.55); }
-.invitacion .logo { --logo: clamp(1.9rem, 3.5vw, 4.2rem); }
+.invitacion .logo { --logo: clamp(1.9rem, 4.9vw, 6rem); }
 .invitacion-qr { width: min(100%, 52dvh); }
 .invitacion .qr { display: block; width: 100%; height: auto; }
 .invitacion .espera { padding: 60px 10px; font-weight: 700; }

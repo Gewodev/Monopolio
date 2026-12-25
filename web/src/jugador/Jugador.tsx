@@ -138,7 +138,7 @@ function SalaEspera({ info, pin, yoId }: { info: InfoSala; pin: string | null; y
   return (
     <main class="pantalla sala-espera" style={tono(yo)}>
       <section class="mi-lugar">
-        <Logo />
+        <Logo forma="lado" />
         <Disco a={yo} tam={132} />
         <h1>{yo?.nombre}</h1>
         <p>Ya tienes asiento en la mesa {info.sala}</p>
