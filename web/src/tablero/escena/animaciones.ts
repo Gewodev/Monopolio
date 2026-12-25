@@ -8,7 +8,7 @@ import {
 import { crearCarta, crearDiptico, DIPTICO, lectura, MAZO, type Diptico, mover, sostener, tendida, voltear, volteada, type Pose } from './cartas.ts'
 import { destinoDe, detalleAlquiler, type Destino, relatar, relatarLlegada, ultimaLlegada } from './anuncios.ts'
 import { LUZ_SIGNO } from './faro.ts'
-import { MEDIO_DADO, orientacionDado, tirarDados } from './dados.ts'
+import { ESCALA_DADO, MEDIO_DADO, orientacionDado, tirarDados } from './dados.ts'
 import { APAGADA, ponerEstado, subirAlPodio } from './estado.ts'
 import type { Ficha } from './fichas.ts'
 import { COLOR_ORO, COLOR_PLATA, enCasilla, etiquetaSprite, mira, ubicar, Y_MAPA, Y_SUPERFICIE, type Mundo } from './mundo.ts'
@@ -231,9 +231,10 @@ async function recorrer(m: Mundo, id: string, desde: number, hasta: number, paso
 // ───────────── Dinero
 
 const usados = new WeakMap<InstancedMesh, Set<number>>()
-const mtx = new Matrix4(), qv = new Quaternion()
-async function volar(m: Mundo, malla: InstancedMesh, desde: Vector3, hasta: Vector3 | (() => Vector3), color: Color | null, dur: number, arco: number, retardo: number): Promise<void> {
-  if (retardo > 0) await m.tiempo.espera(retardo)
+const mtx = new Matrix4(), qv = new Quaternion(), TENDIDO = new Quaternion(), DE_FRENTE = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2)
+
+/** Reserva un billete o una moneda de su malla; `null` si ya están todos en uso. */
+function tomarPieza(malla: InstancedMesh, color: Color | null): { poner: (p: Vector3, q: Quaternion, s: number) => void; soltar: () => void } | null {
   let set = usados.get(malla)
   if (!set) usados.set(malla, (set = new Set()))
   const cupo = malla.instanceMatrix.count
@@ -244,97 +245,180 @@ async function volar(m: Mundo, malla: InstancedMesh, desde: Vector3, hasta: Vect
   }
   let i = 0
   while (i < cupo && set.has(i)) i++
-  if (i >= cupo) return
+  if (i >= cupo) return null
   set.add(i)
   if (color) {
     malla.setColorAt(i, color)
     if (malla.instanceColor) malla.instanceColor.needsUpdate = true
   }
-  const giro = Math.random() * 6, lado = Math.random() - 0.5
-  await m.tiempo.anima(dur, k => {
-    const e = ease.suave(k)
-    const p = new Vector3().lerpVectors(desde, typeof hasta === 'function' ? hasta() : hasta, e)
-    p.y += arco * ease.arco(k)
-    qv.setFromEuler(new Euler(Math.sin(k * 7 + giro) * 0.5, giro * 0.3 + k * 3 * lado, color ? k * 9 : Math.sin(k * 5 + giro) * 0.4))
-    const s = Math.min(1, k * 8) * (k > 0.88 ? (1 - k) / 0.12 : 1) * 1.15
-    mtx.compose(p, qv, new Vector3(s, s, s))
-    malla.setMatrixAt(i, mtx)
-    malla.instanceMatrix.needsUpdate = true
-  })
-  mtx.makeScale(0, 0, 0)
-  malla.setMatrixAt(i, mtx)
-  malla.instanceMatrix.needsUpdate = true
-  set.delete(i)
-  if (set.size === 0) malla.count = 0
+  const escala = new Vector3()
+  return {
+    poner(p, q, s) {
+      malla.setMatrixAt(i, mtx.compose(p, q, escala.setScalar(s)))
+      malla.instanceMatrix.needsUpdate = true
+    },
+    soltar() {
+      malla.setMatrixAt(i, mtx.makeScale(0, 0, 0))
+      malla.instanceMatrix.needsUpdate = true
+      set.delete(i)
+      if (set.size === 0) malla.count = 0
+    },
+  }
 }
 
 /** Billetes y monedas que suman (o resumen) un monto. */
-function desglose(monto: number): { billetes: number[]; monedas: number } {
+function desglose(monto: number, tope = 9): { billetes: number[]; monedas: number } {
   const billetes: number[] = []
   let resto = monto
-  for (const v of [200, 100, 50, 20, 10]) while (resto >= v && billetes.length < 9) { billetes.push(v); resto -= v }
-  return { billetes, monedas: resto > 0 ? Math.min(6, Math.max(1, Math.ceil(resto / 2))) : 0 }
+  for (const v of [200, 100, 50, 20, 10]) while (resto >= v && billetes.length < tope) { billetes.push(v); resto -= v }
+  return { billetes, monedas: resto > 0 ? Math.min(4, Math.max(1, Math.ceil(resto / 2))) : 0 }
+}
+
+/** Tamaño de los billetes y monedas puestos sobre la mesa: se leen desde lejos. */
+const GRANDE = 3.8
+/** Lo que se queda quieto a la vista, en milisegundos. */
+const SE_VE = 340
+const LARGO_BILLETE = 0.68, ALTO_BILLETE = 0.34
+
+/**
+ * El dinero se pone sobre la mesa: cae abierto en fila al centro del mapa, se deja ver y sale hacia quien cobra.
+ * Los dados se apartan mientras tanto.
+ */
+async function ponerEnLaMesa(m: Mundo, pagos: Pick<Pago, 'de' | 'a' | 'monto'>[]): Promise<void> {
+  const tope = Math.max(1, Math.floor(9 / pagos.length))
+  const piezas = pagos.flatMap(p => {
+    const d = desglose(p.monto, tope)
+    const monedas = pagos.length > 1 && d.billetes.length ? 0 : d.monedas
+    return [...d.billetes.map(v => ({ p, v })), ...Array.from({ length: monedas }, () => ({ p, v: 0 }))]
+  })
+  const billetes = piezas.filter(x => x.v > 0).length, monedas = piezas.length - billetes
+  const ancho = m.parada() ? 5.2 : 6.4, largo = LARGO_BILLETE * GRANDE
+  // Con más de tres van en dos filas, para que se lea el número de cada uno
+  const porFila = billetes > 3 ? Math.ceil(billetes / 2) : billetes
+  const paso = porFila > 1 ? Math.min(largo + 0.12, (ancho - largo - (monedas ? 1.1 : 0)) / (porFila - 1)) : 0
+  const fila = billetes ? largo + paso * (porFila - 1) : 0
+  const inicio = -(fila + (monedas ? 1.1 : 0)) / 2
+  let nb = 0, nm = 0
+  const sitios = piezas.map(({ v }) => {
+    if (v > 0) { const i = nb++; const f = Math.floor(i / porFila); return new Vector3(inicio + largo / 2 + paso * (i % porFila) + f * 0.12, Y_MAPA + 0.07 + i * 0.03, 0.5 + (i % 2 ? 0.07 : -0.07) + (billetes > porFila ? f * 1.2 - 0.6 : 0)) }
+    const i = nm++
+    return new Vector3(inicio + fila + 0.5 + (i % 2) * 0.5 - (monedas > 1 ? 0.1 : 0), Y_MAPA + 0.09, 0.15 + Math.floor(i / 2) * 0.68)
+  })
+  const cae = Math.min(45, 200 / piezas.length), sale = Math.min(35, 150 / piezas.length)
+  const listos = cae * (piezas.length - 1) + 380
+  const dados = m.dados.filter(d => d.visible)
+  const apartar = (k: number): void => dados.forEach(d => d.scale.setScalar(Math.max(0.001, ESCALA_DADO * k)))
+  if (dados.length) void m.tiempo.anima(160, k => apartar(1 - k))
+  m.sonido.reproducir(billetes ? 'billetes' : 'moneda')
+  await Promise.all(piezas.map(async ({ p, v }, i) => {
+    const t = tomarPieza(v > 0 ? m.billetes.get(v)! : m.monedas, v > 0 ? null : i % 2 ? COLOR_PLATA : COLOR_ORO)
+    if (!t) return
+    const desde = puntoCuenta(m, p.de), sitio = sitios[i]!, pos = new Vector3()
+    const llega = new Quaternion().setFromEuler(new Euler(0.9, (Math.random() - 0.5) * 2, 0.7))
+    const quieto = new Quaternion().setFromEuler(new Euler(0, (i % 2 ? -1 : 1) * 0.045, 0))
+    await m.tiempo.espera(i * cae)
+    await m.tiempo.anima(380, k => {
+      const e = ease.suave(k)
+      pos.lerpVectors(desde, sitio, e).y += 1.1 * ease.arco(k)
+      t.poner(pos, qv.slerpQuaternions(llega, quieto, clamp01(k * 1.25)), lerp(0.8, GRANDE, e))
+    })
+    // Todos esperan a que caiga el último, y se dejan ver juntos
+    await m.tiempo.espera(listos - i * cae - 380 + SE_VE + i * sale)
+    await m.tiempo.anima(400, k => {
+      const e = ease.suave(k)
+      pos.lerpVectors(sitio, puntoCuenta(m, p.a), e).y += 0.7 * ease.arco(k)
+      t.poner(pos, qv.setFromEuler(new Euler(0.35 * ease.arco(k), 0.3 * e, 0)), lerp(GRANDE, 0.7, e) * (k > 0.9 ? (1 - k) / 0.1 : 1))
+    })
+    t.soltar()
+  }))
+  if (dados.length) await m.tiempo.anima(140, apartar)
+}
+
+/** Cuánto tarda el dinero en salir de la mesa hacia quien cobra. */
+const EN_MESA = 380 + SE_VE
+
+/** Toma del dinero: de frente y algo desde arriba, con casi todo el tablero a la vista. */
+function tomaDinero(m: Mundo): void {
+  tomar(m, { punto: new Vector3(0, 0, 0.5), zoom: 0.92, theta: 0.6, phi: cercano(0, m.toma.phi), rapidez: 230 })
 }
 
 async function pagar(m: Mundo, de: string, a: string, monto: number, conCamara = true): Promise<void> {
-  const desde = puntoCuenta(m, de), hasta = puntoCuenta(m, a)
   const fd = ficha(m, de), fa = ficha(m, a)
   if (!conCamara) {
     // La ficha sigue de viaje: los billetes la persiguen
     m.pagado(de, -monto)
     void m.tiempo.espera(620).then(() => m.pagado(a, monto))
-    const vuelos = desglose(monto).billetes.map((v, i) => volar(m, m.billetes.get(v)!, desde, () => puntoCuenta(m, a), null, 620, 0.9, i * 60))
-    await Promise.all([...vuelos, ...(fa ? [flotar(m, `+ ${soles(monto)}`, hasta.clone().setY(1.7), VERDE, '#ffffff', 1100)] : [])])
+    const desde = puntoCuenta(m, de)
+    const vuelos = desglose(monto, 5).billetes.map(async (v, i) => {
+      await m.tiempo.espera(i * 60)
+      const t = tomarPieza(m.billetes.get(v)!, null)
+      if (!t) return
+      const p = new Vector3(), giro = (i % 2 ? -1 : 1) * 0.3
+      await m.tiempo.anima(720, k => {
+        p.lerpVectors(desde, puntoCuenta(m, a), ease.suave(k)).y += 1.1 * ease.arco(k)
+        // Con la cara hacia quien mira, no de canto
+        t.poner(p, qv.setFromEuler(new Euler(0.6, m.toma.phi + giro, giro * Math.sin(k * 6), 'YXZ')), 1.9 * Math.min(1, k * 6) * (k > 0.88 ? (1 - k) / 0.12 : 1))
+      })
+      t.soltar()
+    })
+    await Promise.all([...vuelos, ...(fa ? [flotar(m, `+ ${soles(monto)}`, puntoCuenta(m, a).setY(1.7), VERDE, '#ffffff', 1100)] : [])])
     return
   }
-  // Con dos fichas se encuadran ambas; con una, se la mira de cerca
-  const medio = desde.clone().add(hasta).multiplyScalar(0.5).setY(0.3)
-  // Cuanto más lejos están, más abierta la toma: se centra en la mesa para que los marcadores no la tapen
-  medio.x *= 1 - clamp01(desde.distanceTo(hasta) * 0.1)
-  tomar(m, { punto: medio, zoom: Math.min(0.95, 0.42 + desde.distanceTo(hasta) * 0.055), theta: 0.8, phi: cercano(0, m.toma.phi), rapidez: 250 })
-  await m.tiempo.espera(160)
-  const d = desglose(monto)
-  m.sonido.reproducir(d.billetes.length ? 'billetes' : 'moneda')
-  const cerca = (p: Vector3, r: number) => p.clone().add(new Vector3((Math.random() - 0.5) * r, Math.random() * 0.1, (Math.random() - 0.5) * r))
-  const vuelos = d.billetes.map((v, i) => volar(m, m.billetes.get(v)!, cerca(desde, 0.3), cerca(hasta, 0.25), null, 620, 1.1, i * 60))
-  for (let i = 0; i < d.monedas; i++) vuelos.push(volar(m, m.monedas, cerca(desde, 0.4), cerca(hasta, 0.35), i % 2 ? COLOR_PLATA : COLOR_ORO, 560, 1.3, d.billetes.length * 45 + i * 45))
-  await m.tiempo.espera(200)
+  tomaDinero(m)
+  await m.tiempo.espera(120)
   m.pagado(de, -monto)
-  void m.tiempo.espera(260).then(() => m.pagado(a, monto))
-  const carteles: Promise<void>[] = []
-  if (fd) carteles.push(flotar(m, `− ${soles(monto)}`, desde.clone().setY(1.45), ROJO, '#ffffff', 950))
-  if (fa) carteles.push(m.tiempo.espera(260).then(() => {
+  if (fd) void flotar(m, `− ${soles(monto)}`, puntoCuenta(m, de).setY(1.45), ROJO, '#ffffff', 900, 1.3)
+  await Promise.all([ponerEnLaMesa(m, [{ de, a, monto }]), m.tiempo.espera(EN_MESA + 340).then(async () => {
+    m.pagado(a, monto)
+    if (!fa) return
     m.sonido.reproducir('cobrar', monto >= 100 ? 1 : 0.6)
     void brincar(m, fa, fa.pivote.position.clone(), fa.pivote.rotation.y, fa.cuerpo.scale.x, 360, 0.3)
-    return flotar(m, `+ ${soles(monto)}`, hasta.clone().setY(1.45), VERDE, '#ffffff', 950)
-  }))
-  await Promise.all([...vuelos, ...carteles])
+    await flotar(m, `+ ${soles(monto)}`, puntoCuenta(m, a).setY(1.45), VERDE, '#ffffff', 800, 1.3)
+  })])
 }
 
-/** Varios pagos seguidos con una misma punta (el banco reparte, o todos le pagan a uno): vuelan a la vez. */
+/** Varios pagos seguidos con una misma punta (el banco reparte, o todos le pagan a uno): se ponen en la mesa a la vez. */
 async function repartir(m: Mundo, pagos: Pago[]): Promise<void> {
   const recibeUno = pagos.every(p => p.a === pagos[0]!.a)
-  tomaGeneral(m, 260)
-  await m.tiempo.espera(240)
-  m.sonido.reproducir('billetes')
-  const vuelos = pagos.map(async (p, i) => {
-    const desde = puntoCuenta(m, p.de), hasta = puntoCuenta(m, p.a)
-    await m.tiempo.espera(i * 110)
-    await Promise.all(desglose(p.monto).billetes.slice(0, 3).map((v, k) => volar(m, m.billetes.get(v)!, desde.clone(), hasta.clone().add(new Vector3((k - 1) * 0.16, 0, 0)), null, 760, 1.2, k * 80)))
-    const f = ficha(m, p.a)
-    if (f && !recibeUno) void brincar(m, f, f.pivote.position.clone(), f.pivote.rotation.y, f.cuerpo.scale.x, 360, 0.3)
-  })
-  await m.tiempo.espera(520)
-  for (const p of pagos) { m.pagado(p.de, -p.monto); m.pagado(p.a, p.monto) }
-  m.sonido.reproducir('cobrar')
-  const carteles: Promise<void>[] = []
-  if (recibeUno) {
-    carteles.push(flotar(m, `+ ${soles(pagos.reduce((n, p) => n + p.monto, 0))}`, puntoCuenta(m, pagos[0]!.a).setY(1.6), VERDE, '#ffffff', 1500, 1.5))
-    for (const p of pagos) if (ficha(m, p.de)) carteles.push(flotar(m, `− ${soles(p.monto)}`, puntoCuenta(m, p.de).setY(1.45), ROJO, '#ffffff', 1300))
-  } else if (new Set(pagos.map(p => ficha(m, p.a)?.casilla)).size === 1) {
-    carteles.push(flotar(m, `${soles(pagos[0]!.monto)} a cada uno`, puntoCuenta(m, pagos[0]!.a).add(new Vector3(-1.1, 0.7, 0)), VERDE, '#ffffff', 1600, 2))
-  } else for (const p of pagos) carteles.push(flotar(m, `+ ${soles(p.monto)}`, puntoCuenta(m, p.a).setY(1.45), VERDE, '#ffffff', 1400, 1.2))
-  await Promise.all([...vuelos, ...carteles])
+  tomaDinero(m)
+  await m.tiempo.espera(120)
+  if (recibeUno) for (const p of pagos) if (ficha(m, p.de)) void flotar(m, `− ${soles(p.monto)}`, puntoCuenta(m, p.de).setY(1.45), ROJO, '#ffffff', 900)
+  for (const p of pagos) m.pagado(p.de, -p.monto)
+  await Promise.all([ponerEnLaMesa(m, pagos), m.tiempo.espera(EN_MESA + 340).then(async () => {
+    m.sonido.reproducir('cobrar')
+    for (const p of pagos) m.pagado(p.a, p.monto)
+    if (recibeUno) return flotar(m, `+ ${soles(pagos.reduce((n, p) => n + p.monto, 0))}`, puntoCuenta(m, pagos[0]!.a).setY(1.6), VERDE, '#ffffff', 1000, 1.5)
+    if (new Set(pagos.map(p => ficha(m, p.a)?.casilla)).size === 1) return flotar(m, `${soles(pagos[0]!.monto)} a cada uno`, puntoCuenta(m, pagos[0]!.a).add(new Vector3(-1.1, 0.7, 0)), VERDE, '#ffffff', 1100, 2)
+    for (const p of pagos) { const f = ficha(m, p.a); if (f) void brincar(m, f, f.pivote.position.clone(), f.pivote.rotation.y, f.cuerpo.scale.x, 360, 0.3) }
+    await Promise.all(pagos.map(p => flotar(m, `+ ${soles(p.monto)}`, puntoCuenta(m, p.a).setY(1.45), VERDE, '#ffffff', 1000, 1.2)))
+  })])
+}
+
+/** Al comprar, los billetes se abren delante del título, del lado de quien paga, y caen hacia el banco. */
+async function pagarCompra(m: Mundo, de: string, a: string, monto: number): Promise<void> {
+  m.pagado(de, -monto)
+  const { billetes } = desglose(monto, 7), n = billetes.length, lado = m.lado(de) || -1
+  const alto = m.parada() ? 0.085 : 0.15, paso = Math.min(alto * 1.3, 1 / Math.max(1, n - 1)) / (m.parada() ? 0.62 : 1.7)
+  const frente = (x: number, y: number, i: number): Pose => {
+    const p = m.presentar(alto, x, y, LARGO_BILLETE / ALTO_BILLETE, true)
+    p.p.add(new Vector3(0, 0, 0.35 + i * 0.012).applyQuaternion(p.q))
+    p.q.multiply(DE_FRENTE)
+    p.s /= ALTO_BILLETE
+    return p
+  }
+  await Promise.all(billetes.map(async (v, i) => {
+    await m.tiempo.espera(i * 30)
+    const t = tomarPieza(m.billetes.get(v)!, null)
+    if (!t) return
+    const x = (i - (n - 1) / 2) * paso, y = -0.62
+    await m.tiempo.anima(260, k => { const p = frente(lerp(lado * 1.4, x, ease.salida(k)), y, i); t.poner(p.p, p.q, p.s) })
+    await m.tiempo.anima(480 - i * 15, () => { const p = frente(x, y, i); t.poner(p.p, p.q, p.s) })
+    await m.tiempo.anima(360, k => {
+      const p = frente(x, y, i), e = ease.suave(k)
+      t.poner(p.p.lerp(puntoCuenta(m, a), e), p.q.slerp(TENDIDO, e), p.s * (1 - 0.9 * e))
+    })
+    t.soltar()
+  }))
 }
 
 // ───────────── Construcciones
@@ -760,7 +844,7 @@ async function manejar(m: Mundo, ev: Evento, asientos: Asiento[], despues: Estad
       if (ev.monto <= 0) return
       if (ev.motivo === 'compra' && siguen[0]?.tipo === 'propiedad') {
         // Se paga y se recibe el título a la vez: los billetes salen mientras la carta vuela a su dueño
-        void pagar(m, ev.de, ev.a, ev.monto, false)
+        void pagarCompra(m, ev.de, ev.a, ev.monto)
         return
       }
       const donde = ficha(m, ev.de)?.casilla
