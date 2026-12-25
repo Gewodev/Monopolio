@@ -142,7 +142,7 @@ function SalaEspera({ info, pin, yoId }: { info: InfoSala; pin: string | null; y
         </ul>
         <div class="sala-anfitrion"><Anfitrion pose={otros.length ? 'baile' : 'pututu'} quien="pareja" /></div>
       </section>
-      <footer><div class="par"><Invitar sala={info.sala} /><BotonGuia config={info.config} texto="Guía" /></div><p>{otros.length ? 'La partida empieza en la pantalla grande.' : 'Llama a los demás: hacen falta dos para jugar.'}</p><CodigoRegreso sala={info.sala} pin={pin} /></footer>
+      <footer><div class="par"><Invitar sala={info.sala} /><BotonGuia config={info.config} texto="Guía" /></div><p>{otros.length ? 'La partida empieza en la pantalla grande.' : 'Llama a los demás: hacen falta dos para jugar.'}</p><CodigoRegreso sala={info.sala} asiento={yoId} pin={pin} /></footer>
     </main>
   )
 }
@@ -296,7 +296,7 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
         <Cabecera asiento={asiento} nombre={jugador?.nombre ?? ''} estado={estado} toca={enJuego && miTurno} efectivo={visto} cuenta={cuenta} delta={paso ? null : delta} onAjustes={() => setCapa('ajustes')} onBilletera={() => setCapa('billetera')} />
         <div class={`contenido en-${pestana}`} role="region" aria-label={PESTANAS.find(p => p.id === pestana)?.texto}>
           {fuera && <div class="aparte"><Anfitrion pose="saluda" quien="pareja" /><h2>Quedaste fuera</h2><p>Entregaste tu dinero y tus cartas. {f.tipo === 'fin' ? 'La partida ya terminó.' : 'Mira cómo sigue la partida en Tablero y en Jugadores.'}</p></div>}
-          {enJuego && pestana === 'cartas' && <RecordarCodigo sala={info.sala} pin={mesa.pin.value} />}
+          {enJuego && pestana === 'cartas' && <RecordarCodigo sala={info.sala} asiento={yo} pin={mesa.pin.value} />}
           {!fuera && pestana === 'cartas' && <Archivador vista={vista} opciones={opciones} yo={yo} asientos={info.asientos} nuevas={nuevas} abrir={abrir} construir={setObra}
             pedir={(a, casilla) => { setBorrador({ ...BORRADOR, con: a, abierto: true, recibo: { dinero: 0, casillas: [casilla], salvoconductos: 0 } }); setPestana('cambiar') }} />}
           {!fuera && pestana === 'cambiar' && <Cambiar vista={vista} opciones={opciones} yo={yo} asientos={info.asientos} borrador={borrador} setBorrador={setBorrador} />}
