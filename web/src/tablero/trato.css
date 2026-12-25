@@ -10,7 +10,7 @@
 .tq-cara { position: relative; display: block; border-radius: var(--r-m) 0 0 var(--r-m); background: var(--c); } .tq-cara .retrato { position: absolute; inset: 0; } .tq-cara .retrato::before { display: none; } .tq-cara .retrato img { width: 108%; bottom: 0; }
 /* La frase va en el mismo recuadro y lugar que los avisos del juego */
 .tq-caja { grid-column: 1 / -1; justify-self: center; display: flex; align-items: center; gap: .7em; min-height: 3em; max-width: 92vw; padding: 9px 26px; border-radius: var(--r-l); background: rgb(22 19 32 / .94); font: 700 clamp(1.05rem, 1.55vw, 1.55rem)/1.3 var(--texto); letter-spacing: 0; text-align: center; text-wrap: balance; } .tq-caja .cuenta { flex: none; margin-right: -14px; }
-.tq-frase { animation: tq-sube 380ms var(--salir); } @keyframes tq-sube { from { transform: translateY(.5em); opacity: 0; } }
+.tq-frase { animation: tq-sube 380ms var(--salir); } .tq-caja:has(.tq-cuento) { padding: 14px 34px 16px; font-size: clamp(1.2rem, min(2vw, 3.6dvh), 2.2rem); line-height: 1.35; } @keyframes tq-sube { from { transform: translateY(.5em); opacity: 0; } }
 
 /* Se cierra: cada pieza sale una tras otra, cruza en curva (unas por arriba, otras por abajo) y queda en el lugar del otro */
 .tq { --ax: 0px; --ay: calc(-4.5 * var(--u)); } .tq.cruza .mp > span > span { animation: none; }
@@ -22,21 +22,26 @@
 .tq.cruza .flechas { animation: tq-se-va 260ms 350ms ease-in both; } @keyframes tq-se-va { to { opacity: 0; transform: scale(.7); } } .tq.cruza .tq-quien { animation: tq-golpe 380ms 1500ms var(--salir) backwards; } @keyframes tq-golpe { 40% { transform: scale(1.1); } }
 
 /* ¡Alto!: una franja en diagonal corta la mesa, entran los dos que negociaron y se abre al relato */
-.tq-alto { display: grid; place-items: center; background: rgb(13 10 18 / .84); overflow: hidden; } .tq-alto p { position: relative; display: grid; justify-items: center; gap: 1.8dvh; width: 100%; padding: 5.5dvh 24px 6dvh; color: var(--tinta); text-align: center; } .tq-alto p::before { content: ''; position: absolute; z-index: -1; inset: 0 -5%; background: var(--dinero); box-shadow: 0 -1.4dvh 0 var(--accion), 0 1.4dvh 0 var(--accion); rotate: -3deg; animation: tq-franja 380ms cubic-bezier(.7, 0, .2, 1); }
-.tq-alto b { font: 900 clamp(4.25rem, min(15vw, 27dvh), 18rem)/.82 var(--titulo); font-stretch: 125%; letter-spacing: -.05em; rotate: -3deg; animation: tq-planta 420ms 180ms cubic-bezier(.2, 1.3, .4, 1) backwards; } @keyframes tq-planta { from { transform: scale(1.7); opacity: 0; } }
-.tq-alto p span { rotate: -3deg; padding: .3em .9em .38em; border-radius: .35em; background: var(--tinta); color: var(--claro); font: 700 clamp(1.05rem, min(2.8vw, 4.4dvh), 2.75rem)/1.15 var(--titulo); font-stretch: 112%; letter-spacing: -.01em; animation: tq-sube 420ms 460ms var(--salir) backwards; }
-.tq-alto > .tq-cara { --lado: min(19vw, 38dvh); position: absolute; z-index: 1; top: 50%; width: var(--lado); aspect-ratio: 1; margin-top: calc(var(--lado) * -.56); border-radius: 0; background: none; filter: drop-shadow(0 1dvh 1.4dvh rgb(0 0 0 / .45)); animation: tq-llega 460ms 260ms cubic-bezier(.2, .9, .25, 1) backwards; } .tq-alto > .tq-cara:first-child { left: 3vw; --desde: -30vw; } .tq-alto > .tq-cara:nth-child(2) { right: 3vw; --desde: 30vw; } @keyframes tq-llega { from { transform: translateX(var(--desde)); opacity: 0; } }
+.tq-alto { display: grid; place-items: center; background: rgb(13 10 18 / .84); overflow: hidden; } .tq-alto p { position: relative; display: grid; justify-items: center; gap: 5.5dvh; width: 100%; padding: 8.5dvh 24vw 7.5dvh; color: var(--tinta); text-align: center; rotate: -3deg; } .tq-alto p::before { content: ''; position: absolute; z-index: -1; inset: 0 -5%; background: var(--dinero); box-shadow: 0 -1.4dvh 0 var(--accion), 0 1.4dvh 0 var(--accion); animation: tq-franja 380ms cubic-bezier(.7, 0, .2, 1); }
+.tq-alto b { font: 900 clamp(3.75rem, min(12vw, 23dvh), 16rem)/.8 var(--titulo); font-stretch: 125%; letter-spacing: -.04em; white-space: nowrap; animation: tq-planta 420ms 180ms cubic-bezier(.2, 1.3, .4, 1) backwards; } @keyframes tq-planta { from { transform: scale(1.7); opacity: 0; } }
+.tq-alto p span { padding: .45em 1.1em .5em; border-radius: .4em; background: var(--tinta); color: var(--claro); font: 700 clamp(1.05rem, min(2.3vw, 4dvh), 2.5rem)/1.2 var(--titulo); font-stretch: 108%; letter-spacing: -.01em; white-space: nowrap; animation: tq-sube 420ms 460ms var(--salir) backwards; }
+.tq-alto > .tq-cara { --lado: min(19vw, 38dvh); position: absolute; z-index: 1; top: 50%; width: var(--lado); aspect-ratio: 1; margin-top: calc(var(--lado) * -.56); border-radius: 0; background: none; filter: drop-shadow(0 1dvh 1.4dvh rgb(0 0 0 / .45)); animation: tq-llega 460ms 260ms cubic-bezier(.2, .9, .25, 1) backwards; } .tq-alto > .tq-cara:first-child { left: 4vw; --desde: -30vw; } .tq-alto > .tq-cara:nth-child(2) { right: 4vw; --desde: 30vw; } @keyframes tq-llega { from { transform: translateX(var(--desde)); opacity: 0; } }
 @keyframes tq-franja { from { clip-path: inset(0 50%); } to { clip-path: inset(0); } }
 
 /* Con la mesa de cambio abierta, los marcadores y el código se apartan; si además hay un aviso, va arriba */
-.mesa:has(.tq, .tq-alto) :is(.placas, .entrada) { opacity: 0; pointer-events: none; transition: opacity 200ms; } .mesa:has(.tq) .aviso { top: 2.2dvh; bottom: auto; } .mesa:has(.aviso) .tq { --u: min(1vw, 1.56dvh); padding-top: calc(4dvh + 56px); }
+.mesa:has(.tq, .tq-alto) :is(.placas, .entrada) { opacity: 0; pointer-events: none; transition: opacity 200ms; } .mesa:has(.tq) .aviso { top: 2.2dvh; bottom: auto; } .mesa:has(.aviso):not(:has(.tq-cuento)) .tq { --u: min(1vw, 1.56dvh); padding-top: calc(4dvh + 56px); }
+
+/* Mientras se cuenta, todavía no se anuncia el turno siguiente */
+.mesa:has(.tq-alto, .tq-cuento) .aviso { display: none; } .tq:has(.tq-cuento) { --u: min(1vw, 1.62dvh); }
 
 /* Vertical: un montón arriba y otro abajo; las flechas suben y bajan */
 @media (orientation: portrait) {
   .tq-lado .monton { --m: min(17.6 * var(--u), 38 * var(--u) / var(--ancho)); }
+  .tq-alto p { gap: 3.5dvh; padding: 6dvh 16px 5dvh; } .tq-alto b { font-size: 20vw; } .tq-caja:has(.tq-cuento) { padding: 12px 20px 14px; }
   .tq-alto > .tq-cara { --lado: 38vw; top: 24%; } .tq-alto > .tq-cara:nth-child(2) { top: 78%; }
-  .tq, .mesa:has(.aviso) .tq { --u: min(2.3vw, .94dvh); --ax: calc(12 * var(--u)); --ay: 0px; grid-template: minmax(0, 1fr) auto minmax(0, 1fr) auto / minmax(0, 1fr); justify-items: center; padding-top: 72px; } .tq-lado.izq, .tq-lado.der { justify-self: center; } .tq > .flechas { margin: 0; rotate: 90deg; }
+  .tq, .mesa:has(.aviso):not(:has(.tq-cuento)) .tq { --u: min(2.3vw, .94dvh); --ax: calc(12 * var(--u)); --ay: 0px; grid-template: minmax(0, 1fr) auto minmax(0, 1fr) auto / minmax(0, 1fr); justify-items: center; padding-top: 72px; } .tq-lado.izq, .tq-lado.der { justify-self: center; } .tq > .flechas { margin: 0; rotate: 90deg; }
 }
+@media (orientation: portrait) { .tq:has(.tq-cuento) { --u: min(2.3vw, .8dvh); } .tq-caja:has(.tq-cuento) { min-height: 5.2em; font-size: clamp(1.1rem, 2.6vw, 1.8rem); } }
 @media (prefers-reduced-motion: reduce) { .tq.cruza .mp > span { animation: none; } }
 
 /* ── Dos negocian mientras otro tiene el turno. A los lados del tablero solo hay mesa: ahí no tapa casillas, dados ni ficha */
