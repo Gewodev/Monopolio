@@ -1,8 +1,9 @@
 import {
-  BANCO, bajada, economia, grupos, liquidable, nivelesDe, precioVenta, prediosDe, propiedad, propiedadesDe, titulo, totalDeuda,
+  BANCO, bajada, economia, grupoConstruido, grupos, liquidable, nivelesDe, precioVenta, prediosDe, propiedad, propiedadesDe, titulo, totalDeuda,
   type Accion, type FaseDeuda, type Lote, type Opcion, type Vista,
 } from '@soles/motor'
-import { lugar, serieDe, type Serie } from './util.ts'
+import { soles } from '../comun/catalogo.ts'
+import { lugar, SERIES, serieDe, type Serie } from './util.ts'
 
 /** Lo que vale una carta según su precio impreso; hipotecada, lo que falta por recuperar ya no es de quien la tiene. */
 export const valorCarta = (v: Vista, id: number): number => propiedad(id).precio - (titulo(v, id).hipotecada ? propiedad(id).hipoteca : 0)
@@ -75,4 +76,25 @@ export function porQueDebe(f: FaseDeuda): string {
     case 'interesHipoteca': return 'Interés de hipotecas'
     default: return f.partes.every(p => p.a === BANCO) ? 'Un pago al banco' : 'Un pago pendiente'
   }
+}
+
+/** Lo que su dueño puso por un terreno, en palabras cortas. Vacío si la partida empezó antes de guardarlo. */
+export function costoDe(v: Vista, id: number): string {
+  const { dueno, costo } = titulo(v, id)
+  if (dueno === null || costo === undefined) return ''
+  return costo === null ? 'Llegó en un cambio' : costo === 0 ? 'De una quiebra' : `Costó ${soles(costo)}`
+}
+
+export interface Oportunidad { serie: Serie; de: string; cartas: number[]; faltan: number }
+
+/** Cartas que otro tiene y acercan a `id` a completar un grupo; primero lo que está más cerca. Lo construido no se cambia. */
+export function oportunidades(v: Vista, id: string): Oportunidad[] {
+  return SERIES.flatMap((serie): Oportunidad[] => {
+    const falta = serie.ids.filter(x => titulo(v, x).dueno !== id)
+    if (!falta.length || falta.length === serie.ids.length || serie.ids.some(x => grupoConstruido(v, propiedad(x)))) return []
+    return v.jugadores.filter(j => j.activo && j.id !== id).flatMap(j => {
+      const cartas = falta.filter(x => titulo(v, x).dueno === j.id)
+      return cartas.length ? [{ serie, de: j.id, cartas, faltan: falta.length - cartas.length }] : []
+    })
+  }).sort((a, b) => a.faltan - b.faltan || a.cartas.length - b.cartas.length)
 }

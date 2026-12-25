@@ -88,7 +88,7 @@ describe('recibir una propiedad hipotecada', () => {
     expect(costoLevantarDe(e0, 5)).toBe(95)
     const { e, ev } = hacer(e0, 'a', { tipo: 'levantarHipoteca', casilla: 5 })
     expect(pagos(ev)).toEqual([['a', 'banco', 95, 'levantarHipoteca']])
-    expect(e.titulos[5]).toEqual({ dueno: 'a', hipotecada: false, nivel: 0 })
+    expect(e.titulos[5]).toEqual({ dueno: 'a', hipotecada: false, nivel: 0, costo: 50 })
   })
   test('si la deja para otro turno, vuelve a pagar el 10 %', () => {
     const { e } = hacer(recibida(), 'a', { tipo: 'terminarTurno' })

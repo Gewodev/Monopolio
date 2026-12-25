@@ -1,7 +1,7 @@
 import { computed, signal } from '@preact/signals'
 import {
   accionesPermitidas, accionPorDefecto, aplicar, COMISARIA, configInicial, crearPartida, cima, esperandoA,
-  prediosDe, propiedades, vistaPublica, type Accion, type Estado, type Evento, type Vista,
+  prediosDe, propiedad, propiedades, vistaPublica, type Accion, type Estado, type Evento, type Vista,
 } from '@soles/motor'
 import type { Acabado, Asiento, Gesto, InfoSala, MesaCelular, Perfil } from '../comun/contrato.ts'
 
@@ -9,7 +9,7 @@ import type { Acabado, Asiento, Gesto, InfoSala, MesaCelular, Perfil } from '../
  * Mesa de mentira para ver cada situación sin tablero: el motor real corre en memoria.
  * Solo se usa en desarrollo (`/jugar?demo=compra`). Jugador "yo" es quien mira; los demás juegan solos.
  */
-export const ESCENARIOS = ['compra', 'subasta', 'deuda', 'trato', 'comisaria', 'rica', 'sala', 'fin', 'colocar', 'partida', 'cobro', 'pago', 'carta', 'espera', 'cambio', 'propio', 'peaje', 'debes', 'corto', 'puja', 'sinefectivo', 'truque', 'quiebra', 'cierres', 'corte'] as const
+export const ESCENARIOS = ['compra', 'subasta', 'deuda', 'trato', 'comisaria', 'rica', 'sala', 'fin', 'colocar', 'partida', 'cobro', 'pago', 'carta', 'espera', 'cambio', 'ideas', 'propio', 'peaje', 'debes', 'corto', 'puja', 'sinefectivo', 'truque', 'quiebra', 'cierres', 'corte'] as const
 export type Escenario = (typeof ESCENARIOS)[number]
 
 const COLOR_DE: Record<string, string> = { yo: 'carmin', rosa: 'anil', bruno: 'maiz', tito: 'hoja' }
@@ -33,7 +33,7 @@ function preparar(escenario: Escenario, e: Estado): void {
   const yo = e.jugadores.find(j => j.id === 'yo')!
   const idx = (id: string) => e.jugadores.findIndex(j => j.id === id)
   const poseer = (id: string, casillas: number[], nivel = 0) => {
-    for (const c of casillas) e.titulos[c] = { dueno: id, hipotecada: false, nivel }
+    for (const c of casillas) e.titulos[c] = { dueno: id, hipotecada: false, nivel, costo: c % 4 === 0 ? null : propiedad(c).precio + (c % 3) * 15 }
   }
   yo.efectivo = 900
   switch (escenario) {
@@ -94,7 +94,15 @@ function preparar(escenario: Escenario, e: Estado): void {
     case 'cambio':
       e.turno = idx('yo')
       poseer('yo', idCasillas.slice(0, 11)); poseer('rosa', idCasillas.slice(11, 18)); yo.salvoconductos = ['ch07']
+      poseer('bruno', prediosDe('centro').slice(1, 2).map(p => p.id)); poseer('rosa', prediosDe('selva').slice(2).map(p => p.id))
       e.fases = [{ tipo: 'administrar' }]
+      break
+    // A una carta de completar: para ver las ideas de Cambiar. Con `ideas` es el turno de otra persona.
+    case 'ideas':
+      e.turno = idx('rosa')
+      poseer('yo', [...prediosDe('norte').slice(0, 2), ...prediosDe('centro').slice(0, 1)].map(p => p.id))
+      poseer('rosa', [...prediosDe('norte').slice(2), ...prediosDe('centro').slice(1), ...prediosDe('altiplano')].map(p => p.id))
+      e.fases = [{ tipo: 'tirar' }]
       break
     case 'espera':
     case 'cobro':

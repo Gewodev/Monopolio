@@ -73,6 +73,8 @@ export interface Titulo {
   nivel: number
   /** Llegó hipotecada y ya se pagó su 10 %: levantarla antes de que termine el turno de su dueño no lo cobra otra vez. */
   interesPagado?: true
+  /** Lo que entregó su dueño para tenerla. `null`: la recibió en un cambio con más cosas y no tiene un precio propio. Sin dato en partidas antiguas. */
+  costo?: number | null
 }
 
 export interface Lote { dinero: number; casillas: number[]; salvoconductos: number }

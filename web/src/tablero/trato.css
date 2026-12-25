@@ -1,0 +1,53 @@
+/* Un cambio en la pantalla grande. A los costados del tablero va lo que entrega cada uno; al centro, el signo; abajo, una idea para el resto. */
+.trueque { position: absolute; inset: 0; z-index: 3; pointer-events: none; color: var(--claro); }
+.trueque-lado { position: absolute; top: 50%; translate: 0 -50%; width: clamp(168px, 20vw, 27rem); overflow: hidden; border-radius: var(--r-m); background: var(--noche-2); box-shadow: 0 20px 40px -18px rgb(0 0 0 / .8); font-size: clamp(.875rem, 1.2vw, 1.5rem); line-height: 1.2; animation: llega-lado 420ms var(--salir) backwards; }
+.trueque-lado.izq { left: var(--seguro); --de: -40px; } .trueque-lado.der { right: var(--seguro); --de: 40px; }
+@keyframes llega-lado { from { transform: translateX(var(--de)); opacity: 0; } }
+.trueque-lado header { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 2px .6em; padding: .7em .8em; background: var(--c); color: var(--t); } .trueque-lado .disco { --disco: 2.9em; box-shadow: 0 0 0 3px var(--papel); }
+.trueque-lado header b { display: block; font: 800 1.1em/1.15 var(--titulo); overflow-wrap: anywhere; } .trueque-lado header span { font-weight: 600; } .trueque-lado header strong { grid-column: 1 / -1; font: 800 1.9em/1.1 var(--titulo); letter-spacing: -.03em; white-space: nowrap; }
+.trueque-lado ul { display: grid; gap: 1px; background: var(--linea); }
+.trueque-lado li { display: grid; grid-template-columns: 3.1em minmax(0, 1fr) auto; align-items: center; gap: .6em; min-height: 3.3em; padding-right: .7em; background: var(--noche-2); } .trueque-lado li p { padding: .35em 0; }
+.trueque-lado li b { display: block; font-weight: 800; overflow-wrap: anywhere; } .trueque-lado li p span { display: block; font-size: .8em; font-weight: 600; color: var(--claro-2); } .trueque-lado li strong { font: 800 1.1em/1 var(--titulo); white-space: nowrap; }
+.trueque-lado li img { width: 100%; height: 100%; min-height: 3.3em; object-fit: cover; border-right: 6px solid var(--g); } .trueque-lado li > .icono { justify-self: center; width: 1.7em; height: 1.7em; color: var(--info); } .trueque-lado .plata > :is(.icono, strong) { color: var(--dinero); } .trueque-lado .mas { grid-template-columns: 1fr; min-height: 2.4em; padding-left: .8em; color: var(--claro-2); }
+.trueque-lado footer { padding: .6em .8em; background: var(--papel); color: var(--tinta); font-weight: 800; }
+
+.trueque-centro { position: absolute; left: 50%; top: 46%; translate: -50% -50%; display: grid; justify-items: center; gap: 14px; font-size: clamp(1rem, 1.45vw, 1.7rem); font-weight: 700; text-align: center; }
+.trueque-centro > p { display: flex; align-items: center; gap: .6em; max-width: 34vw; padding: .5em 1em; border-radius: 99px; background: var(--noche); } .trueque-centro b { font-weight: 800; color: var(--dinero); } .trueque-centro .cuenta { flex: none; font-size: .9em; }
+/* En la mesa, `strong` es la etiqueta de color de un jugador; aquí es un precio */
+.mesa .trueque strong { padding: 0; border-radius: 0; background: none; color: inherit; }
+/* El signo: dos flechas que se cruzan sin parar, cada una hacia el lado de quien recibe */
+.trueque-signo { --s: clamp(96px, 13vw, 14rem); display: grid; align-content: center; gap: calc(var(--s) * .08); width: var(--s); aspect-ratio: 1; padding: 0 calc(var(--s) * .17); border-radius: 50%; background: var(--papel); box-shadow: 0 0 0 .5vw var(--noche), 0 24px 44px -14px rgb(0 0 0 / .8); animation: golpe 420ms var(--rebote); }
+.trueque-signo i { height: calc(var(--s) * .26); background: var(--accion); clip-path: polygon(0 34%, 62% 34%, 62% 0, 100% 50%, 62% 100%, 62% 66%, 0 66%); animation: cruza 1.7s ease-in-out infinite; } .trueque-signo i + i { background: var(--tinta); rotate: 180deg; }
+@keyframes cruza { 0%, 100% { transform: translateX(-7%); } 50% { transform: translateX(9%); } }
+
+.trueque-ideas { position: absolute; left: 50%; bottom: max(2.2dvh, env(safe-area-inset-bottom)); translate: -50% 0; width: min(54vw, 58rem); padding: .7em 1.2em; border-radius: var(--r-m); background: var(--noche); font-size: clamp(.9375rem, 1.35vw, 1.6rem); line-height: 1.3; text-align: center; text-wrap: balance; animation: sube-aviso 420ms 120ms var(--salir) backwards; }
+.trueque-ideas b { font-weight: 800; } .trueque-ideas p { color: var(--claro-2); font-weight: 600; animation: llega-idea 360ms var(--salir); } @keyframes llega-idea { from { transform: translateY(8px); opacity: 0; } }
+
+/* Sin mesa libre a los costados (vertical y 4:3): una sola hoja abajo */
+@media (max-aspect-ratio: 3/2) {
+  .trueque { inset: auto 0 max(16px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end; gap: 12px; width: min(100% - 24px, 58rem); margin-inline: auto; }
+  .trueque-lado, .trueque-centro, .trueque-ideas { position: relative; inset: auto !important; translate: none; width: auto; } .trueque-lado { font-size: clamp(.875rem, 1.9vw, 1.25rem); }
+  .trueque-centro { align-self: center; } .trueque-centro > p { display: none; } .trueque-centro:has(.cuenta) > p { display: block; padding: 0; background: none; font-size: 0; } .trueque-centro .cuenta { font-size: 1.1rem; } .trueque-signo { --s: clamp(52px, 11vw, 110px); }
+  .trueque-ideas { grid-column: 1 / -1; font-size: clamp(.9375rem, 2vw, 1.3rem); }
+}
+/* Angosto: la foto cede su sitio y queda el color del grupo */
+@media (max-width: 600px), (orientation: landscape) and (max-height: 520px) {
+  .trueque-lado li { grid-template-columns: 8px minmax(0, 1fr) auto; min-height: 2.6em; } .trueque-lado li > :is(img, .icono) { align-self: stretch; width: 8px; height: auto; min-height: 0; border: 0; object-position: -99px 0; background: var(--g, var(--dinero)); } .trueque-lado li > .icono path { display: none; }
+}
+@media (max-width: 600px) { .trueque { gap: 8px; } .trueque-lado li { grid-template-columns: 8px minmax(0, 1fr); gap: 0 8px; padding: 6px 8px 6px 0; } .trueque-lado li p { padding: 0; } .trueque-lado li strong { grid-column: 2; line-height: 1.25; } .trueque-lado li > :is(img, .icono) { grid-row: 1 / 3; } }
+@media (orientation: landscape) and (max-height: 520px) {
+  .trueque-lado { top: calc(50% + 22px); font-size: .8125rem; } .trueque-lado header { grid-template-columns: auto minmax(0, 1fr) auto; padding: .4em .6em; } .trueque-lado header strong { grid-column: auto; font-size: 1.15em; } .trueque-lado header span { display: none; } .trueque-lado .disco { --disco: 2.2em; } .trueque-lado li p { padding: .15em 0; } .trueque-lado footer { padding: .35em .6em; }
+  .trueque-centro { gap: 8px; top: 42%; } .trueque-centro > p { max-width: 40vw; padding: .35em .5em .35em 1em; font-size: .875rem; } .trueque-ideas { padding: .35em 1em; font-size: .8125rem; }
+}
+
+/* ── Dos negocian mientras otro tiene el turno. A los lados del tablero solo hay mesa: ahí no tapa casillas, dados ni ficha */
+.trato-aparte { position: absolute; z-index: 3; top: calc(max(14px, env(safe-area-inset-top)) + 48px); left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100vw - 24px); padding: 7px 16px 7px 9px; border-radius: var(--r-m); background: var(--noche-2); color: var(--claro); font-weight: 700; font-size: 1rem; line-height: 1.25; animation: llega-idea 320ms var(--salir); }
+.trato-aparte > span { flex: none; display: flex; align-items: center; gap: 6px; } .trato-aparte .disco { --disco: 40px; } .trato-aparte p { max-width: 24ch; }
+@media (orientation: landscape) { .trato-aparte { top: max(20px, env(safe-area-inset-top)); left: var(--seguro); translate: none; flex-wrap: wrap; gap: 6px 10px; max-width: 17.6vw; padding: 9px 12px; } }
+@media (orientation: landscape) and (max-aspect-ratio: 3/2) { .trato-aparte { top: 50%; max-width: 10.5rem; } }
+@media (orientation: landscape) and (max-height: 520px) { .trato-aparte { top: 8px; padding: 5px 8px; } .trato-aparte .disco { --disco: 28px; } .trato-aparte p { display: none; } }
+/* El código para volver a entrar comparte la esquina: con un cambio abierto sube o se achica; al tocarlo sigue mostrando el QR */
+@media (max-aspect-ratio: 3/2) { .mesa:has(.trueque) .entrada { top: max(14px, env(safe-area-inset-top)); bottom: auto; } }
+@media (orientation: landscape) and (max-aspect-ratio: 3/2) { .mesa:has(.trueque) .entrada { padding: 8px 14px; } .mesa:has(.trueque) .entrada .qr { display: none; } }
+@media (orientation: portrait) { .mesa:has(.trato-aparte) .entrada { padding: 8px 14px; } .mesa:has(.trato-aparte) .entrada .qr { display: none; } .mesa:has(.trato-aparte) .entrada span { display: flex; align-items: baseline; gap: 8px; } }
+@media (orientation: portrait) and (min-width: 700px) { .trato-aparte { top: max(14px, env(safe-area-inset-top)); left: auto; right: 80px; translate: none; padding-block: 4px; } }

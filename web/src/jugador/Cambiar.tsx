@@ -6,10 +6,10 @@ import type { Asiento, MesaCelular } from '../comun/contrato.ts'
 import { soles } from '../comun/catalogo.ts'
 import { Icono } from './iconos.tsx'
 import { Disco, Escena, foto, Tacos, tono } from './piezas.tsx'
-import { BORRADOR, type Borrador } from './borrador.ts'
+import { BORRADOR, VACIO, type Borrador } from './borrador.ts'
 import type { PropsEscena } from './Escenas.tsx'
-import { avance, gruposQueCierra, igualar, valorCarta, valorLote } from './cuentas.ts'
-import { cobraHoy, contar, lugar, nombreDe, opcion, serieDe } from './util.ts'
+import { avance, costoDe, gruposQueCierra, igualar, oportunidades, valorCarta, valorLote, type Oportunidad } from './cuentas.ts'
+import { cobraHoy, contar, lugar, nombreDe, opcion, serieDe, unir } from './util.ts'
 
 const saldo = (v: Vista, id: string) => v.jugadores.find(j => j.id === id)?.efectivo ?? 0
 /** Lo que cobra el banco por recibir cartas hipotecadas. */
@@ -23,7 +23,7 @@ const billeteDe = (n: number) => [200, 100, 50, 20].find(b => b <= n) ?? 10
 /** Una carta sobre la mesa de cambio: su foto, su grupo y su precio. */
 function Prenda({ id, vista, alTocar }: { id: number; vista: Vista; alTocar?: () => void }) {
   const s = serieDe(id), t = titulo(vista, id)
-  const cuerpo = <><img src={foto(id, true)} alt="" /><span><b>{lugar(id)}</b><strong>{soles(valorCarta(vista, id))}</strong>{t.hipotecada && <small>Hipotecada</small>}</span>{alTocar && <Icono nombre="cerrar" tam={16} />}</>
+  const cuerpo = <><img src={foto(id, true)} alt="" /><span><b>{lugar(id)}</b><strong>{soles(valorCarta(vista, id))}</strong>{t.hipotecada && <small>Hipotecada</small>}{!alTocar && costoDe(vista, id) && <small class="costo">{costoDe(vista, id)}</small>}</span>{alTocar && <Icono nombre="cerrar" tam={16} />}</>
   const props = { class: `prenda${t.hipotecada ? ' hipotecada' : ''}`, style: { '--g': s.color } }
   return alTocar ? <button type="button" {...props} aria-label={`Quitar ${lugar(id)}`} onClick={e => { e.stopPropagation(); alTocar() }}>{cuerpo}</button> : <div {...props}>{cuerpo}</div>
 }
@@ -109,26 +109,52 @@ export const armando = (b: Borrador, opciones: Opcion[]): boolean => b.abierto &
 
 interface PropsCambiar { vista: Vista; opciones: Opcion[]; yo: string; asientos: Asiento[]; borrador: Borrador; setBorrador: (b: Borrador) => void }
 
-/** La pestaña: con quién quieres tratar. Lo que quedó a medias con alguien se retoma al tocarlo. */
+/** Un cambio que acerca a completar un grupo: qué carta, quién la tiene y cuánto vale. */
+function Idea({ o, vista, yo, asientos, alTocar }: { o: Oportunidad; vista: Vista; yo: string; asientos: Asiento[]; alTocar?: () => void }) {
+  const costo = o.cartas.length === 1 ? costoDe(vista, o.cartas[0]!) : ''
+  const cuerpo = <>
+    <span class="idea-fotos">{o.cartas.slice(0, 2).map(c => <img key={c} src={foto(c, true)} alt="" />)}</span>
+    <span class="idea-que"><b>{unir(o.cartas.map(lugar))}</b><small class={o.faltan ? '' : 'completa'}>{o.faltan ? `Te ${o.faltan === 1 ? 'faltaría' : 'faltarían'} ${o.faltan} más de ${o.serie.nombre}` : `Completas ${o.serie.nombre}`}</small></span>
+    <strong>{soles(o.cartas.reduce((s, c) => s + valorCarta(vista, c), 0))}{costo && <small>{costo}</small>}</strong>
+    <span class="idea-de"><Disco a={asientos.find(a => a.id === o.de)} tam={26} />{o.cartas.length === 1 ? 'La' : 'Las'} tiene {nombreDe(vista, o.de, yo)}{alTocar && <i>Proponer<Icono nombre="flecha" tam={16} /></i>}</span>
+  </>
+  const props = { class: 'idea', style: { '--g': o.serie.color } }
+  return <li>{alTocar ? <button type="button" {...props} onClick={alTocar}>{cuerpo}</button> : <div {...props}>{cuerpo}</div>}</li>
+}
+
+/** La pestaña: los cambios que más te acercan a un grupo y con quién quieres tratar. Lo que quedó a medias se retoma al tocarlo. */
 export function Cambiar({ vista, opciones, yo, asientos, borrador, setBorrador }: PropsCambiar) {
   const { con, doy, recibo } = borrador
   const destinos = destinosDe(borrador, opciones)
   const aMedias = !vacio(doy) || !vacio(recibo)
-  if (!destinos.length) {
+  const ideas = oportunidades(vista, yo).slice(0, 3)
+  if (!destinos.length && !ideas.length) {
     return <div class="aparte"><Anfitrion pose="piensa" quien="ella" /><h2>Ahora no se puede cambiar</h2><p>Podrás proponer un trato en tu turno, cuando termine lo que pasa en la mesa.</p></div>
   }
+  /** Abre el trato ya emparejado con dinero: solo queda ajustarlo o enviarlo. */
+  const pedir = (o: Oportunidad) => {
+    const pido: Lote = { ...VACIO, casillas: o.cartas }
+    setBorrador({ ...BORRADOR, con: o.de, abierto: true, recibo: pido, doy: { ...VACIO, dinero: igualar(vista, VACIO, pido, saldo(vista, yo), 0).doy } })
+  }
   return (
-      <div class="con-quien"><h2>¿Con quién cambias?</h2>
+    <div class="cambios">
+      {ideas.length > 0 && <section>
+        <h2>Cambios que te convienen</h2>
+        {!destinos.length && <p>Podrás proponerlos en tu turno. Ve pensando qué ofrecer.</p>}
+        <ul>{ideas.map(o => <Idea key={o.serie.clave + o.de} o={o} vista={vista} yo={yo} asientos={asientos} {...(destinos.includes(o.de) ? { alTocar: () => pedir(o) } : {})} />)}</ul>
+      </section>}
+      {destinos.length > 0 && <section class="con-quien"><h2>¿Con quién cambias?</h2>
         <ul>{destinos.map(id => {
-          const c = contar(vista, id)
-          return <li key={id}><button type="button" style={tono(asientos.find(a => a.id === id))} onClick={() => setBorrador(id === con ? { ...borrador, abierto: true } : { ...BORRADOR, con: id, abierto: true })}>
-            <Disco a={asientos.find(a => a.id === id)} tam={64} />
-            <span><b>{nombreDe(vista, id, yo)}</b><small>{id === con && aMedias ? 'Seguir armando el trato' : c.terrenos === 1 ? '1 carta' : `${c.terrenos} cartas`}</small></span>
+          const c = contar(vista, id), sigue = id === con && aMedias
+          return <li key={id}><button type="button" class={sigue ? 'sigue' : ''} style={tono(asientos.find(a => a.id === id))} onClick={() => setBorrador(id === con ? { ...borrador, abierto: true } : { ...BORRADOR, con: id, abierto: true })}>
+            <Disco a={asientos.find(a => a.id === id)} tam={52} />
+            <span><b>{nombreDe(vista, id, yo)}</b><small>{sigue ? 'Seguir armando el trato' : c.terrenos === 1 ? '1 carta' : `${c.terrenos} cartas`}</small></span>
             <strong>{soles(saldo(vista, id))}</strong>
             <Tacos vista={vista} de={id} />
           </button></li>
         })}</ul>
-      </div>
+      </section>}
+    </div>
   )
 }
 
@@ -172,7 +198,7 @@ export function ArmarTrato({ mesa, vista, yo, asientos, borrador, setBorrador, j
       alVolver={() => setBorrador(contra !== null ? BORRADOR : { ...borrador, abierto: false })} pie={<>
         {empezado && !error && <div class="cuadre">
           <Balanza vista={vista} doy={doy} recibo={recibo} />
-          {!yaParejo && <button type="button" onClick={() => (parejo.recibo > 0 ? dinero(parejo.recibo, 'recibo') : dinero(parejo.doy, 'doy'))}>Emparejar</button>}
+          {!yaParejo && <button class="boton dinero" type="button" onClick={() => (parejo.recibo > 0 ? dinero(parejo.recibo, 'recibo') : dinero(parejo.doy, 'doy'))}>Emparejar</button>}
         </div>}
         {empezado && error && !vacio(doy) && !vacio(recibo) && <p class="error" role="status">{error}</p>}
         <button class="boton accion principal" type="button" disabled={!empezado || error !== null || mesa.enviando.value || volando} onClick={enviar}>{volando ? 'Espera a los dados' : !error || (!vacio(doy) && !vacio(recibo)) ? `Proponer a ${nombre}` : falta}</button>
@@ -207,7 +233,7 @@ export function ArmarTrato({ mesa, vista, yo, asientos, borrador, setBorrador, j
         </section> : <div class="escoger">
           {sueltas.map(({ p, fija, a }) => <button key={p.id} type="button" class={`escoge${titulo(vista, p.id).hipotecada ? ' hipotecada' : ''}`} style={{ '--g': a.serie.color }} disabled={fija} onClick={() => poner(lado, { ...actual, casillas: [...actual.casillas, p.id] })}>
             <img src={foto(p.id, true)} alt="" />
-            <span><b>{p.nombre}</b><strong>{soles(valorCarta(vista, p.id))}</strong><small class={a.completa && !fija ? 'completa' : ''}>{fija ? 'Tiene casas en el grupo' : titulo(vista, p.id).hipotecada ? 'Hipotecada' : a.completa ? `Completa ${a.serie.nombre}` : `Cobra ${cobraHoy(vista, p.id)}`}</small></span>
+            <span><b>{p.nombre}</b><strong>{soles(valorCarta(vista, p.id))}</strong><small class={a.completa && !fija ? 'completa' : ''}>{fija ? 'Tiene casas en el grupo' : titulo(vista, p.id).hipotecada ? 'Hipotecada' : a.completa ? `Completa ${a.serie.nombre}` : `Cobra ${cobraHoy(vista, p.id)}`}</small>{costoDe(vista, p.id) && <small>{costoDe(vista, p.id)}</small>}</span>
           </button>)}
           {salvos > 0 && <button type="button" class="escoge de-llave" onClick={() => poner(lado, { ...actual, salvoconductos: actual.salvoconductos + 1 })}><Icono nombre="llave" tam={26} /><span><b>Salir libre{salvos > 1 ? ` × ${salvos}` : ''}</b><strong>{soles(economia.fianza)}</strong></span></button>}
           {!sueltas.length && salvos <= 0 && <p class="nota">{actual.casillas.length ? 'Ya están todas en la mesa.' : lado === 'doy' ? 'No tienes cartas. Puedes ofrecer dinero.' : `${nombre} no tiene cartas todavía.`}</p>}

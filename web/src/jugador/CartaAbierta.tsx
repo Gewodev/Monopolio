@@ -3,6 +3,7 @@ import { costoLevantarDe, grupos, precioVenta, propiedad, titulo, type Accion, t
 import type { Asiento } from '../comun/contrato.ts'
 import { soles } from '../comun/catalogo.ts'
 import { sonar, vibrar } from '../comun/sonido.ts'
+import { costoDe } from './cuentas.ts'
 import { Boton, Disco, Escena, foto, TituloVolteable } from './piezas.tsx'
 import { cobraHoy, filaAlquiler, opcionEn } from './util.ts'
 
@@ -88,7 +89,7 @@ export function CartaAbierta({ id, entre, vista, opciones, yo, asientos, ocupado
         <div class="mano-carta" key={id}><TituloVolteable id={id} reves={t.hipotecada} {...(t.dueno && !t.hipotecada ? { resalta: filaAlquiler(vista, id) } : {})} /></div>
       </div>
       <div class="mano-pie">
-        <p>{dueno ? <><Disco a={dueno} tam={34} />{t.dueno === yo ? 'Es tuya' : `Es de ${dueno.nombre}`}</> : 'Está libre'}</p>
+        <p>{dueno ? <><Disco a={dueno} tam={34} /><span>{t.dueno === yo ? 'Es tuya' : `Es de ${dueno.nombre}`}{costoDe(vista, id) && <small>{costoDe(vista, id)}</small>}</span></> : 'Está libre'}</p>
         <p>{t.dueno ? 'Cobra hoy' : 'Precio'}<b>{t.dueno ? cobraHoy(vista, id) : soles(p.precio)}</b></p>
       </div>
       {entre.length > 1 && <div class="mano-pasos">
