@@ -96,12 +96,12 @@ export function TratoLlegado({ mesa, vista, opciones, yo, asientos, jugar, alVol
       {retirar && <button class="boton contorno" type="button" disabled={enviando} onClick={() => jugar(retirar)}>Retirar mi oferta</button>}
     </>}
       alLado={<div class="trato-quien"><Disco a={a} tam={56} /><Balanza vista={vista} doy={doy} recibo={recibo} /></div>}>
+      <Consecuencias vista={vista} doy={doy} recibo={recibo} yo={yo} otro={otro} nombre={nombre} />
       <div class={`mesa-cambio${Math.max(piezasDe(doy), piezasDe(recibo)) > 2 ? ' muchas' : ''}`}>
         <Lado rotulo="Das" lote={doy} vista={vista} vacia="Nada" />
         <Lado rotulo="Recibes" lote={recibo} vista={vista} vacia="Nada" clase="recibe" />
         <span class="mesa-giro" aria-hidden="true"><Icono nombre="tratos" tam={26} /></span>
       </div>
-      <Consecuencias vista={vista} doy={doy} recibo={recibo} yo={yo} otro={otro} nombre={nombre} />
       <p class="trato-final"><span>Tu dinero</span><s>{soles(saldo(vista, yo))}</s><Icono nombre="flecha" tam={18} /><b>{soles(queda)}</b>{pago > 0 && <small>Incluye {soles(pago)} al banco por recibir cartas hipotecadas.</small>}</p>
     </Escena>
   )
@@ -141,6 +141,7 @@ export function ArmarTrato({ mesa, vista, yo, asientos, borrador, setBorrador, j
   const { doy, recibo, contra } = borrador
   const con = borrador.con!
   const [lado, setLado] = useState<'doy' | 'recibo'>(propiedadesDe(vista, con).length ? 'recibo' : 'doy')
+  const [enPlata, setEnPlata] = useState(false)
   const [paga, setPaga] = useState<'doy' | 'recibo'>(recibo.dinero > 0 ? 'recibo' : 'doy')
   const nombre = nombreDe(vista, con, yo)
   const error = revisarTrato(vista, yo, con, doy, recibo)
@@ -153,6 +154,7 @@ export function ArmarTrato({ mesa, vista, yo, asientos, borrador, setBorrador, j
   const sueltas = propiedadesDe(vista, deQuien).filter(p => !actual.casillas.includes(p.id))
     .map(p => ({ p, fija: grupoConstruido(vista, p), a: avance(vista, p.id, actual.casillas, aQuien, (lado === 'doy' ? recibo : doy).casillas) }))
     .sort((x, y) => Number(x.fija) - Number(y.fija) || (x.a.serie.ids.length - x.a.tiene) - (y.a.serie.ids.length - y.a.tiene) || x.p.id - y.p.id)
+  const elegir = (l: 'doy' | 'recibo') => { setLado(l); setEnPlata(false) }
   const tope = saldo(vista, paga === 'doy' ? yo : con)
   const monto = paga === 'doy' ? doy.dinero : recibo.dinero
   /** Solo uno pone dinero: al cambiar de lado, el monto se muda. */
@@ -171,46 +173,48 @@ export function ArmarTrato({ mesa, vista, yo, asientos, borrador, setBorrador, j
   return (
     <Escena titulo={contra !== null ? `Contraoferta a ${nombre}` : `Cambias con ${nombre}`} clase="cambiar" mesa={mesa} saldo={soles(saldo(vista, yo) - doy.dinero + recibo.dinero - cargo(vista, recibo))} estilo={tono(asientos.find(a => a.id === con))}
       alVolver={() => setBorrador(contra !== null ? BORRADOR : { ...borrador, abierto: false })} pie={<>
-        {empezado && !error && <Balanza vista={vista} doy={doy} recibo={recibo} />}
+        {empezado && !error && <div class="cuadre">
+          <Balanza vista={vista} doy={doy} recibo={recibo} />
+          {!yaParejo && <button type="button" onClick={() => (parejo.recibo > 0 ? dinero(parejo.recibo, 'recibo') : dinero(parejo.doy, 'doy'))}>Emparejar</button>}
+        </div>}
         {empezado && error && !vacio(doy) && !vacio(recibo) && <p class="error" role="status">{error}</p>}
         <button class="boton accion principal" type="button" disabled={!empezado || error !== null || mesa.enviando.value} onClick={enviar}>{!error || (!vacio(doy) && !vacio(recibo)) ? `Proponer a ${nombre}` : falta}</button>
       </>}
       alLado={<>
         <div class="mesa-cambio armando">
-          <Lado rotulo="Das" lote={doy} vista={vista} clase={lado === 'doy' ? 'activa' : ''} vacia="Toca una carta tuya o pon dinero" quitar={l => poner('doy', l)} alTocar={() => setLado('doy')} />
-          <Lado rotulo="Recibes" lote={recibo} vista={vista} clase={`recibe${lado === 'recibo' ? ' activa' : ''}`} vacia={`Toca una carta de ${nombre} o pide dinero`} quitar={l => poner('recibo', l)} alTocar={() => setLado('recibo')} />
+          <Lado rotulo="Das" lote={doy} vista={vista} clase={!enPlata && lado === 'doy' ? 'activa' : ''} vacia="Toca una carta tuya o pon dinero" quitar={l => poner('doy', l)} alTocar={() => elegir('doy')} />
+          <Lado rotulo="Recibes" lote={recibo} vista={vista} clase={`recibe${!enPlata && lado === 'recibo' ? ' activa' : ''}`} vacia={`Toca una carta de ${nombre} o pide dinero`} quitar={l => poner('recibo', l)} alTocar={() => elegir('recibo')} />
           <span class="mesa-giro" aria-hidden="true"><Icono nombre="tratos" tam={22} /></span>
         </div>
         <Consecuencias vista={vista} doy={doy} recibo={recibo} yo={yo} otro={con} nombre={nombre} />
       </>}>
-      <section class="plata" aria-label="Dinero del trato">
-        <div class="selector" role="group" aria-label="Quién pone dinero">
-          <button type="button" aria-pressed={paga === 'doy'} onClick={() => dinero(monto, 'doy')}>Tú pagas</button>
-          <button type="button" aria-pressed={paga === 'recibo'} onClick={() => dinero(monto, 'recibo')}>{nombre} paga</button>
-        </div>
-        <div class="plata-monto">
-          <button type="button" class="redondo" aria-label="Quitar 10" disabled={monto === 0} onClick={() => dinero(monto - 10)}><Icono nombre="menos" /></button>
-          <label><span>S/</span><input inputMode="numeric" aria-label={`Dinero, hasta ${tope}`} value={monto || ''} placeholder="0" style={{ width: `${Math.max(1, String(monto).length) + 0.3}ch` }} onInput={e => dinero(Number(e.currentTarget.value.replace(/\D/g, '')) || 0)} /></label>
-          <button type="button" class="redondo" aria-label="Sumar 10" disabled={monto >= tope} onClick={() => dinero(monto + 10)}><Icono nombre="mas" /></button>
-        </div>
-        <div class="plata-saltos">
-          {[50, 100].map(n => <button key={n} type="button" disabled={monto + n > tope} onClick={() => dinero(monto + n)}>+{n}</button>)}
-          <button type="button" class="igualar" disabled={yaParejo || (!doy.casillas.length && !recibo.casillas.length)} onClick={() => (parejo.recibo > 0 ? dinero(parejo.recibo, 'recibo') : dinero(parejo.doy, 'doy'))}>Emparejar</button>
-        </div>
-      </section>
       <section class="mano-de">
-        <div class="selector" role="group" aria-label="De quién son las cartas">
-          <button type="button" aria-pressed={lado === 'doy'} onClick={() => setLado('doy')}>Tus cartas</button>
-          <button type="button" aria-pressed={lado === 'recibo'} onClick={() => setLado('recibo')}>Cartas de {nombre}</button>
+        <div class="selector" role="group" aria-label="Qué poner en la mesa">
+          <button type="button" aria-pressed={!enPlata && lado === 'doy'} onClick={() => elegir('doy')}>Tus cartas</button>
+          <button type="button" aria-pressed={!enPlata && lado === 'recibo'} onClick={() => elegir('recibo')}>De {nombre}</button>
+          <button type="button" aria-pressed={enPlata} onClick={() => setEnPlata(true)}>Dinero</button>
         </div>
-        <div class="escoger">
+        {enPlata ? <section class="plata" aria-label="Dinero del trato">
+          <div class="selector" role="group" aria-label="Quién pone dinero">
+            <button type="button" aria-pressed={paga === 'doy'} onClick={() => dinero(monto, 'doy')}>Tú pagas</button>
+            <button type="button" aria-pressed={paga === 'recibo'} onClick={() => dinero(monto, 'recibo')}>{nombre} paga</button>
+          </div>
+          <div class="plata-monto">
+            <button type="button" class="redondo" aria-label="Quitar 10" disabled={monto === 0} onClick={() => dinero(monto - 10)}><Icono nombre="menos" /></button>
+            <label><span>S/</span><input inputMode="numeric" aria-label={`Dinero, hasta ${tope}`} value={monto || ''} placeholder="0" style={{ width: `${Math.max(1, String(monto).length) + 0.3}ch` }} onInput={e => dinero(Number(e.currentTarget.value.replace(/\D/g, '')) || 0)} /></label>
+            <button type="button" class="redondo" aria-label="Sumar 10" disabled={monto >= tope} onClick={() => dinero(monto + 10)}><Icono nombre="mas" /></button>
+          </div>
+          <div class="plata-saltos">
+            {[20, 50, 100].map(n => <button key={n} type="button" disabled={monto + n > tope} onClick={() => dinero(monto + n)}>+{n}</button>)}
+          </div>
+        </section> : <div class="escoger">
           {sueltas.map(({ p, fija, a }) => <button key={p.id} type="button" class={`escoge${titulo(vista, p.id).hipotecada ? ' hipotecada' : ''}`} style={{ '--g': a.serie.color }} disabled={fija} onClick={() => poner(lado, { ...actual, casillas: [...actual.casillas, p.id] })}>
             <img src={foto(p.id, true)} alt="" />
             <span><b>{p.nombre}</b><strong>{soles(valorCarta(vista, p.id))}</strong><small class={a.completa && !fija ? 'completa' : ''}>{fija ? 'Tiene casas en el grupo' : titulo(vista, p.id).hipotecada ? 'Hipotecada' : a.completa ? `Completa ${a.serie.nombre}` : `Cobra ${cobraHoy(vista, p.id)}`}</small></span>
           </button>)}
           {salvos > 0 && <button type="button" class="escoge de-llave" onClick={() => poner(lado, { ...actual, salvoconductos: actual.salvoconductos + 1 })}><Icono nombre="llave" tam={26} /><span><b>Salir libre{salvos > 1 ? ` × ${salvos}` : ''}</b><strong>{soles(economia.fianza)}</strong></span></button>}
           {!sueltas.length && salvos <= 0 && <p class="nota">{actual.casillas.length ? 'Ya están todas en la mesa.' : lado === 'doy' ? 'No tienes cartas. Puedes ofrecer dinero.' : `${nombre} no tiene cartas todavía.`}</p>}
-        </div>
+        </div>}
       </section>
     </Escena>
   )
