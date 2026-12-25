@@ -27,16 +27,18 @@ export function CodigoSala({ error }: { error?: string }) {
     <main class="pantalla centrada codigo-sala">
       <Logo />
       <Anfitrion pose="saluda" quien="pareja" />
-      <h1>Entra a la mesa</h1>
-      {anterior && <a class="boton accion" href={`/jugar?s=${anterior}`}>Volver a la mesa {anterior}</a>}
-      <p>Escribe el código que ves en la pantalla grande, o escanea su QR con la cámara.</p>
-      <label class={`cuadros${error && !codigo ? ' mal' : ''}`}>
-        <span class="solo-lectores">Código de la mesa, cuatro letras o números</span>
-        <input ref={campo} value={codigo} maxLength={4} autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellcheck={false} enterkeyhint="go" onInput={e => poner(e.currentTarget.value)} />
-        {[0, 1, 2, 3].map(i => <i key={i} aria-hidden="true" class={codigo.length === i ? 'aqui' : ''}>{codigo[i] ?? ''}</i>)}
-      </label>
-      {error && !codigo && <p class="error" role="alert">{error}</p>}
-      {codigo.length === 4 && <span class="cargando" role="status" aria-label="Entrando" />}
+      <div class="codigo-pie">
+        <h1>Entra a la mesa</h1>
+        {anterior && <a class="boton accion" href={`/jugar?s=${anterior}`}>Volver a la mesa {anterior}</a>}
+        <p>Escribe el código que ves en la pantalla grande, o escanea su QR con la cámara.</p>
+        <label class={`cuadros${error && !codigo ? ' mal' : ''}`}>
+          <span class="solo-lectores">Código de la mesa, cuatro letras o números</span>
+          <input ref={campo} value={codigo} maxLength={4} autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellcheck={false} enterkeyhint="go" onInput={e => poner(e.currentTarget.value)} />
+          {[0, 1, 2, 3].map(i => <i key={i} aria-hidden="true" class={codigo.length === i ? 'aqui' : ''}>{codigo[i] ?? ''}</i>)}
+        </label>
+        {error && !codigo && <p class="error" role="alert">{error}</p>}
+        {codigo.length === 4 && <span class="cargando" role="status" aria-label="Entrando" />}
+      </div>
     </main>
   )
 }

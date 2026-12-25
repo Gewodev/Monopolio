@@ -42,7 +42,7 @@ export function Archivar({ id }: { id: number }) {
       { transform: 'translateY(7px)', offset: 0.4, easing: 'cubic-bezier(.3, 1.5, .5, 1)' },
       { transform: 'none' },
     ], { duration: 260, delay: 640 })
-    const golpe = setTimeout(() => { sonar('toque'); vibrar(18) }, 660)
+    const golpe = setTimeout(() => { sonar('carta'); vibrar(18) }, 660)
     return () => { viaje.cancel(); corte.cancel(); asiento.cancel(); clearTimeout(golpe) }
   }, [])
   return <div ref={caja} class="archivar" aria-hidden="true"><Titulo id={id} /></div>
