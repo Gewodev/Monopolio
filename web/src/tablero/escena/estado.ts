@@ -12,6 +12,7 @@ export const APAGADA = 0.34
 /** Pone la escena exactamente en `e`. Lo usa al cargar, tras errores y al terminar cada animación; la cámara llega con suavidad. */
 export function ponerEstado(m: Mundo, e: Estado, asientos: Asiento[]): void {
   m.tiempo.vaciar()
+  m.faro.apagar()
   const f = cima(e)
   const color = (id: string) => colorDe(asientos.find(a => a.id === id)?.color ?? 'carmin').hex
   const ids = new Set(e.jugadores.map(j => j.id))

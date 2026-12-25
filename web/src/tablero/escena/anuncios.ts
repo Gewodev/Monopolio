@@ -4,10 +4,20 @@ import { soles } from '../../comun/catalogo.ts'
 /** Un trozo de frase: texto suelto o el nombre de un jugador, que se pinta con su color. */
 export type Trozo = string | { jugador: string }
 
+/** Cómo le cae la casilla a quien llega: le favorece, la puede comprar, le cuesta, o ninguna de las tres. */
+export type Signo = 'bien' | 'libre' | 'mal' | 'nada'
+export interface Destino {
+  casilla: number
+  nombre: string
+  signo: Signo
+  texto: string
+}
+
 /** Lo que la escena cuenta con palabras mientras anima. La interfaz lo dibuja; la escena decide cuándo. */
 export type Anuncio =
   | { tipo: 'turno'; jugador: string }
-  | { tipo: 'suma'; jugador: string; dados: [number, number]; doble: boolean }
+  /** Lo que salió en los dados y, si la ficha va a avanzar, dónde cae y cómo le va. Sin dados, el viaje lo manda una carta. */
+  | { tipo: 'suma'; jugador: string; dados: [number, number] | null; doble: boolean; destino: Destino | null; enCamino: boolean }
   | { tipo: 'cobro'; de: string; a: string; casilla: number; monto: number; detalle: string }
 
 const casas = (n: number): string => `${n} ${n === 1 ? 'casa' : 'casas'}`
@@ -58,6 +68,38 @@ export function relatar(ev: Evento): Trozo[] | null {
     case 'eliminado': return [{ jugador: ev.jugador }, ' queda fuera']
     case 'ultimaRonda': return ['Se acabó el tiempo: última ronda']
     default: return null
+  }
+}
+
+/** Qué le espera a `jugador` en `casilla`. `siguen` son los eventos que vienen después de llegar. */
+export function destinoDe(jugador: string, casilla: number, despues: Estado, siguen: Evento[], nombre: (id: string) => string): Destino {
+  const c = casillas[casilla]!
+  const es = (signo: Signo, texto: string): Destino => ({ casilla, nombre: c.nombre, signo, texto })
+  // Solo cuenta lo que pasa en esta casilla, no lo que venga tras otra jugada
+  const corte = siguen.findIndex(x => x.tipo === 'mover' || x.tipo === 'dados' || x.tipo === 'turno')
+  const aqui = corte < 0 ? siguen : siguen.slice(0, corte)
+  const pago = (motivo: string): number | undefined => {
+    for (const x of aqui) {
+      if (x.tipo === 'dinero' && x.motivo === motivo && x.de === jugador) return x.monto
+      if (x.tipo === 'deuda' && x.motivo === motivo && x.deudor === jugador) return x.partes.reduce((s, p) => s + p.monto, 0)
+    }
+    return undefined
+  }
+  switch (c.tipo) {
+    case 'predio': case 'terminal': case 'servicio': {
+      const t = titulo(despues, casilla)
+      if (!t.dueno || aqui.some(x => x.tipo === 'propiedad' && x.casilla === casilla && x.de === null)) return es('libre', `Libre: cuesta ${soles(c.precio)}`)
+      if (t.dueno === jugador) return es('bien', 'Ya es suyo: no paga')
+      if (t.hipotecada) return es('bien', `De ${nombre(t.dueno)}, hipotecado: no cobra`)
+      const monto = pago('alquiler') ?? alquiler(despues, casilla, despues.dados ? despues.dados[0] + despues.dados[1] : 0)
+      return es('mal', `De ${nombre(t.dueno)}: cobra ${soles(monto)}`)
+    }
+    case 'pago': return es('mal', `Paga ${soles(pago('pago') ?? c.monto)}`)
+    case 'control': return es('mal', 'Va a la Comisaría')
+    case 'tarjeta': return es('nada', 'Saca una carta')
+    case 'salida': return es('bien', 'Cobra su vuelta')
+    case 'comisaria': return es('nada', 'Solo de visita')
+    default: return es('nada', 'Descansa')
   }
 }
 

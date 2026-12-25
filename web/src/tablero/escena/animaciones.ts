@@ -6,7 +6,8 @@ import {
   cercano, escalaRemate, exponer, poseCompra, poseRemate, postores, puestoRemate, TARIMA, tomaCasilla, tomaCompra, tomaGeneral, tomaPodio, tomar, tomaRemate,
 } from './camara.ts'
 import { crearCarta, crearDiptico, DIPTICO, lectura, MAZO, type Diptico, mover, sostener, tendida, voltear, volteada, type Pose } from './cartas.ts'
-import { detalleAlquiler, relatar, relatarLlegada, ultimaLlegada } from './anuncios.ts'
+import { destinoDe, detalleAlquiler, type Destino, relatar, relatarLlegada, ultimaLlegada } from './anuncios.ts'
+import { LUZ_SIGNO } from './faro.ts'
 import { MEDIO_DADO, orientacionDado, tirarDados } from './dados.ts'
 import { APAGADA, ponerEstado, subirAlPodio } from './estado.ts'
 import type { Ficha } from './fichas.ts'
@@ -155,10 +156,11 @@ function reacomodar(m: Mundo, casilla: number, excepto: string, orden?: string[]
 }
 
 /**
- * La cámara va detrás de la ficha, a tres cuartos, y mira hacia donde avanza; en cada casilla queda una estela de su color.
+ * La cámara va detrás de la ficha, a tres cuartos, y mira hacia donde avanza. La ruta se enciende hasta el destino y se apaga a su paso;
+ * el color dice si esa casilla le favorece.
  * `alPasarSalida` se llama en pleno viaje: el pago vuela sin detener la ficha.
  */
-async function recorrer(m: Mundo, id: string, desde: number, hasta: number, pasos: number, alPasarSalida?: () => Promise<void>): Promise<void> {
+async function recorrer(m: Mundo, id: string, desde: number, hasta: number, pasos: number, destino: Destino, alPasarSalida?: () => Promise<void>): Promise<void> {
   const f = ficha(m, id)
   if (!f) return
   const n = Math.abs(pasos), sentido = pasos >= 0 ? 1 : -1
@@ -172,9 +174,19 @@ async function recorrer(m: Mundo, id: string, desde: number, hasta: number, paso
     return punto.copy(f.pivote.position).setY(0.4).add(new Vector3(-u.lx, 0, -u.lz).multiplyScalar(0.55 * sentido))
   }
   tomaCasilla(m, desde, { zoom: 0.36, theta: 1.04, phi: detras(desde, 1), rapidez: 250, sigue: adelante })
-  await m.tiempo.espera(300)
+  const luz = LUZ_SIGNO[destino.signo], calma = enCalma()
+  const ruta = Array.from({ length: n }, (_, k) => (desde + sentido * (k + 1) + 36) % 36)
   const huella = new Map<number, number>()
-  const apagar = (k: number): void => { for (const [c, v] of huella) v < 0.03 ? huella.delete(c) : huella.set(c, v * k); m.estela(huella) }
+  m.faro.encender(hasta, luz)
+  // La luz corre casilla por casilla hasta el destino
+  await m.tiempo.anima(300, k => {
+    ruta.forEach((c, i) => huella.set(c, 0.42 * clamp01(k * (n + 3) - i)))
+    m.estela(huella, luz)
+    const e = clamp01((k - 0.6) / 0.4)
+    m.faro.poner(e, e * 0.7)
+  })
+  let viaja = true
+  void (async () => { while (viaja) await m.tiempo.anima(560, k => { if (viaja) m.faro.poner(1, calma ? 0.7 : 0.7 + 0.2 * Math.sin(k * Math.PI * 2)) }) })()
   let pago: Promise<void> | undefined
   for (let k = 0; k < n; k++) {
     const sig = (actual + sentido + 36) % 36
@@ -183,13 +195,11 @@ async function recorrer(m: Mundo, id: string, desde: number, hasta: number, paso
     const dur = quedan <= 3 ? 300 + (3 - quedan) * 35 : n > 12 ? 140 : n > 7 ? 175 : 235
     m.toma.phi = detras(sig, quedan <= 2 ? 0.35 : 1)
     if (quedan <= 3) { m.toma.zoom = 0.31; m.toma.theta = 0.98 }
-    apagar(0.62)
-    const s = quedan <= 12 ? m.contador(quedan) : null
-    const paso = saltarA(m, id, sig, dur, quedan <= 3 ? 0.5 : 0.38)
-    if (s) void m.tiempo.anima(dur, () => { s.objeto.position.copy(f.pivote.position).setY(f.pivote.position.y + 1.42) }).then(s.soltar)
-    await paso
-    huella.set(sig, 0.5)
-    m.estela(huella)
+    await saltarA(m, id, sig, dur, quedan <= 3 ? 0.5 : 0.38)
+    // La pisada brilla un instante y la ruta se apaga detrás
+    for (const [c, v] of huella) if (!ruta.includes(c, k + 1)) v < 0.03 ? huella.delete(c) : huella.set(c, v * 0.5)
+    huella.set(sig, 0.75)
+    m.estela(huella, luz)
     if (sig === 0 && sentido > 0) {
       m.sonido.reproducir('salida')
       polvo(m, enCasilla(0, 0, 0, Y_SUPERFICIE + 0.2), 18, COLOR_ORO, 1.7)
@@ -200,15 +210,18 @@ async function recorrer(m: Mundo, id: string, desde: number, hasta: number, paso
   if (f.casilla !== hasta) await saltarA(m, id, hasta, 700, 1.6, 1)
   // Llegada: la cámara se pone de frente, la casilla se hunde con el peso y vuelve
   tomaCasilla(m, hasta, { zoom: 0.3, theta: 0.9, rapidez: 230 })
-  polvo(m, f.pivote.position, 10, undefined, 1.2)
+  polvo(m, f.pivote.position, 14, luz, 1.3)
+  viaja = false
   const y0 = f.pivote.position.y
   huella.clear()
   await m.volteo(hasta, 340, (k, placa) => {
     const y = -0.045 * Math.sin(Math.min(1, k * 2.2) * Math.PI) + 0.05 * Math.sin(clamp01((k - 0.4) / 0.6) * Math.PI)
     placa.position.y = y
     f.pivote.position.y = y0 + Math.max(y, -0.045)
-    placa.material.color.setScalar(1 + 0.45 * (1 - k))
+    placa.material.color.setScalar(1).lerp(luz, 0.5 * (1 - k)).multiplyScalar(1 + 0.6 * (1 - k))
+    m.faro.poner(1 - k, 0.9 * (1 - ease.suave(k)), calma ? 0 : 0.3 * ease.entrada(k))
   })
+  m.faro.apagar()
   f.pivote.position.y = y0
   m.estela(huella)
   await pago
@@ -609,6 +622,8 @@ export async function animarEventos(m: Mundo, eventos: Evento[], despues: Estado
 }
 
 let ultimoLider: string | null = null
+/** Los dados que se acaban de ver: siguen en pantalla mientras avanza la ficha. */
+let sumaVista: { dados: [number, number]; doble: boolean } | null = null
 /** Eventos ya mostrados dentro de otro anterior. */
 const hechos = new WeakSet<Evento>()
 
@@ -682,7 +697,10 @@ async function manejar(m: Mundo, ev: Evento, asientos: Asiento[], despues: Estad
       const separados = m.dados[0].position.distanceTo(m.dados[1].position)
       tomar(m, { punto: c.clone().setY(0.35), zoom: Math.min(0.62, 0.25 + separados * (m.parada() ? 0.11 : 0.055)), theta: 0.34, phi: cercano(0, m.toma.phi), dy: -0.15, rapidez: 170 })
       m.relatar(relatar(ev)!)
-      m.anunciar({ tipo: 'suma', jugador: ev.jugador, dados: ev.dados, doble: ev.doble })
+      const mueve = siguen.find(x => x.tipo === 'mover' || x.tipo === 'turno' || x.tipo === 'entraComisaria')
+      const destino = mueve?.tipo === 'mover' && mueve.jugador === ev.jugador ? destinoDe(ev.jugador, mueve.hasta, despues, siguen.slice(siguen.indexOf(mueve) + 1), nombre) : null
+      m.anunciar({ tipo: 'suma', jugador: ev.jugador, dados: ev.dados, doble: ev.doble, destino, enCamino: false })
+      sumaVista = destino ? { dados: ev.dados, doble: ev.doble } : null
       if (!ev.doble) m.sonido.reproducir('sello', 0.5)
       polvo(m, m.dados[0].position.clone().setY(0.2), 4)
       if (ev.doble) {
@@ -693,7 +711,7 @@ async function manejar(m: Mundo, ev: Evento, asientos: Asiento[], despues: Estad
         await m.tiempo.anima(460, k => m.dados.forEach((d, i) => { d.position.y = y0[i]! + 0.42 * ease.arco(clamp01(k * 1.3 - i * 0.2)) }))
         await m.tiempo.espera(520)
       } else await m.tiempo.espera(700)
-      m.anunciar(null)
+      if (!destino) m.anunciar(null)
       return
     }
     case 'mover': {
@@ -701,7 +719,11 @@ async function manejar(m: Mundo, ev: Evento, asientos: Asiento[], despues: Estad
       const vuelta = siguen.find(x => x.tipo === 'dinero' && x.motivo === 'vuelta' && x.a === ev.jugador)
       const cruza = ev.pasos > 0 && ev.hasta !== 0 && ev.hasta < ev.desde
       if (vuelta?.tipo === 'dinero' && cruza) hechos.add(vuelta)
-      await recorrer(m, ev.jugador, ev.desde, ev.hasta, ev.pasos, vuelta?.tipo === 'dinero' && cruza ? () => pagar(m, vuelta.de, vuelta.a, vuelta.monto, false) : undefined)
+      const destino = destinoDe(ev.jugador, ev.hasta, despues, siguen, nombre)
+      m.anunciar({ tipo: 'suma', jugador: ev.jugador, dados: sumaVista?.dados ?? null, doble: sumaVista?.doble ?? false, destino, enCamino: true })
+      sumaVista = null
+      await recorrer(m, ev.jugador, ev.desde, ev.hasta, ev.pasos, destino, vuelta?.tipo === 'dinero' && cruza ? () => pagar(m, vuelta.de, vuelta.a, vuelta.monto, false) : undefined)
+      m.anunciar(null)
       decirDueno(m, ev.jugador, ev.hasta, despues, siguen, asientos)
       return
     }
