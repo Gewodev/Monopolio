@@ -10,8 +10,8 @@ import { contar, nombreDe, opcion } from './util.ts'
 
 export const VACIO: Lote = { dinero: 0, casillas: [], salvoconductos: 0 }
 /** Lo que se está armando. Vive arriba para no perderse al mirar otra pestaña. */
-export interface Borrador { con: string | null; doy: Lote; recibo: Lote; contra: number | null }
-export const BORRADOR: Borrador = { con: null, doy: VACIO, recibo: VACIO, contra: null }
+export interface Borrador { con: string | null; doy: Lote; recibo: Lote; contra: number | null; abierto: boolean }
+export const BORRADOR: Borrador = { con: null, doy: VACIO, recibo: VACIO, contra: null, abierto: false }
 
 const saldo = (v: Vista, id: string) => v.jugadores.find(j => j.id === id)?.efectivo ?? 0
 /** Lo que cobra el banco por recibir cartas hipotecadas. */
@@ -61,32 +61,40 @@ export function TratoLlegado({ mesa, vista, opciones, yo, asientos, jugar, alVol
   )
 }
 
-/** Intercambio con dos bandejas: se toca una carta para pasarla de la mano a la mesa. */
-export function Cambiar({ mesa, vista, opciones, yo, asientos, borrador, setBorrador, jugar }: {
-  mesa: MesaCelular; vista: Vista; opciones: Opcion[]; yo: string; asientos: Asiento[]; borrador: Borrador; setBorrador: (b: Borrador) => void
-  jugar: PropsEscena['jugar']
-}) {
-  const [lado, setLado] = useState<'doy' | 'recibo'>('doy')
-  const { con, doy, recibo, contra } = borrador
-  const destinos = contra !== null && con ? [con] : opcion(opciones, 'proponerTrato')?.con ?? []
+/** Con quién se puede tratar ahora mismo. */
+const destinosDe = (b: Borrador, opciones: Opcion[]) => (b.contra !== null && b.con ? [b.con] : opcion(opciones, 'proponerTrato')?.con ?? [])
+export const armando = (b: Borrador, opciones: Opcion[]): boolean => b.abierto && b.con !== null && destinosDe(b, opciones).includes(b.con)
+
+interface PropsCambiar { vista: Vista; opciones: Opcion[]; yo: string; asientos: Asiento[]; borrador: Borrador; setBorrador: (b: Borrador) => void }
+
+/** La pestaña: con quién quieres tratar. Lo que quedó a medias con alguien se retoma al tocarlo. */
+export function Cambiar({ vista, opciones, yo, asientos, borrador, setBorrador }: PropsCambiar) {
+  const { con, doy, recibo } = borrador
+  const destinos = destinosDe(borrador, opciones)
+  const aMedias = !vacio(doy) || !vacio(recibo)
   if (!destinos.length) {
     return <div class="aparte"><Anfitrion pose="piensa" quien="ella" /><h2>Ahora no se puede cambiar</h2><p>Podrás proponer un trato en tu turno, cuando termine lo que pasa en la mesa.</p></div>
   }
-  if (!con || !destinos.includes(con)) {
-    return (
+  return (
       <div class="con-quien"><h2>¿Con quién cambias?</h2>
         <ul>{destinos.map(id => {
           const c = contar(vista, id)
-          return <li key={id}><button type="button" style={tono(asientos.find(a => a.id === id))} onClick={() => { setLado('recibo'); setBorrador({ ...BORRADOR, con: id }) }}>
+          return <li key={id}><button type="button" style={tono(asientos.find(a => a.id === id))} onClick={() => setBorrador(id === con ? { ...borrador, abierto: true } : { ...BORRADOR, con: id, abierto: true })}>
             <Disco a={asientos.find(a => a.id === id)} tam={64} />
-            <span><b>{nombreDe(vista, id, yo)}</b><small>{c.terrenos === 1 ? '1 carta' : `${c.terrenos} cartas`}</small></span>
+            <span><b>{nombreDe(vista, id, yo)}</b><small>{id === con && aMedias ? 'Seguir armando el trato' : c.terrenos === 1 ? '1 carta' : `${c.terrenos} cartas`}</small></span>
             <strong>{soles(saldo(vista, id))}</strong>
             <Tacos vista={vista} de={id} />
           </button></li>
         })}</ul>
       </div>
-    )
-  }
+  )
+}
+
+/** Intercambio con dos bandejas: se toca una carta para pasarla de la mano a la mesa. */
+export function ArmarTrato({ mesa, vista, yo, asientos, borrador, setBorrador, jugar }: PropsCambiar & { mesa: MesaCelular; jugar: PropsEscena['jugar'] }) {
+  const { doy, recibo, contra } = borrador
+  const con = borrador.con!
+  const [lado, setLado] = useState<'doy' | 'recibo'>(propiedadesDe(vista, con).length ? 'recibo' : 'doy')
   const nombre = nombreDe(vista, con, yo)
   const error = revisarTrato(vista, yo, con, doy, recibo)
   const empezado = !vacio(doy) || !vacio(recibo)
@@ -101,12 +109,11 @@ export function Cambiar({ mesa, vista, opciones, yo, asientos, borrador, setBorr
     setBorrador(BORRADOR)
   }
   return (
-    <div class="cambiar">
-      <header class="cambiar-quien">
-        <Disco a={asientos.find(a => a.id === con)} tam={44} />
-        <h2>{contra !== null ? `Contraoferta a ${nombre}` : `Cambias con ${nombre}`}</h2>
-        <button type="button" class="enlace" onClick={() => setBorrador(BORRADOR)}>{contra !== null ? 'Dejarlo' : 'Otra persona'}</button>
-      </header>
+    <Escena titulo={contra !== null ? `Contraoferta a ${nombre}` : `Cambias con ${nombre}`} clase="cambiar" mesa={mesa} estilo={tono(asientos.find(a => a.id === con))}
+      alVolver={() => setBorrador(contra !== null ? BORRADOR : { ...borrador, abierto: false })} pie={<>
+        {empezado && error && <p class="error" role="status">{error}</p>}
+        <button class="boton accion principal" type="button" disabled={!empezado || error !== null || mesa.enviando.value} onClick={enviar}>{empezado ? `Proponer a ${nombre}` : 'Pon algo en la mesa'}</button>
+      </>}>
       <div class="bandejas">
         {(['doy', 'recibo'] as const).map(k => {
           const l = k === 'doy' ? doy : recibo, de = k === 'doy' ? yo : con
@@ -136,10 +143,6 @@ export function Cambiar({ mesa, vista, opciones, yo, asientos, borrador, setBorr
           {!suyas.length && salvos <= 0 && <p class="nota">{actual.casillas.length ? 'Ya están todas en la mesa.' : lado === 'doy' ? 'No tienes cartas. Puedes ofrecer dinero.' : `${nombre} no tiene cartas todavía.`}</p>}
         </div>
       </section>
-      <footer class="cambiar-pie">
-        {empezado && error && <p class="error" role="status">{error}</p>}
-        <button class="boton accion principal" type="button" disabled={!empezado || error !== null || mesa.enviando.value} onClick={enviar}>{empezado ? `Proponer a ${nombre}` : 'Pon algo en la mesa'}</button>
-      </footer>
-    </div>
+    </Escena>
   )
 }

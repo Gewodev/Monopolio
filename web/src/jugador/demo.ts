@@ -9,7 +9,7 @@ import type { Acabado, Asiento, Gesto, InfoSala, MesaCelular, Perfil } from '../
  * Mesa de mentira para ver cada situación sin tablero: el motor real corre en memoria.
  * Solo se usa en desarrollo (`/jugar?demo=compra`). Jugador "yo" es quien mira; los demás juegan solos.
  */
-export const ESCENARIOS = ['compra', 'subasta', 'deuda', 'trato', 'comisaria', 'rica', 'sala', 'fin', 'colocar', 'partida', 'cobro', 'pago', 'carta', 'espera'] as const
+export const ESCENARIOS = ['compra', 'subasta', 'deuda', 'trato', 'comisaria', 'rica', 'sala', 'fin', 'colocar', 'partida', 'cobro', 'pago', 'carta', 'espera', 'cambio'] as const
 export type Escenario = (typeof ESCENARIOS)[number]
 
 const COLOR_DE: Record<string, string> = { yo: 'carmin', rosa: 'anil', bruno: 'maiz', tito: 'hoja' }
@@ -70,6 +70,12 @@ function preparar(escenario: Escenario, e: Estado): void {
       e.turno = idx('yo'); yo.efectivo = 4200
       poseer('yo', idCasillas.slice(0, 9), 2)
       e.fases = [{ tipo: 'tirar' }]
+      break
+    // Mi turno, sin nada pendiente y con muchas cartas: para ver Cambiar lleno.
+    case 'cambio':
+      e.turno = idx('yo')
+      poseer('yo', idCasillas.slice(0, 11)); poseer('rosa', idCasillas.slice(11, 18)); yo.salvoconductos = ['ch07']
+      e.fases = [{ tipo: 'administrar' }]
       break
     case 'espera':
     case 'cobro':

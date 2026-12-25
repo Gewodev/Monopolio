@@ -205,7 +205,7 @@ function Deuda({ mesa, vista, opciones, yo, jugar, alVolver, fase }: PropsEscena
         <h2>{faltan ? 'Junta lo que falta' : 'También puedes'}</h2>
         <ul class="filas">{lista.map(s => (
           <li key={s.clave}><button type="button" class="fila" style={{ '--g': serieDe(s.casilla).color }} disabled={enviando} onClick={() => jugar(s.accion)}>
-            <img src={foto(s.casilla)} alt="" /><span><b>{s.lugar}</b><small>{s.texto}</small></span>
+            <img src={foto(s.casilla, true)} alt="" /><span><b>{s.lugar}</b><small>{s.texto}</small></span>
             <strong>+{soles(s.valor)}<small>{!faltan ? '' : s.valor >= faltan ? 'alcanza' : `faltarían ${soles(faltan - s.valor)}`}</small></strong>
           </button></li>
         ))}</ul>
@@ -220,11 +220,13 @@ function Colocar({ mesa, vista, opciones, jugar, alVolver, fase }: PropsEscena &
   const sitios = opciones.filter((o): o is Extract<Opcion, { tipo: 'colocar' }> => o.tipo === 'colocar')
   return (
     <Escena titulo={fase.clase === 'hotel' ? '¿Dónde va el hotel?' : '¿Dónde va la casa?'} clase="construir" alVolver={alVolver} mesa={mesa}>
-      <div class="obra-figura"><Anfitrion pose="obra" quien="pareja" /></div>
-      <ul class="filas">{sitios.map(s => {
-        const n = titulo(vista, s.casilla).nivel
-        return <li key={s.casilla}><button type="button" class="fila" style={{ '--g': serieDe(s.casilla).color }} disabled={mesa.enviando.value} onClick={() => jugar(s)}>
-          <img src={foto(s.casilla)} alt="" /><span><b>{lugar(s.casilla)}</b><small>Cobra {cobraHoy(vista, s.casilla)}</small></span>{n > 0 && <Obras nivel={n} />}<strong>Aquí</strong>
+      <div class="obra-figura"><Anfitrion pose="obra" quien="pareja" /><p>Toca el terreno donde va. Se construye parejo en todo el grupo.</p></div>
+      <ul class="sitios">{sitios.map(s => {
+        const p = propiedad(s.casilla), n = titulo(vista, s.casilla).nivel
+        const sube = p.tipo === 'predio' ? p.alquiler[n + 1] : undefined
+        return <li key={s.casilla}><button type="button" class="sitio" style={{ '--g': serieDe(s.casilla).color }} disabled={mesa.enviando.value} onClick={() => jugar(s)}>
+          <img src={foto(s.casilla)} alt="" />
+          <span class="sitio-pie"><b>{lugar(s.casilla)}</b>{n > 0 && <Obras nivel={n} />}<small>Cobra {cobraHoy(vista, s.casilla)}{sube !== undefined && <> <Icono nombre="flecha" tam={14} /> <em>{soles(sube)}</em></>}</small></span>
         </button></li>
       })}</ul>
     </Escena>
@@ -249,7 +251,7 @@ export function Construir({ clave, mesa, vista, opciones, yo, jugar, alVolver }:
         const sube = p.tipo === 'predio' && t.nivel < 5 ? p.alquiler[t.nivel + 1] : undefined
         return (
           <li key={id} class="terreno">
-            <img src={foto(id)} alt="" />
+            <img src={foto(id, true)} alt="" />
             <div class="terreno-que"><b>{p.nombre}</b><p>Cobra {cobraHoy(vista, id)}{mas && sube !== undefined && <> <Icono nombre="flecha" tam={14} /> <em>{soles(sube)}</em></>}</p></div>
             <div class="terreno-obra">
               <button type="button" class="redondo" aria-label={`Vender en ${p.nombre}`} disabled={!menos || enviando} onClick={() => menos && jugar(menos)}>−</button>
