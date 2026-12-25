@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { BANCO, mazoDe, propiedad, tarjetas, type Evento, type NombreMazo, type Vista } from '@soles/motor'
+import { BANCO, casillas, POZO, tarjetas } from '@soles/motor'
 import { Billete, CartaMazo, DorsoMazo, Moneda } from '../comun/Cartas.tsx'
 import type { Asiento } from '../comun/contrato.ts'
 import { soles } from '../comun/catalogo.ts'
@@ -8,49 +8,37 @@ import { ajustes } from '../comun/ajustes.ts'
 import { Contador } from './Cabecera.tsx'
 import { piezas } from './piezasDinero.ts'
 import { Icono } from './iconos.tsx'
-import { Disco, foto, Obras, tono } from './piezas.tsx'
-import { filaAlquiler, motivoAlquiler, serieDe } from './util.ts'
-
-/** Algo que acaba de pasarme y merece la pantalla entera un momento. */
-export type Paso =
-  | { tipo: 'cobras' | 'pagas'; id: number; otro: string; casilla: number; monto: number; motivo: string; fila: number }
-  | { tipo: 'carta'; id: number; tarjeta: string; mazo: NombreMazo }
-
-let secuencia = 0
-/** Lo que merece pantalla propia entre los eventos de una jugada. */
-export function pasosDe(eventos: Evento[], vista: Vista, yo: string): Paso[] {
-  return eventos.flatMap((ev): Paso[] => {
-    const id = ++secuencia
-    if (ev.tipo === 'tarjeta' && ev.jugador === yo) return [{ tipo: 'carta', id, tarjeta: ev.tarjeta, mazo: mazoDe.get(ev.tarjeta) ?? ev.mazo }]
-    if (ev.tipo === 'dinero' && ev.motivo === 'alquiler' && (ev.a === yo || ev.de === yo) && ev.a !== BANCO && ev.de !== BANCO) {
-      const casilla = vista.jugadores.find(j => j.id === ev.de)?.casilla ?? -1
-      if (!vista.titulos[casilla]) return []
-      return [{ tipo: ev.a === yo ? 'cobras' : 'pagas', id, otro: ev.a === yo ? ev.de : ev.a, casilla, monto: ev.monto, motivo: motivoAlquiler(vista, propiedad(casilla)), fila: filaAlquiler(vista, casilla) }]
-    }
-    return []
-  })
-}
+import { MiniTablero } from './Llegada.tsx'
+import type { Paso } from './pasos.ts'
+import { Disco, FotoLugar, Obras, tono } from './piezas.tsx'
+import { lugar } from './util.ts'
 
 export const Pieza = ({ v }: { v: number }) => (v >= 10 ? <Billete valor={v} chico /> : <Moneda valor={v} />)
 
-/** Cobro, pago o carta sacada, a pantalla completa. Sigue solo si nadie toca. */
-export function VerPaso({ paso, asientos, efectivo, alMover, alSeguir }: { paso: Paso; asientos: Asiento[]; efectivo: number; /** El dinero cambia de manos: el panel de abajo ya puede contarlo. */ alMover: () => void; alSeguir: () => void }) {
+/** Cuánto espera cada pantalla antes de seguir sola. El botón se va llenando mientras tanto. */
+const ESPERA = 4200, ESPERA_CARTA = 6500
+
+const VERBO = { cobras: 'Cobrar', pagas: 'Pagar', debes: 'Juntar dinero' } as const
+
+/** Cobro, pago o carta sacada, a pantalla completa. Se toca en cualquier parte para seguir, y sigue solo si nadie toca. */
+export function VerPaso({ paso, asientos, yo, efectivo, alMover, alSeguir }: { paso: Exclude<Paso, { tipo: 'llega' }>; asientos: Asiento[]; yo: string; efectivo: number; /** El dinero cambia de manos: el panel de abajo ya puede contarlo. */ alMover: () => void; alSeguir: () => void }) {
   const [sale, setSale] = useState(false)
   // El saldo de antes se fija al abrir: al tocar, la cuenta corre a la vista.
   const [antes] = useState(paso.tipo === 'pagas' ? efectivo + paso.monto : efectivo)
   const raiz = useRef<HTMLElement>(null)
   const hecho = useRef(false)
+  const mueve = paso.tipo === 'cobras' || paso.tipo === 'pagas'
   const seguir = () => {
     if (hecho.current) return
     hecho.current = true
-    if (paso.tipo !== 'carta') { sonar('moneda'); vibrar(30); alMover() }
+    if (mueve) { sonar('moneda'); vibrar(30); alMover() }
     setSale(true)
-    setTimeout(alSeguir, paso.tipo === 'carta' ? 200 : ajustes.value.movimiento ? 420 : 860)
+    setTimeout(alSeguir, !mueve ? 200 : ajustes.value.movimiento ? 260 : 560)
   }
   useEffect(() => {
-    if (paso.tipo === 'cobras') { vibrar(40); setTimeout(() => vibrar(40), 140) }
+    if (paso.tipo !== 'carta') { vibrar(40); setTimeout(() => vibrar(40), 140) }
     raiz.current?.focus({ preventScroll: true })
-    const t = setTimeout(seguir, paso.tipo === 'carta' ? 6500 : 4600)
+    const t = setTimeout(seguir, paso.tipo === 'carta' ? ESPERA_CARTA : ESPERA)
     return () => clearTimeout(t)
   }, [])
 
@@ -63,17 +51,26 @@ export function VerPaso({ paso, asientos, efectivo, alMover, alSeguir }: { paso:
     )
   }
   const cobras = paso.tipo === 'cobras'
-  const a = asientos.find(x => x.id === paso.otro)
+  const a = asientos.find(x => x.id === paso.otro), mio = asientos.find(x => x.id === yo)
+  const caja = paso.otro === POZO ? 'El pozo' : paso.otro === BANCO ? 'El banco' : null
+  const nombre = a?.nombre ?? caja ?? ''
+  const sitio = lugar(paso.casilla)
+  const otro = <figure><span class="paso-cara">{a ? <Disco a={a} tam={84} /> : <span class="paso-caja"><Icono nombre="banco" tam={44} /></span>}</span><figcaption>{nombre}</figcaption></figure>
+  const tu = <figure><Disco a={mio} tam={84} /><figcaption>Tú</figcaption></figure>
   return (
-    <section ref={raiz} tabIndex={-1} class={`paso ${cobras ? 'cobro' : 'pago'}${sale ? ' sale' : ''}`} style={{ ...tono(a), '--g': serieDe(paso.casilla).color }} role="dialog" aria-modal="true" aria-label={cobras ? `Cobras ${soles(paso.monto)}` : `Pagas ${soles(paso.monto)}`}>
-      <div class="paso-lugar"><img src={foto(paso.casilla)} alt="" /><Disco a={a} tam={112} /></div>
-      <h1>{cobras ? `${a?.nombre ?? ''} llegó a ${propiedad(paso.casilla).nombre}` : `Paraste en ${propiedad(paso.casilla).nombre}, de ${a?.nombre ?? ''}`}</h1>
-      <p>{paso.motivo}{paso.fila > 1 && propiedad(paso.casilla).tipo === 'predio' && <Obras nivel={paso.fila - 1} />}</p>
+    <section ref={raiz} tabIndex={-1} class={`paso ${cobras ? 'cobro' : 'pago'}${a ? '' : ' de-caja'}${mueve ? '' : ' debe'}${sale ? ' sale' : ''}`} style={a ? tono(a) : undefined} role="dialog" aria-modal="true" aria-label={`${cobras ? 'Cobras' : paso.tipo === 'debes' ? 'Debes' : 'Pagas'} ${soles(paso.monto)}`} onClick={seguir}>
+      <div class="paso-lugar"><FotoLugar id={paso.casilla} /><MiniTablero casilla={paso.casilla} />
+        {/* Quién le paga a quién, de izquierda a derecha. */}
+        <div class="paso-camino">{cobras ? otro : tu}<span class="paso-flecha"><Icono nombre="flecha" tam={34} /></span>{cobras ? tu : otro}</div>
+      </div>
+      <h1>{cobras && a ? `${nombre} cayó en ${sitio}` : `Caíste en ${sitio}`}</h1>
+      {a && <p class="paso-dueno">{cobras ? 'Es tuyo: te paga' : `Es de ${nombre}: le pagas`}</p>}
       <strong>{soles(paso.monto)}</strong>
+      <p>{paso.motivo}{paso.nivel > 0 && casillas[paso.casilla]?.tipo === 'predio' && <Obras nivel={paso.nivel} />}</p>
       <div class="paso-billetes" aria-hidden="true">{piezas(paso.monto).map((v, i) => <span key={i} style={{ '--i': i }}><Pieza v={v} /></span>)}</div>
       <footer>
-        <p>Tu dinero<b><Contador valor={sale ? antes + (cobras ? paso.monto : -paso.monto) : antes} /></b></p>
-        <button type="button" class="boton con-monto dinero" onClick={seguir}><Icono nombre="monedas" /><span>{cobras ? 'Cobrar' : 'Pagar'}</span><span class="etiqueta">{soles(paso.monto)}</span></button>
+        <p>{paso.tipo === 'debes' ? 'Solo tienes' : 'Tu dinero'}<b><Contador valor={sale && mueve ? antes + (cobras ? paso.monto : -paso.monto) : antes} /></b></p>
+        <button type="button" class="boton con-monto dinero sigue-solo" style={{ '--espera': `${ESPERA}ms` }}><Icono nombre="monedas" /><span>{VERBO[paso.tipo]}</span><span class="etiqueta">{soles(paso.monto)}</span></button>
       </footer>
     </section>
   )

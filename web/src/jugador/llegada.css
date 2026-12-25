@@ -1,0 +1,41 @@
+/* Llegar a un lugar: dónde estoy, de quién es y quién le paga a quién. La pantalla de cobro y pago sigue en escenas.css. */
+
+/* El tablero en chico, con mi casilla encendida */
+.mini-tablero { flex: none; display: grid; grid-template: repeat(var(--n), 1fr) / repeat(var(--n), 1fr); gap: 1px; width: 84px; height: 84px; padding: 6px; border-radius: 12px; background: var(--noche); }
+.mini-tablero i { border-radius: 1.5px; background: color-mix(in srgb, var(--g, var(--claro-2)) 62%, var(--noche)); }
+.mini-tablero .aqui { position: relative; z-index: 1; scale: 1.9; border-radius: 2px; background: var(--dinero); box-shadow: 0 0 0 1px var(--noche); animation: aqui 900ms ease-in-out 4 alternate; }
+@keyframes aqui { to { scale: 1.3; } }
+
+/* Cobro y pago: de izquierda a derecha, quién paga y quién recibe */
+.paso-lugar > .mini-tablero { position: absolute; right: 14px; top: calc(14px + env(safe-area-inset-top)); }
+.paso-camino { position: absolute; left: 0; right: 0; bottom: -66px; display: flex; align-items: flex-start; justify-content: center; gap: 14px; }
+.paso-camino figure { display: grid; justify-items: center; gap: 4px; width: 104px; } .paso-camino figcaption { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; }
+.paso-camino .disco { box-shadow: 0 0 0 4px var(--papel), inset 0 0 0 5px var(--c); }
+.paso-caja { --d: 84px; display: grid; place-items: center; width: var(--d); height: var(--d); border-radius: 50%; background: var(--papel); color: var(--tinta); }
+.paso-flecha { display: grid; place-items: center; width: 52px; height: 52px; margin-top: 16px; border-radius: 50%; background: var(--dinero); color: var(--tinta); animation: paga 620ms 260ms var(--salir) 2 backwards; }
+@keyframes paga { from { transform: translateX(-26px); opacity: 0; } }
+.paso-dueno { padding: 5px 14px; border-radius: 99px; background: var(--papel); color: var(--tinta); }
+.paso.de-caja { background: var(--noche-2); color: var(--claro); }
+.paso.debe > strong { color: var(--dinero); } .paso.debe footer b { color: var(--mal); }
+/* Los billetes pasan por detrás de la cuenta */
+.paso footer { position: relative; z-index: 1; }
+/* El botón se llena mientras llega la hora de seguir solo */
+.sigue-solo { overflow: hidden; isolation: isolate; } .sigue-solo::before { content: ''; position: absolute; z-index: -1; inset: 0; background: rgb(255 251 240 / .5); transform-origin: 0; animation: llena var(--espera) linear both; } @keyframes llena { from { transform: scaleX(0); } }
+
+/* Comprar */
+.compra-donde { position: absolute; right: 14px; top: 14px; display: grid; justify-items: center; gap: 6px; } .compra-donde p { padding: 4px 12px; border-radius: 99px; background: var(--bien); color: var(--tinta); font-weight: 800; font-size: var(--t-s); }
+.compra-titulo { transition: transform 200ms var(--salir); } .comprando .compra-titulo { transform: translateY(-16px) scale(1.03) rotate(-1.5deg); }
+
+/* Caí donde no se paga ni se decide: informa arriba y deja libres los botones */
+.llega { position: absolute; z-index: 45; left: 10px; right: 10px; top: calc(10px + env(safe-area-inset-top)); display: flex; align-items: center; gap: 12px; padding: 0 12px 0 0; border: 0; border-radius: 18px; background: var(--papel); color: var(--tinta); text-align: left; overflow: hidden; box-shadow: 0 10px 28px rgb(0 0 0 / .45); animation: baja-llega 320ms var(--salir); }
+.llega.con-dueno { border-left: 8px solid var(--c); } @keyframes baja-llega { from { transform: translateY(-120%); } }
+.llega > .foto-lugar { flex: none; align-self: stretch; width: 84px; min-height: 112px; object-fit: cover; }
+.llega-que { flex: 1; min-width: 0; display: grid; gap: 4px; padding: 10px 0; font-size: var(--t-s); line-height: 1.3; font-weight: 600; } .llega-que b { font: 800 1.1875rem/1.1 var(--titulo); }
+.llega-dueno { display: flex; align-items: center; gap: 6px; font-weight: 800; }
+.llega .mini-tablero { width: 72px; height: 72px; }
+@media (max-height: 700px) and (orientation: portrait) { .paso-billetes > span:not(.suelta) { width: 16dvh; transform: translate(calc((var(--i) - 1.5) * 18px), calc((var(--i) - 1.5) * 4px - 10px)) rotate(var(--giro)); } }
+@media (orientation: landscape) and (max-height: 520px) {
+  .paso-lugar > .mini-tablero { right: auto; left: calc(14px + env(safe-area-inset-left)); }
+  .paso-camino { bottom: 12px; } .paso-camino figure { width: 84px; padding: 4px; border-radius: 12px; background: var(--c); } .paso-camino .disco, .paso-caja { --d: 60px !important; } .paso-camino { gap: 6px; } .paso-flecha { width: 40px; height: 40px; } .de-caja .paso-camino figure { background: var(--noche); }
+  .paso-dueno { grid-area: d; justify-self: center; } .paso > h1 { grid-area: h; } .paso > strong { grid-area: m; } .paso > p:not(.paso-dueno) { grid-area: p; } .paso > .paso-billetes { grid-area: b; } .llega { left: auto; width: min(440px, 60%); }
+}

@@ -8,7 +8,7 @@ import { cobraHoy, serieDe } from './util.ts'
 
 const LADO = casillas.length / 4
 /** Fila y columna de una casilla en la vuelta, con la salida abajo a la derecha como en el tablero. */
-function sitio(id: number): { gridColumn: number; gridRow: number } {
+export function sitio(id: number): { gridColumn: number; gridRow: number } {
   const n = LADO + 1, k = id % LADO, lado = Math.floor(id / LADO)
   if (lado === 0) return { gridColumn: n - k, gridRow: n }
   if (lado === 1) return { gridColumn: 1, gridRow: n - k }
