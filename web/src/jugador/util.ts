@@ -99,7 +99,7 @@ export function haciendo(f: Fase, vista: Vista): string {
     case 'tirar': return vista.dobles ? 'sacó dobles y lanza otra vez' : 'va a lanzar los dados'
     case 'decidirCompra': return `piensa si compra ${lugar(f.casilla)}`
     case 'administrar': return 'organiza sus terrenos'
-    case 'subasta': return `disputa ${lugar(f.objeto.casilla)}`
+    case 'subasta': return `disputa ${f.objeto.clase === 'propiedad' ? lugar(f.objeto.casilla) : f.objeto.clase === 'hotel' ? 'el último hotel' : 'la última casa'}`
     case 'deuda': return 'junta dinero para pagar'
     case 'trato': return 'piensa un trato'
     case 'colocar': return 'elige dónde construir'

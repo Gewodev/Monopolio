@@ -213,6 +213,9 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
   const vigente = clave !== null && (animando === null || f.tipo === 'subasta' || (f.tipo === 'tirar' && animando === yo))
   // Una carta recién comprada cae en el archivador antes de que se abra lo siguiente.
   const escenaAbierta = vigente && (nuevas.length === 0 || f.tipo === 'subasta') && cerrada !== clave && borrador.contra === null
+  // Lo que toca decidir (la última casa sale a subasta mientras construyes, por ejemplo) no puede quedar debajo de otra pantalla.
+  const urgente = escenaAbierta && f.tipo !== 'tirar' ? clave : null
+  useEffect(() => { if (urgente) { setObra(null); setCarta(null); setCapa(null) } }, [urgente])
   const tratando = pestana === 'cambiar' && !escenaAbierta && armando(borrador, opciones)
   const paso = pasos[0]
   // El dinero de un cobro que todavía no se vio entra en la cuenta cuando se toca «Cobrar».
