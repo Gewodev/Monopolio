@@ -53,8 +53,12 @@ function polvo(m: Mundo, p: Vector3, n: number, color?: Color, fuerza = 1): void
   }
 }
 
+/** Quien pidió menos movimiento no ve sacudidas ni giros. */
+const enCalma = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches
+
 /** Sacudida corta del encuadre: golpes de martillo y choques de fichas. */
 async function sacudir(m: Mundo, fuerza: number, ms = 260): Promise<void> {
+  if (enCalma()) return
   const { dx, dy } = m.toma
   await m.tiempo.anima(ms, k => {
     m.toma.dx = dx + Math.sin(k * 40) * 0.012 * fuerza * (1 - k)
@@ -846,7 +850,7 @@ async function manejar(m: Mundo, ev: Evento, asientos: Asiento[], despues: Estad
       const f = ficha(m, ev.clasificacion[0] ?? '')
       // La cámara da una vuelta completa alrededor del podio mientras quien ganó festeja
       const phi0 = m.toma.phi
-      void m.tiempo.anima(4600, k => { m.toma.phi = phi0 + Math.PI * 2 * ease.suave(k) })
+      if (!enCalma()) void m.tiempo.anima(4600, k => { m.toma.phi = phi0 + Math.PI * 2 * ease.suave(k) })
       for (let n = 0; n < 4 && f; n++) { await brincar(m, f, f.pivote.position.clone(), 0, 1.25, 620, 0.7, 1); await m.tiempo.espera(360) }
       await m.tiempo.espera(700)
       return

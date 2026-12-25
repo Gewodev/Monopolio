@@ -141,6 +141,9 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
   let claveEncuadre = ''
   const resaltados = new Set<number>()
   const muestras: number[] = []
+  let techo: Nivel = 'alta'
+  /** Quien pidió menos movimiento ve cortes de cámara, sin giros, sacudidas ni destellos. */
+  const calma = matchMedia('(prefers-reduced-motion: reduce)')
   const tramos: number[] = []
   let ultimo = performance.now()
   let ultimoRender = 0
@@ -219,8 +222,9 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
     if (muestras.length < 90) return
     const media = muestras.reduce((a, b) => a + b, 0) / muestras.length
     muestras.length = 0
-    if (media > 34 && nivel !== 'baja') aplicarCalidad(nivel === 'alta' ? 'media' : 'baja')
-    else if (media < 18 && nivel !== 'alta') aplicarCalidad(nivel === 'baja' ? 'media' : 'alta')
+    // Un nivel que no aguantó no se vuelve a probar: subir y bajar a cada rato se nota más que verse un poco menos fino
+    if (media > 34 && nivel !== 'baja') { techo = nivel === 'alta' ? 'media' : 'baja'; aplicarCalidad(techo) }
+    else if (media < 18 && nivel !== techo) aplicarCalidad(nivel === 'baja' ? 'media' : 'alta')
   }
 
   const ro = new ResizeObserver(() => aplicarTamano())
@@ -245,8 +249,8 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
     // Cámara: persigue la toma pedida con suavidad, sea cual sea la velocidad de cuadros
     encuadrar()
     const t = m.toma
-    t.phi += (dt / 1000) * t.orbita
-    const k = 1 - Math.exp(-(dt * Math.max(1, tiempo.velocidad)) / t.rapidez)
+    if (!calma.matches) t.phi += (dt / 1000) * t.orbita
+    const k = calma.matches ? 1 : 1 - Math.exp(-(dt * Math.max(1, tiempo.velocidad * tiempo.apuro)) / t.rapidez)
     const objetivo = t.sigue ? t.sigue() : t.punto
     if (exhibidos) for (const f of m.fichas.mapa.values()) f.pivote.rotation.y = phi
     const quieta = paseo.hasta < ahora
@@ -264,7 +268,7 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
       relleno.intensity = 0.55 * luz
       scene.environmentIntensity = 0.62 * luz
       sirena = m.sirena > 0
-      sol.color.copy(LAMPARA).lerp(Math.sin(ahora / 190) > 0 ? AZUL : ROJA, m.sirena)
+      sol.color.copy(LAMPARA).lerp(calma.matches || Math.sin(ahora / 190) > 0 ? AZUL : ROJA, m.sirena)
       sucio = true
     }
     const th = Math.min(1.25, Math.max(0.05, theta + paseo.theta)), fi = phi + paseo.phi
@@ -352,7 +356,9 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
   const alSoltar = (e: PointerEvent) => {
     const era = dedo
     dedo = null
-    if (!era || era.movio || !mundo || tiempo.activas) return
+    if (!era || era.movio || !mundo) return
+    // En plena escena, un toque la acelera hasta que termine
+    if (tiempo.activas) { if (!exhibidos) tiempo.apuro = 3; return }
     const c = casillaEn(e.clientX, e.clientY)
     if (c === null || c === tocada) return soltarTocada()
     tocada = c
@@ -467,6 +473,7 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
           anunciar(null)
           ponerEstado(mundo, despues, asientos)
         }
+        tiempo.apuro = 1
         sucio = true
       }
       cola = cola.then(correr, correr)
