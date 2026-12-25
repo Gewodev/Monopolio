@@ -1,5 +1,5 @@
-import { signal } from '@preact/signals'
-import type { Accion, Evento, Opcion, Vista } from '@soles/motor'
+import { signal, type Signal } from '@preact/signals'
+import { cima, type Accion, type Evento, type Opcion, type Vista } from '@soles/motor'
 import type { AlCelular, DelCelular, EstadoConexion, Gesto, InfoSala, MesaCelular, Perfil } from './contrato.ts'
 import { olvidarMesa, recordarMesa } from './memoria.ts'
 import { alCambiarDeRed, crearPulso } from './pulso.ts'
@@ -34,10 +34,11 @@ const ESPERA_MAX = 4_000
 const BASE_RECONEXION = 500
 /** Más despacio si la mesa no existe: ocho celulares insistiendo parecerían alguien probando códigos. */
 const ESPERA_SIN_MESA = 8_000
-/** Tras un reinicio del servidor los celulares pueden volver antes que el tablero: quien tiene asiento lo espera este rato. */
-const GRACIA_SIN_MESA = 2 * 60_000
+/** Pasado este rato sin mesa se busca todavía más despacio, pero no se deja de buscar. */
+const RATO_SIN_MESA = 2 * 60_000
+const ESPERA_LARGA = 20_000
 
-interface Sesion { clave: string; pin: string; yo: string }
+interface Sesion { clave: string; pin: string; yo: string; /** La última vez que se vio, la partida había terminado. */ fin?: boolean }
 
 const relojReal: Reloj = {
   ahora: () => Date.now(),
@@ -89,6 +90,7 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
 
   const conexion = signal<Estado>('conectando')
   const motivoFuera = signal<string | null>(null)
+  const espera: Signal<MesaCelular['espera']['value']> = signal(null)
   const info = signal<InfoSala | null>(null)
   const yo = signal<string | null>(sesion?.yo ?? null)
   const pin = signal<string | null>(sesion?.pin ?? null)
@@ -191,8 +193,10 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
         // Si de verdad lo perdí, el tablero contesta «sinAsiento» al saludo.
         if (sesion && m.info.etapa === 'sala' && !m.info.asientos.some(a => a.id === sesion?.yo)) {
           conexion.value = 'sinTablero'
+          espera.value = 'continuar'
           return
         }
+        espera.value = null
         if (conexion.value === 'sinTablero') conexion.value = 'lista'
         info.value = m.info
         if (sesion && m.info.etapa !== 'sala') {
@@ -216,13 +220,17 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
         return
       case 'sinAsiento':
         olvidarSesion()
+        motivoFuera.value = m.motivo ?? 'Tu lugar de antes ya no está en esta mesa.'
         conexion.value = 'lista'
+        espera.value = null
         vista.value = null
         cerrarJugada({ ok: false, error: 'Ya no tienes asiento en esta mesa.' })
         return
       case 'bienvenido':
         guardarSesion({ clave: m.clave, pin: m.pin, yo: m.asiento })
         expulsado = false
+        motivoFuera.value = null
+        espera.value = null
         conexion.value = 'lista'
         cerrarEsperaSala({ ok: true })
         enviarJugada() // la que se pidió antes de ser reconocido; si ya llegó, el tablero sabe que es la misma
@@ -232,6 +240,8 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
         return
       case 'estado': {
         const quedan = m.quedan
+        const fin = cima(m.vista).tipo === 'fin'
+        if (sesion && fin !== !!sesion.fin) guardarSesion({ clave: sesion.clave, pin: sesion.pin, yo: sesion.yo, ...(fin ? { fin } : {}) })
         vista.value = m.vista
         opciones.value = m.opciones
         esperando.value = m.esperando
@@ -271,6 +281,7 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
       case 'conectado':
         tableroPresente = true
         sinMesaDesde = null
+        espera.value = null
         conexion.value = 'lista'
         reintento = 0
         saludar()
@@ -280,11 +291,14 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
       case 'sinTablero':
         tableroPresente = false
         conexion.value = 'sinTablero'
+        espera.value = sesion?.fin ? 'terminada' : 'cerrado'
         return
       case 'salaNoExiste':
         tableroPresente = false
         sinMesaDesde ??= reloj.ahora()
-        conexion.value = sesion && reloj.ahora() - sinMesaDesde < GRACIA_SIN_MESA ? 'sinTablero' : 'salaNoExiste'
+        // Con asiento, el código estaba bien: es la pantalla grande la que falta. Se la espera sin pedir nada de nuevo.
+        conexion.value = sesion ? 'sinTablero' : 'salaNoExiste'
+        espera.value = !sesion ? 'codigo' : sesion.fin ? 'terminada' : 'cerrado'
         socket?.cerrar()
         return
       case 'lleno':
@@ -335,9 +349,9 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
   function programarReconexion(): void {
     if (cerrada || expulsado || cancelarReconexion) return
     if (sinMesaDesde === null && conexion.value !== 'lleno') conexion.value = 'caida'
-    const espera = Math.min(sinMesaDesde === null ? ESPERA_MAX : ESPERA_SIN_MESA, BASE_RECONEXION * 2 ** Math.min(reintento, 10))
+    const pausa = Math.min(sinMesaDesde === null ? ESPERA_MAX : reloj.ahora() - sinMesaDesde < RATO_SIN_MESA ? ESPERA_SIN_MESA : ESPERA_LARGA, BASE_RECONEXION * 2 ** Math.min(reintento, 10))
     reintento++
-    cancelarReconexion = reloj.tras(espera, () => {
+    cancelarReconexion = reloj.tras(pausa, () => {
       cancelarReconexion = null
       // Con la pantalla apagada no se insiste: gasta batería y nadie mira. Al encenderla vuelve al instante.
       if (doc?.visibilityState !== 'hidden') conectar()
@@ -378,6 +392,7 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
   return {
     conexion,
     motivoFuera,
+    espera,
     info,
     yo,
     pin,
@@ -475,7 +490,7 @@ function leerSesion(texto: string | null): Sesion | null {
     const d: unknown = JSON.parse(texto)
     if (!objeto(d)) return null
     if (typeof d.clave !== 'string' || typeof d.pin !== 'string' || typeof d.yo !== 'string') return null
-    return { clave: d.clave, pin: d.pin, yo: d.yo }
+    return { clave: d.clave, pin: d.pin, yo: d.yo, ...(d.fin === true ? { fin: true } : {}) }
   } catch {
     return null
   }

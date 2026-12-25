@@ -15,7 +15,9 @@ export function Reconectando({ mesa, sala }: { mesa: MesaCelular; sala: string }
   if (!largo) return <p class="banda-conexion" role="status"><Icono nombre="sinconexion" tam={18} />Volviendo a la mesa</p>
   const yo = mesa.yo.value
   const [rotulo, texto] = !navigator.onLine ? ['Tu celular no tiene internet', 'Revisa el Wi-Fi o los datos.']
-    : mesa.conexion.value === 'sinTablero' ? ['La pantalla grande no responde', 'Revisa que siga abierta y, si lo pide, toca Continuar ahí.']
+    : mesa.espera.value === 'continuar' ? ['Falta un toque', 'Toca «Continuar» en la pantalla grande.']
+    : mesa.espera.value === 'terminada' ? ['La partida terminó', 'La pantalla grande está cerrada.']
+    : mesa.conexion.value === 'sinTablero' ? ['La pantalla grande está cerrada', 'Ábrela otra vez para seguir.']
     : ['Se fue la conexión', 'La estamos buscando.']
   return (
     <div class="corte" role="alertdialog" aria-label={rotulo}>

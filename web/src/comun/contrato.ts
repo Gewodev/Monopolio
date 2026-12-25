@@ -50,7 +50,7 @@ export type AlCelular =
   /** El reloj de la decisión arrancó con `quedan` milisegundos, o se detuvo (`null`). */
   | { t: 'reloj'; quedan: number | null }
   /** La clave guardada en el celular ya no vale en esta mesa: hay que entrar de nuevo. */
-  | { t: 'sinAsiento' }
+  | { t: 'sinAsiento'; motivo?: string }
   /** Ya tiene asiento. La clave se guarda en el celular para volver a entrar. */
   | { t: 'bienvenido'; asiento: string; clave: string; pin: string }
   | { t: 'noEntra'; motivo: string; campo?: 'nombre' | 'ficha' | 'color' | 'pin' }
@@ -129,7 +129,13 @@ export interface MesaTablero {
 export interface MesaCelular {
   /** Además de la conexión: la sala no existe, está llena, o me sacaron. */
   readonly conexion: ReadonlySignal<EstadoConexion | 'sinTablero' | 'salaNoExiste' | 'lleno' | 'fuera'>
-  /** Por qué quedé fuera, en palabras para mostrar; `null` si me fui yo. */
+  /**
+   * Por qué no se puede jugar todavía: `codigo`, no hay mesa con ese código; `cerrado`, tengo asiento pero la pantalla
+   * grande no está abierta; `continuar`, está abierta y falta tocar «Continuar»; `terminada`, cerrada y la partida ya había acabado.
+   * En todos los casos sigue buscando y entra solo cuando aparece.
+   */
+  readonly espera: ReadonlySignal<'codigo' | 'cerrado' | 'continuar' | 'terminada' | null>
+  /** Por qué quedé fuera o perdí mi asiento, en palabras para mostrar; `null` si me fui yo. */
   readonly motivoFuera: ReadonlySignal<string | null>
   readonly info: ReadonlySignal<InfoSala | null>
   /** Mi asiento, o `null` si todavía no entro. */
