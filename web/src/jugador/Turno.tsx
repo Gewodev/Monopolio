@@ -8,17 +8,18 @@ import { Disco, tono } from './piezas.tsx'
 const DURA = 1000
 
 /** Mi turno empieza a pantalla llena: se nota aunque el celular estuviera sobre la mesa. */
-export function EmpiezaTurno({ asiento, alTerminar }: { asiento: Asiento | undefined; alTerminar: () => void }) {
+export function EmpiezaTurno({ asiento, faltan, alTerminar }: { asiento: Asiento | undefined; /** Turnos que quedan en la partida contando este; 0 si todavía no es la última ronda. */ faltan: number; alTerminar: () => void }) {
+  const dura = faltan ? 1900 : DURA
   const [sale, setSale] = useState(false)
   useEffect(() => {
-    const a = setTimeout(() => setSale(true), DURA), b = setTimeout(alTerminar, DURA + (ajustes.value.movimiento ? 0 : 240))
+    const a = setTimeout(() => setSale(true), dura), b = setTimeout(alTerminar, dura + (ajustes.value.movimiento ? 0 : 240))
     return () => { clearTimeout(a); clearTimeout(b) }
   }, [])
   return (
     <button type="button" class={`empieza${sale ? ' sale' : ''}`} style={tono(asiento)} onClick={alTerminar}>
       <Disco a={asiento} tam={176} />
       <strong role="status">¡Te toca!</strong>
-      <span>Lanza los dados</span>
+      <span>{faltan === 1 ? 'Es la última jugada de la partida' : faltan ? 'Es tu último turno' : 'Lanza los dados'}</span>
     </button>
   )
 }

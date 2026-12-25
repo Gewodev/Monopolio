@@ -8,6 +8,9 @@ import { Disco } from './Placas.tsx'
 import type { Escena } from './escena/index.ts'
 import type { Anuncio, Trozo } from './escena/anuncios.ts'
 
+/** «¡Ganó Rosa!» o, si hay empate, quiénes comparten el primer puesto. */
+export const titular = (nombres: string[]): string => nombres.length > 1 ? `Empatan ${nombres.slice(0, -1).join(', ')} y ${nombres.at(-1)}` : `¡Ganó ${nombres[0]}!`
+
 /** Dado plano para el rótulo de la suma. */
 const PUNTOS: Record<number, [number, number][]> = {
   1: [[2, 2]], 2: [[1, 1], [3, 3]], 3: [[1, 1], [2, 2], [3, 3]], 4: [[1, 1], [3, 1], [1, 3], [3, 3]],
@@ -23,14 +26,40 @@ export function Relato({ escena, estado, asientos, activo }: { escena: Escena; e
   const de = (id: string) => asientos.find(a => a.id === id)
   const tinte = (id: string) => { const c = colorDe(de(id)?.color ?? ''); return { '--c': c.hex, '--t': c.tinta } }
   const Cara = ({ id }: { id: string }) => { const a = de(id); return a ? <Retrato ficha={a.ficha} acabado={a.acabado} color={a.color} nombre={a.nombre} /> : null }
+  const cine = anuncio?.tipo === 'ultima' || anuncio?.tipo === 'acabo' || anuncio?.tipo === 'puesto'
   return (
     <>
+      <div class={`cine${cine ? ' si' : ''}`} aria-hidden="true" />
       <div class={`bandas${activo ? ' si' : ''}`} aria-hidden="true" />
-      {anuncio?.tipo === 'turno' && <div class="rotulo-turno" >{de(anuncio.jugador) && <Disco asiento={de(anuncio.jugador)!} />}<p><small>Es el turno de</small><b>{de(anuncio.jugador)?.nombre}</b></p></div>}
+      {anuncio?.tipo === 'turno' && <div class="rotulo-turno" >{de(anuncio.jugador) && <Disco asiento={de(anuncio.jugador)!} />}<p><small>{estado.tiempoAgotado ? 'Última ronda: juega' : 'Es el turno de'}</small><b>{de(anuncio.jugador)?.nombre}</b></p></div>}
       {anuncio?.tipo === 'suma' && (
         <div class={`rotulo-suma${anuncio.doble ? ' doble' : ''}${anuncio.enCamino ? ' en-camino' : ''}`} role="status">
           {anuncio.dados && <p class="suma-dados"><Dado v={anuncio.dados[0]} /><Dado v={anuncio.dados[1]} /><b>{anuncio.dados[0] + anuncio.dados[1]}</b>{anuncio.doble && <span>¡Doble!</span>}</p>}
           {anuncio.destino && <p class={`suma-destino ${anuncio.destino.signo}`}><strong>{anuncio.destino.nombre}</strong><span>{anuncio.destino.texto}</span></p>}
+        </div>
+      )}
+      {anuncio?.tipo === 'ultima' && (anuncio.faltan.length === 1 ? (
+        <div class="rotulo-turno" role="status">{de(anuncio.faltan[0]!) && <Disco asiento={de(anuncio.faltan[0]!)!} />}<p><small class="ultima-lema">Última jugada de la partida</small><b>{de(anuncio.faltan[0]!)?.nombre}</b></p></div>
+      ) : (
+        <div class="rotulo-ultima" role="status">
+          <h2>Última ronda</h2>
+          <p>{anuncio.faltan.length ? 'Se cumplió el tiempo. Les queda un turno a:' : 'Se cumplió el tiempo'}</p>
+          <ol>{anuncio.faltan.map(id => de(id) && <li key={id}><Disco asiento={de(id)!} /><span>{de(id)!.nombre}</span></li>)}</ol>
+        </div>
+      ))}
+      {anuncio?.tipo === 'acabo' && (
+        <div class="rotulo-acabo" role="status">
+          <h2>¡Se acabó!</h2>
+          <p>{anuncio.solo ? `Solo queda en pie ${de(anuncio.solo)?.nombre}` : anuncio.motivo === 'acuerdo' ? 'La mesa decidió terminar aquí' : 'Se cumplió el tiempo'}</p>
+          <div class="acabo-carga"><i style={{ transform: `scaleX(${anuncio.carga})` }} /></div>
+          <small>{anuncio.carga >= 1 ? 'Todo contado' : ['Contando el dinero', 'Contando los terrenos', 'Contando casas y hoteles'][Math.min(2, Math.floor(anuncio.carga * 3))]}</small>
+        </div>
+      )}
+      {anuncio?.tipo === 'puesto' && anuncio.puesto > 0 && (
+        <div class={`rotulo-puesto p${anuncio.puesto}`} key={anuncio.puesto} role="status">
+          {anuncio.puesto > 1 && <b>{anuncio.puesto}.º</b>}
+          <p><strong>{anuncio.puesto === 1 ? titular(anuncio.jugadores.map(j => de(j.id)?.nombre ?? '')) : de(anuncio.jugadores[0]!.id)?.nombre}</strong>
+            <span>{anuncio.jugadores[0]!.total === null ? 'Quebró' : soles(anuncio.jugadores[0]!.total)}</span></p>
         </div>
       )}
       {anuncio?.tipo === 'trato' && <TratoHecho trato={anuncio.trato} estado={estado} asientos={asientos} />}

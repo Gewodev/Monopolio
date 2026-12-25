@@ -126,18 +126,6 @@
 .menu-ajustes fieldset button { min-height: 48px; padding: 0 18px; border: 0; border-radius: 14px; background: var(--papel-2); font-weight: 700; }
 .menu-ajustes fieldset button[aria-pressed='true'] { background: var(--azul); color: #fff; }
 
-/* ───────── Final: el podio está en la escena, aquí la tabla */
-.final { position: absolute; z-index: 8; right: max(4vw, var(--seguro)); top: 50%; translate: 0 -50%; width: min(33rem, 42vw); max-height: calc(100dvh - 28px); overflow: auto; display: grid; gap: var(--e4); padding: clamp(16px, 1.8vw, 2rem); border-radius: var(--r-xl, 28px); background: rgb(22 19 32 / 0.95); box-shadow: 0 30px 70px -20px rgb(0 0 0 / 0.9); animation: entra-final 620ms var(--salir); }
-@keyframes entra-final { from { transform: translateX(70px); opacity: 0; } }
-.final header { display: grid; grid-template-columns: clamp(90px, 9vw, 9rem) 1fr; align-items: end; gap: var(--e4); }
-.final header p { font-weight: 700; color: var(--claro-2); font-size: 1.1rem; } .final h1 { font-size: clamp(1.8rem, 2.9vw, 3.2rem); font-weight: 900; line-height: 1; }
-.final ol { display: grid; gap: 2px; }
-.final li { display: grid; grid-template-columns: 1.3em 46px 1fr auto; align-items: center; gap: 14px; padding: 7px 18px 7px 16px; border-radius: var(--r-m); font-weight: 700; font-size: 1.12rem; animation: sube-aviso 420ms calc(250ms + var(--i) * 80ms) var(--salir) backwards; }
-.final li.gana { background: var(--dinero); color: var(--tinta); padding-block: 12px; }
-.final li .retrato { aspect-ratio: 1; }
-.final:has(li:nth-child(6)) { gap: var(--e3); } .final:has(li:nth-child(6)) li { grid-template-columns: 1.3em 36px 1fr auto; padding-block: 3px; font-size: 1rem; }
-.final li > b { font: 900 1.2em/1 var(--titulo); } .final li strong { padding: 0; background: none; color: inherit; font: 800 1.12em/1.2 var(--titulo); white-space: nowrap; }
-
 @media (orientation: portrait) {
   .placas { top: auto; bottom: max(16px, env(safe-area-inset-bottom)); translate: none; left: var(--seguro) !important; right: var(--seguro) !important; width: auto; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 14px; --alta: clamp(84px, 9.4dvh, 8rem); }
   .placas.izq { bottom: calc(max(16px, env(safe-area-inset-bottom)) + var(--alta) + 14px); }
@@ -151,7 +139,6 @@
   .rotulo-cobro ~ .relato { display: none; } .rotulo-suma { bottom: calc(clamp(84px, 9.4dvh, 8rem) * 2 + 48px); } .entrada { top: max(14px, env(safe-area-inset-top)); bottom: auto; } .suma-dados b { font-size: clamp(2.6rem, 6.5dvh, 6rem); } .suma-destino strong { font-size: clamp(1.25rem, 3.6vw, 2.6rem); }
   .rotulo-cobro { right: 50%; translate: 50% 0; top: auto; bottom: 4dvh; width: min(84vw, 34rem); padding: 16px 22px; } .rotulo-cobro > b { font-size: clamp(2.8rem, 9vw, 5.4rem); margin-block: 0.08em 0.14em; }
   .aviso.subasta { left: 50%; right: auto; top: auto; bottom: max(24px, env(safe-area-inset-bottom)); translate: -50% 0; width: min(92vw, 40rem); font-size: clamp(1.1rem, 2.6vw, 1.7rem); animation-name: sube-aviso; } .remate ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } .remate output { font-size: clamp(2.6rem, 9vw, 5rem); }
-  .final { right: 50%; translate: 50% 0; top: auto; bottom: 20px; width: min(40rem, calc(100vw - 32px)); max-height: 58dvh; }
 }
 /* Vertical y angosto, o mesa llena en vertical: la ficha va arriba y los datos debajo */
 @media (orientation: portrait) and (max-width: 860px) {
@@ -184,5 +171,5 @@
   .aviso { padding: 7px 16px 7px 10px; font-size: 0.95rem; } .aviso .disco { --disco: 36px; } .aviso-chuto { display: none; }
   .aviso.subasta { padding: 12px 14px; } .remate output { font-size: 2.3rem; } .remate ul { margin-top: 6px; gap: 0; } .remate li { padding-block: 1px; }
   .entrada { min-height: 30px; padding: 2px 10px; left: var(--seguro); bottom: 8px; } .entrada .qr { display: none; } .entrada.falta { padding: 4px 10px; }
-  .boton-menu { width: 44px; height: 44px; } .final { gap: 8px; } .final header { grid-template-columns: 64px 1fr; } .final li { padding-block: 2px; font-size: 0.95rem; } .final li .retrato { width: 32px; }
+  .boton-menu { width: 44px; height: 44px; }
 }

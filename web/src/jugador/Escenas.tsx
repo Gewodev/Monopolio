@@ -13,11 +13,12 @@ import { empuje } from './empuje.ts'
 import { Icono } from './iconos.tsx'
 import { recordarOrigen } from './Archivar.tsx'
 import { MiniTablero } from './Llegada.tsx'
-import { Boton, Disco, Escena, foto, Obras, TituloVolteable, tono, useEchado } from './piezas.tsx'
-import { cobraHoy, contar, lugar, nombreDe, opcion, opcionEn, serieDe, SERIES, unir } from './util.ts'
+import { Boton, Escena, foto, Obras, TituloVolteable, useEchado } from './piezas.tsx'
+import { cobraHoy, lugar, opcion, opcionEn, serieDe, SERIES } from './util.ts'
 import { TratoLlegado } from './Cambiar.tsx'
 import { Deuda } from './Deuda.tsx'
 import { Subasta } from './Subasta.tsx'
+import { Fin } from './Fin.tsx'
 
 /** El módulo de los dados se carga aparte para que la entrada pese poco. */
 const Dados3D = diferido(() => import('./Dados3D.tsx').then(m => m.Dados3D), <div class="dados-mano" />)
@@ -193,20 +194,6 @@ export function Construir({ clave, mesa, vista, opciones, yo, jugar, alVolver }:
       })}</ul>
       {bajar && primero.tipo === 'predio' && <Boton clase="oscuro" texto="Bajar los hoteles del grupo" monto={`+${soles(bajada(vista, primero.grupo)?.pago ?? 0)}`} ocupado={enviando} alTocar={() => jugar(bajar as Accion)} />}
       <p class="nota">Al vender recibes la mitad de lo que costó.</p>
-    </Escena>
-  )
-}
-
-function Fin({ vista, yo, asientos, alVolver, fase }: PropsEscena & { fase: Extract<Fase, { tipo: 'fin' }> }) {
-  const gane = fase.ganadores.includes(yo)
-  const ganador = asientos.find(a => a.id === fase.ganadores[0])
-  const { terrenos } = contar(vista, fase.ganadores[0] ?? yo)
-  return (
-    <Escena titulo={gane ? '¡Ganaste!' : `Ganó ${unir(fase.ganadores.map(id => nombreDe(vista, id, yo)))}`} clase="fin" pie={<button class="boton oscuro" type="button" onClick={alVolver}>Ver mis cartas</button>}
-      alLado={<div class="fin-figura" style={tono(ganador)}><div class="fin-quien"><Disco a={ganador} tam={88} /><p><b>{nombreDe(vista, fase.ganadores[0] ?? yo, yo)}</b><span>{terrenos === 1 ? '1 terreno' : `${terrenos} terrenos`} y {soles(miEfectivo(vista, fase.ganadores[0] ?? yo))}</span></p></div><Anfitrion pose={gane ? 'gana' : 'saluda'} quien="pareja" /></div>}>
-      <ol class="clasificacion">{fase.clasificacion.map((id, i) => (
-        <li key={id} class={id === yo ? 'yo' : ''}><b>{i + 1}</b><Disco a={asientos.find(a => a.id === id)} tam={40} /><span>{nombreDe(vista, id, yo)}</span><strong>{soles(miEfectivo(vista, id))}</strong></li>
-      ))}</ol>
     </Escena>
   )
 }

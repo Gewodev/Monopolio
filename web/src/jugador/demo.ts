@@ -9,7 +9,7 @@ import type { Acabado, Asiento, Gesto, InfoSala, MesaCelular, Perfil } from '../
  * Mesa de mentira para ver cada situación sin tablero: el motor real corre en memoria.
  * Solo se usa en desarrollo (`/jugar?demo=compra`). Jugador "yo" es quien mira; los demás juegan solos.
  */
-export const ESCENARIOS = ['compra', 'subasta', 'deuda', 'trato', 'comisaria', 'rica', 'sala', 'fin', 'colocar', 'partida', 'cobro', 'pago', 'carta', 'espera', 'cambio', 'ideas', 'propio', 'peaje', 'debes', 'corto', 'puja', 'sinefectivo', 'truque', 'quiebra', 'cierres', 'corte', 'propuesto'] as const
+export const ESCENARIOS = ['compra', 'subasta', 'deuda', 'trato', 'comisaria', 'rica', 'sala', 'fin', 'segundo', 'empate', 'acabo', 'ultima', 'colocar', 'partida', 'cobro', 'pago', 'carta', 'espera', 'cambio', 'ideas', 'propio', 'peaje', 'debes', 'corto', 'puja', 'sinefectivo', 'truque', 'quiebra', 'cierres', 'corte', 'propuesto'] as const
 export type Escenario = (typeof ESCENARIOS)[number]
 
 const COLOR_DE: Record<string, string> = { yo: 'carmin', rosa: 'anil', bruno: 'maiz', tito: 'hoja' }
@@ -145,14 +145,25 @@ function preparar(escenario: Escenario, e: Estado): void {
       poseer('yo', prediosDe('desierto').map(p => p.id), 4)
       e.fases = [{ tipo: 'colocar', jugador: 'yo', clase: 'hotel' }]
       break
-    case 'fin':
-      e.fases = [{ tipo: 'fin', motivo: 'bancarrota', ganadores: ['yo'], clasificacion: ['yo', 'rosa', 'bruno', 'tito'] }]
+    case 'ultima':
+      e.turno = e.jugadores.length - 1; e.tiempoAgotado = true
+      // Me toca al final: se cambia de sitio a quien iba último
+      ;[e.jugadores[idx('yo')], e.jugadores[e.turno]] = [e.jugadores[e.turno]!, yo]
+      e.fases = [{ tipo: 'tirar' }]
       break
+    case 'fin': case 'segundo': case 'empate': {
+      const orden = escenario === 'segundo' ? ['rosa', 'yo', 'bruno', 'tito'] : ['yo', 'rosa', 'bruno', 'tito']
+      poseer(orden[0]!, prediosDe('imperial').map(p => p.id), 3); poseer(orden[0]!, [idCasillas[0]!]); poseer(orden[1]!, prediosDe('norte').map(p => p.id), 1)
+      e.jugadores.forEach(j => { j.efectivo = { [orden[0]!]: 1240, [orden[1]!]: 865, bruno: 410 }[j.id] ?? 0 })
+      Object.assign(e.jugadores[idx('tito')]!, { activo: false }); e.eliminados = ['tito']
+      e.fases = [{ tipo: 'fin', motivo: 'tiempo', ganadores: orden.slice(0, escenario === 'empate' ? 2 : 1), clasificacion: orden }]
+      break
+    }
     default:
       break
   }
   // El motor espera una fase base bajo las de la escena; sin ella, al resolver la pila queda vacía.
-  if (escenario !== 'fin' && e.fases[0]?.tipo !== 'administrar' && e.fases[0]?.tipo !== 'tirar') e.fases = [{ tipo: 'tirar' }, ...e.fases]
+  if (e.fases[0]?.tipo !== 'fin' && e.fases[0]?.tipo !== 'administrar' && e.fases[0]?.tipo !== 'tirar') e.fases = [{ tipo: 'tirar' }, ...e.fases]
 }
 
 export function crearMesaDemo(escenario: string): MesaCelular {
@@ -171,7 +182,7 @@ export function crearMesaDemo(escenario: string): MesaCelular {
   const yo = signal<string | null>(enSala ? null : 'yo')
   const pin = signal<string | null>('4821')
   const vence = signal<number | null>(null)
-  const animando = signal<string | null>(null)
+  const animando = signal<string | null>(null), acabando = signal(escenario === 'acabo')
   const enviando = signal(false)
   const escuchas = new Set<(ev: Evento[], v: Vista) => void>()
   let temporizador: ReturnType<typeof setTimeout> | null = null
@@ -262,6 +273,7 @@ export function crearMesaDemo(escenario: string): MesaCelular {
     esperando,
     vence,
     animando,
+    acabando,
     enviando,
     alPasar(cb) {
       escuchas.add(cb)

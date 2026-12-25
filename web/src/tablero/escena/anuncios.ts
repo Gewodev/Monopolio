@@ -1,4 +1,4 @@
-import { alquiler, casillas, economia, HOTEL, propiedad, propiedadesDe, tieneGrupo, titulo, type Cuenta, type Estado, type Evento, type Trato } from '@soles/motor'
+import { alquiler, casillas, economia, HOTEL, propiedad, propiedadesDe, tieneGrupo, titulo, type Cuenta, type Estado, type Evento, type MotivoFin, type Trato } from '@soles/motor'
 import { soles } from '../../comun/catalogo.ts'
 
 /** Un trozo de frase: texto suelto o el nombre de un jugador, que se pinta con su color. */
@@ -21,6 +21,12 @@ export type Anuncio =
   | { tipo: 'cobro'; de: string; a: string; casilla: number; monto: number; detalle: string }
   /** Un cambio que se acaba de cerrar: las cosas cruzan de un lado al otro. */
   | { tipo: 'trato'; trato: Trato }
+  /** Última ronda, con quienes faltan jugar en orden. Si queda uno, es la última jugada de la partida. */
+  | { tipo: 'ultima'; faltan: string[] }
+  /** «¡Se acabó!»: `carga` va de 0 a 1 mientras se cuenta lo de cada uno. `solo` es quien quedó en pie. */
+  | { tipo: 'acabo'; motivo: MotivoFin; solo: string | null; carga: number }
+  /** Quién va en ese puesto del podio; `total` es `null` si quebró. Con 0, todavía no se dice nada. */
+  | { tipo: 'puesto'; puesto: number; jugadores: { id: string; total: number | null }[] }
 
 const casas = (n: number): string => `${n} ${n === 1 ? 'casa' : 'casas'}`
 const quien = (c: Cuenta): Trozo => (c === 'banco' ? 'el banco' : c === 'pozo' ? 'el pozo' : { jugador: c })
@@ -110,5 +116,5 @@ export const relatarLlegada = (jugador: string, casilla: number, dueno: string, 
   ? [{ jugador }, ` cayó en su terreno: ${nombreDe(casilla)}`]
   : [{ jugador }, ` cayó en ${nombreDe(casilla)}, de `, { jugador: dueno }, hipotecada ? ': hipotecado, no cobra' : '']
 
-/** Índice del último evento que mueve a alguien o le da una carta; -1 si no hay ninguno. */
-export const ultimaLlegada = (eventos: Evento[]): number => eventos.findLastIndex(e => e.tipo === 'dados' || e.tipo === 'mover' || e.tipo === 'tarjeta' || e.tipo === 'entraComisaria')
+/** Índice del último evento que mueve a alguien o le da una carta; -1 si no hay ninguno. Si la partida acaba, es el final: antes contaría quién ganó. */
+export const ultimaLlegada = (eventos: Evento[]): number => eventos.findLastIndex(e => e.tipo === 'fin') >= 0 ? eventos.findLastIndex(e => e.tipo === 'fin') : eventos.findLastIndex(e => e.tipo === 'dados' || e.tipo === 'mover' || e.tipo === 'tarjeta' || e.tipo === 'entraComisaria')

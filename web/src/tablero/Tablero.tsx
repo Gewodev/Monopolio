@@ -13,6 +13,7 @@ import { aplicarGusto, gusto, Menu } from './Menu.tsx'
 import { Placas } from './Placas.tsx'
 import { Relato } from './Relato.tsx'
 import './tablero.css'
+import './final.css'
 
 let mesa: MesaTableroRecuperable | null = null
 const laMesa = () => (mesa ??= demo ?? crearMesaTablero())

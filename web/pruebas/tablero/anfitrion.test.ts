@@ -331,6 +331,27 @@ describe('animaciones', () => {
     expect(paraCelular(b, conn).filter(m => m.t === 'estado').length).toBeGreaterThan(estadosAntes)
   })
 
+  it('al acabar, los celulares saben que se acabó pero no quién ganó hasta que la pantalla grande lo muestra', async () => {
+    const ctl = animadorControlado()
+    const b = await partidaCon(2, { animador: ctl.animador })
+    const conn = turnoConn(b)
+    ctl.retener(true)
+    jugar(b, conn, 'd', { tipo: 'tirar' })
+    b.mesa.acabar()
+    // Los dados siguen en el aire: todavía no se adelanta ni que se acabó
+    await esperar()
+    expect(paraCelular(b, conn).some(m => m.t === 'animando' && m.fin)).toBe(false)
+    ctl.soltar()
+    await esperar()
+    expect(ultimoPara(b, conn, 'animando')).toMatchObject({ fin: true })
+    const visto = () => (ultimoPara(b, conn, 'estado') as unknown as { vista: Estado }).vista.fases.at(-1)?.tipo
+    expect(visto()).not.toBe('fin')
+    ctl.soltar()
+    await esperar()
+    expect(visto()).toBe('fin')
+    expect(b.mesa.info.value.etapa).toBe('fin')
+  })
+
   it('no se bloquea si la animación nunca termina: avanza al tope', async () => {
     const ctl = animadorControlado()
     const b = await partidaCon(2, { animador: ctl.animador, tiempoAnimacion: 9000 })

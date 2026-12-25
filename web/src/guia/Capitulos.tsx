@@ -502,7 +502,7 @@ export function Ganar({ config }: Props) {
   const tope = lista[0]!.total
   return (
     <>
-      <p class="guia-entrada">{config.limiteMinutos === null ? 'La partida termina cuando solo queda una persona sin quebrar. Esa persona gana.' : `Esta mesa juega ${config.limiteMinutos} minutos. Al cumplirse se termina la ronda y gana el mayor patrimonio. Si antes queda una sola persona, gana ella.`}</p>
+      <p class="guia-entrada">{config.limiteMinutos === null ? 'La partida termina cuando solo queda una persona sin quebrar. Esa persona gana.' : `Esta mesa juega ${config.limiteMinutos} minutos. Al cumplirse se termina la ronda y gana el mayor patrimonio. Si antes queda una sola persona, gana ella.`} También pueden parar cuando quieran desde el menú de la pantalla grande: gana el mayor patrimonio de ese momento.</p>
       <h2>Qué es el patrimonio</h2>
       <p>Tu dinero, más el precio de tus propiedades, más lo que costaron tus casas y hoteles. Una propiedad hipotecada vale su precio menos la hipoteca.</p>
       <figure class="guia-riqueza">

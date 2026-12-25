@@ -1,0 +1,48 @@
+/* Última ronda, «¡Se acabó!», podio y tabla final. Franjas y paneles en color plano. */
+.reloj-mesa.ultima { background: var(--dinero); color: var(--tinta); animation: entra-rotulo 460ms var(--salir); }
+
+/* Franjas de cine: dicen que ahora toca mirar */
+.cine::before, .cine::after { content: ''; position: absolute; z-index: 3; inset: 0 0 auto; height: 8dvh; background: #08060c; transform: translateY(-101%); transition: transform 520ms var(--salir); pointer-events: none; }
+.cine::after { inset: auto 0 0; transform: translateY(101%); } .cine.si::before, .cine.si::after { transform: none; }
+.cine.si ~ .rotulo-turno { left: 5vw; bottom: 12dvh; translate: none; max-width: 60vw; }
+.mesa:has(> .cine.si) > .reloj-mesa { opacity: 0; }
+.cine.si ~ .boton-menu, .cine.si ~ .entrada { opacity: 0; pointer-events: none; }
+
+.rotulo-ultima, .rotulo-acabo { position: absolute; z-index: 4; inset: 8dvh 0; display: grid; align-content: center; justify-items: center; gap: clamp(8px, 1.8dvh, 1.4rem); padding: 0 4vw; text-align: center; pointer-events: none; }
+.rotulo-ultima h2, .rotulo-acabo h2 { font: 900 clamp(3.4rem, min(12vw, 24dvh), 15rem)/0.95 var(--titulo); font-stretch: 118%; letter-spacing: -0.045em; text-shadow: 0 0.05em 0 rgb(0 0 0 / 0.5); animation: planta-titulo 520ms var(--salir) backwards; }
+@keyframes planta-titulo { from { transform: scale(1.5); opacity: 0; } }
+.rotulo-ultima > p, .rotulo-acabo > p { font: 800 clamp(1.15rem, 2.1vw, 2.2rem)/1.2 var(--titulo); text-shadow: 0 2px 10px rgb(0 0 0 / 0.8); animation: sube-aviso 420ms 260ms var(--salir) backwards; }
+.rotulo-ultima ol { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px clamp(16px, 2.4vw, 2.6rem); margin-top: 1.5dvh; } .rotulo-ultima li { display: grid; justify-items: center; gap: 8px; font-weight: 800; font-size: clamp(1rem, 1.4vw, 1.5rem); text-shadow: 0 2px 8px rgb(0 0 0 / 0.8); animation: sube-aviso 420ms 420ms var(--salir) backwards; } .rotulo-ultima .disco { --disco: clamp(56px, 11dvh, 7rem); }
+.rotulo-turno .ultima-lema { justify-self: start; margin-bottom: 8px; padding: 5px 14px; border-radius: 8px; background: var(--dinero); color: var(--tinta); font-weight: 800; }
+
+.acabo-carga { width: min(62vw, 46rem); height: clamp(8px, 1.5dvh, 16px); margin-top: 2dvh; border-radius: 99px; background: var(--noche-3); overflow: hidden; animation: sube-aviso 420ms 420ms var(--salir) backwards; } .acabo-carga i { display: block; height: 100%; background: var(--dinero); transform-origin: left; }
+.rotulo-acabo small { font-weight: 700; font-size: clamp(1rem, 1.5vw, 1.6rem); text-shadow: 0 2px 8px rgb(0 0 0 / 0.8); }
+
+/* El nombre de cada puesto, sobre la franja de abajo */
+.rotulo-puesto { --metal: var(--dinero); position: absolute; z-index: 4; left: max(5vw, var(--seguro)); right: max(5vw, var(--seguro)); bottom: 11dvh; display: flex; align-items: center; gap: clamp(14px, 2vw, 2.2rem); pointer-events: none; animation: entra-puesto 520ms var(--salir); } @keyframes entra-puesto { from { transform: translateX(-60px); opacity: 0; } }
+.rotulo-puesto.p2 { --metal: #dfe5ee; } .rotulo-puesto.p3 { --metal: #e09a5e; }
+.rotulo-puesto > b { font: 900 clamp(4rem, min(11vw, 22dvh), 13rem)/0.8 var(--titulo); font-stretch: 112%; letter-spacing: -0.05em; color: var(--metal); }
+.rotulo-puesto p { min-width: 0; display: grid; gap: 6px; } .rotulo-puesto strong { font: 900 clamp(1.9rem, min(5vw, 11dvh), 5.4rem)/1 var(--titulo); font-stretch: 112%; letter-spacing: -0.03em; text-wrap: balance; text-shadow: 0 3px 16px rgb(0 0 0 / 0.7); }
+.rotulo-puesto span { font: 800 clamp(1.3rem, 2.4vw, 2.8rem)/1.1 var(--titulo); color: var(--metal); text-shadow: 0 2px 10px rgb(0 0 0 / 0.8); }
+.rotulo-puesto.p1 { justify-content: center; text-align: center; bottom: 10dvh; animation-name: planta-titulo; } .rotulo-puesto.p1 strong { font-size: clamp(2.6rem, min(8vw, 17dvh), 9.5rem); }
+
+/* Tabla final */
+.final { position: absolute; z-index: 8; right: max(2.6vw, var(--seguro)); top: 50%; translate: 0 -50%; width: 42vw; max-height: calc(100dvh - 28px); overflow: auto; scrollbar-width: none; display: grid; gap: clamp(12px, 2.4dvh, 1.6rem); padding: clamp(16px, 1.8vw, 2rem); border-radius: var(--r-l); background: var(--noche-2); animation: entra-final 620ms var(--salir); }
+@keyframes entra-final { from { transform: translateX(70px); opacity: 0; } }
+.final header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 4px 18px; } .final header p { grid-column: 1 / -1; font-weight: 700; color: var(--claro-2); } .final h1 { font-size: clamp(1.6rem, 2.6vw, 3rem); font-weight: 900; line-height: 1; } .final output { font: 900 clamp(1.6rem, 2.6vw, 3rem)/1 var(--titulo); color: var(--dinero); white-space: nowrap; }
+.final-partes { --terrenos: var(--info); --obras: var(--bien); display: grid; gap: 10px; } .final-barra { display: flex; gap: 3px; height: 14px; transform-origin: left; animation: llena-barra 900ms 380ms var(--salir) backwards; } @keyframes llena-barra { from { transform: scaleX(0); } }
+.final-barra i { min-width: 4px; border-radius: 3px; background: var(--k); } .final-partes .dinero { --k: var(--dinero); } .final-partes .terrenos { --k: var(--terrenos); } .final-partes .obras { --k: var(--obras); }
+.final-partes dl { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 12px; } .final-partes dt { display: flex; align-items: center; gap: 7px; font-size: 0.95rem; font-weight: 700; color: var(--claro-2); } .final-partes dt::before { content: ''; width: 11px; height: 11px; border-radius: 3px; background: var(--k); } .final-partes dd { font: 800 1.3rem/1.2 var(--titulo); white-space: nowrap; }
+.final table { width: 100%; border-collapse: collapse; font-weight: 700; } .final th, .final td { padding: clamp(5px, 1.05dvh, 11px) 6px; text-align: right; white-space: nowrap; } .final thead th { padding-block: 0 6px; font-size: 0.9rem; color: var(--claro-2); } .final thead th:first-child { text-align: left; }
+.final tbody tr { border-top: 1px solid var(--linea); animation: sube-aviso 420ms calc(300ms + var(--i) * 70ms) var(--salir) backwards; } .final tbody th { width: 1.6em; text-align: center; font: 900 1.15rem/1 var(--titulo); } .final tbody td:nth-child(2) { width: 100%; max-width: 0; text-align: left; } .final tbody td:nth-child(2) > * { display: inline-grid; vertical-align: middle; } .final td .retrato { width: clamp(32px, 5.4dvh, 3.2rem); aspect-ratio: 1; margin-right: 10px; } .final td:nth-child(2) > span:last-child { display: inline-block; max-width: calc(100% - clamp(32px, 5.4dvh, 3.2rem) - 12px); overflow: hidden; text-overflow: ellipsis; }
+.final tbody td:last-child { font: 800 1.12rem/1.2 var(--titulo); } .final tr.gana { background: var(--dinero); color: var(--tinta); } .final tr.gana + tr { border-top-color: transparent; } .final tr.gana > :first-child { border-radius: 12px 0 0 12px; } .final tr.gana > :last-child { border-radius: 0 12px 12px 0; } .final .fuera { color: var(--claro-2); }
+.final.llena { gap: 10px; } .final.llena th, .final.llena td { padding-block: 3px; } .final.llena td .retrato { width: 30px; }
+.final .boton { position: sticky; bottom: 0; justify-self: stretch; }
+
+@media (max-width: 1100px) and (orientation: landscape) { .final { width: 45vw; right: 14px; padding: 14px 16px; font-size: 0.9rem; } .final-partes dd { font-size: 1.05rem; } .final th, .final td { padding-inline: 4px; } }
+@media (max-width: 1100px) { .final .parte { display: none; } }
+@media (max-height: 560px) { .final { gap: 8px; } .final-partes dt { font-size: 0.8rem; } .final .boton { min-height: 46px; } }
+@media (orientation: portrait) {
+  .final { top: auto; right: var(--seguro); left: var(--seguro); bottom: max(16px, env(safe-area-inset-bottom)); translate: none; width: auto; max-height: 56dvh; animation-name: sube-aviso; }
+  .cine.si ~ .rotulo-turno { bottom: 14dvh; max-width: 90vw; } .rotulo-puesto { bottom: 14dvh; }
+}

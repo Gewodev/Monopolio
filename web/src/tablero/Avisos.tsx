@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks'
-import { casillas, cima, economia, faseDelTurno, propiedad, tratoDeOtros, type Estado } from '@soles/motor'
+import { casillas, cima, economia, faltanPorJugar, faseDelTurno, propiedad, tratoDeOtros, type Estado } from '@soles/motor'
 import { colorDe, soles } from '../comun/catalogo.ts'
 import { Anfitrion } from '../comun/Anfitrion.tsx'
 import type { MesaTablero } from '../comun/contrato.ts'
@@ -75,6 +75,8 @@ export function Avisos({ mesa, estado }: { mesa: MesaTablero; estado: Estado }) 
   const enMesa = trato && !aparte && !suceso
   if (enMesa && f.tipo === 'administrar') aviso = null
   const quedan = limites.decision === null || animando ? null : Math.max(0, Math.ceil((limites.decision - ahora) / 1000))
+  // Sigue lo que ya se vio: si no, la etiqueta se adelanta a la animación
+  const visto = mesa.mostrado.value ?? estado, faltan = faltanPorJugar(visto).length, enJuego = cima(estado).tipo !== 'fin'
   const resto = limites.partida === null ? null : Math.max(0, Math.ceil((limites.partida - ahora) / 60_000))
 
   return (
@@ -83,7 +85,7 @@ export function Avisos({ mesa, estado }: { mesa: MesaTablero; estado: Estado }) 
       {enMesa && <EscenaTrato key={trato.id} trato={trato} estado={estado} asientos={asientos} quedan={aviso ? null : quedan} conIdeas={!aviso} />}
       {trato && aparte && !suceso && <TratoAparte trato={trato} asientos={asientos} />}
       {suceso && <Suceso key={suceso.id} trato={suceso} estado={estado} asientos={asientos} apartado={animando} alTerminar={() => mesa.contado(suceso.id)} />}
-      {(resto !== null || estado.tiempoAgotado) && <p class="reloj-mesa">{estado.tiempoAgotado ? 'Última ronda' : `${resto} min`}</p>}
+      {enJuego && (resto !== null || faltan > 0) && <p key={faltan === 1 ? 'fin' : faltan ? 'ronda' : 'min'} class={`reloj-mesa${faltan ? ' ultima' : ''}`}>{faltan === 1 ? 'Última jugada' : faltan ? `Última ronda: quedan ${faltan} turnos` : `${resto} min`}</p>}
       {/* En una subasta con reloj nadie espera al ausente: sale solo al vencer el tiempo */}
       {ausente && ausente === falta && !animando && !(f.tipo === 'subasta' && limites.decision !== null) && (
         <section class="ausente" role="alertdialog" aria-label="Jugador sin conexión">

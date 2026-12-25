@@ -1,6 +1,6 @@
 import { signal, type ReadonlySignal } from '@preact/signals'
 import {
-  accionesPermitidas, accionPorDefecto, aplicar, avisarTiempo, cima, comprobarInvariantes, configInicial, crearPartida,
+  acabarPartida, accionesPermitidas, accionPorDefecto, aplicar, avisarTiempo, cima, comprobarInvariantes, configInicial, crearPartida,
   deTurno, esperandoA, faseDelTurno, tratoAparte, tratoDeOtros, type Trato, type Azar, type Config, type Estado, type Evento, recibir, type Resultado, retirarJugador, type Solicitud,
   vistaPublica, type Vista,
 } from '@soles/motor'
@@ -52,7 +52,7 @@ const TOPE_TRATO_APARTE = 90_000
 const RECIEN = 15 * 60_000
 const VERSION_GUARDADO = 1
 const CLAVE_GUARDADO = 'soles.partida.tablero'
-const ANIMADOS = new Set<Evento['tipo']>(['dados', 'mover', 'tarjeta', 'entraComisaria'])
+const ANIMADOS = new Set<Evento['tipo']>(['dados', 'mover', 'tarjeta', 'entraComisaria', 'fin'])
 const BASE62 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
 const DIGITOS = '0123456789'
 
@@ -310,7 +310,7 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
     aCelular(conn, mensajePara(conn, [], enCelulares))
     if (!enCelulares || !conectados.has(conn)) return
     aCelular(conn, { t: 'mesa', info: info.value })
-    if (enSuspenso.length) aCelular(conn, { t: 'animando', jugador: enSuspenso[0]! })
+    if (enSuspenso.length) aCelular(conn, mirando())
     else if (decisionMs !== null) aCelular(conn, { t: 'reloj', quedan: relojAnunciado ? decisionMs : null })
   }
 
@@ -333,6 +333,9 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
     difundir(eventos)
   }
 
+  /** Qué escena mira la mesa. La del final se avisa aparte: el celular dice que se acabó, sin contar quién ganó. */
+  const mirando = (): AlCelular => ({ t: 'animando', jugador: enSuspenso[0] ?? '', ...(etapa === 'fin' && enSuspenso.length === 1 ? { fin: true as const } : {}) })
+
   /** `escena` es lo que se anima, si no es todo; `cuenta`, los tratos que se narran después. */
   function emitir(eventos: Evento[], escena: Evento[] = eventos, cuenta: Trato[] = []): void {
     const e = estadoActual()
@@ -344,8 +347,8 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
     if (eventos.length === 0) return
     if (conAnimacion) {
       const actor = eventos.flatMap(ev => ('jugador' in ev ? [ev.jugador] : []))[0] ?? ''
-      aTodos({ t: 'animando', jugador: actor })
       enSuspenso.push(actor)
+      aTodos(enSuspenso.length > 1 ? { t: 'animando', jugador: actor } : mirando())
     } else if (espera) enSuspenso.push(enSuspenso[0]!)
     const asientos: Asiento[] = info.value.asientos
     animacionesEnCurso++
@@ -357,7 +360,7 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
         contada = true
         enSuspenso.shift()
         mostrarEnCelulares(e, eventos)
-        if (enSuspenso.length) aTodos({ t: 'animando', jugador: enSuspenso[0]! })
+        if (enSuspenso.length) aTodos(mirando())
       }
       if (!conAnimacion) contar()
       try {
@@ -885,6 +888,15 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
       if (!e) return
       const r: Resultado = retirarJugador(e, id)
       if (r.ok) alCambiar(r.estado, r.eventos)
+    },
+
+    acabar() {
+      const e = estadoActual()
+      if (!e) return
+      const r = acabarPartida(e)
+      if (!r.ok) return
+      pausada = false
+      alCambiar(r.estado, r.eventos)
     },
 
     otraPartida() {

@@ -85,12 +85,28 @@ export function liquidable(e: Vista, id: string): number {
 
 /** Riqueza con la que se decide una partida con límite de tiempo. */
 export function patrimonio(e: Vista, id: string): number {
-  return propiedadesDe(e, id).reduce((total, p) => {
-    const t = titulo(e, p.id)
-    const casas = p.tipo === 'predio' ? t.nivel * grupos[p.grupo].casa : 0
-    return total + casas + (t.hipotecada ? p.precio - p.hipoteca : p.precio)
-  }, jugador(e, id).efectivo)
+  const b = balance(e, id)
+  return b.dinero + b.terrenos + b.obras
 }
+
+/** De qué está hecho el patrimonio. `terrenos` y `obras` son valores en soles; `cuantos`, `casas` y `hoteles`, piezas. */
+export interface Balance { dinero: number; terrenos: number; obras: number; cuantos: number; casas: number; hoteles: number }
+export function balance(e: Vista, id: string): Balance {
+  const b: Balance = { dinero: jugador(e, id).efectivo, terrenos: 0, obras: 0, cuantos: 0, casas: 0, hoteles: 0 }
+  for (const p of propiedadesDe(e, id)) {
+    const t = titulo(e, p.id)
+    b.cuantos++
+    b.terrenos += t.hipotecada ? p.precio - p.hipoteca : p.precio
+    if (p.tipo !== 'predio') continue
+    b.obras += t.nivel * grupos[p.grupo].casa
+    if (t.nivel === HOTEL) b.hoteles++; else b.casas += t.nivel
+  }
+  return b
+}
+
+/** En la última ronda, a quiénes les falta jugar contando a quien tiene el turno. Vacía si todavía no es la última. Uno solo: es la última jugada. */
+export const faltanPorJugar = (e: Vista): string[] =>
+  !e.tiempoAgotado || cima(e).tipo === 'fin' ? [] : e.jugadores.slice(e.turno).filter(j => j.activo).map(j => j.id)
 
 export const minimoPuja = (f: FaseSubasta): number =>
   f.lider === null ? economia.subastaMinima : f.puja + economia.subastaIncremento

@@ -1,8 +1,9 @@
-import { cima, type Estado } from '@soles/motor'
+import { cima, type Estado, type FaseFin } from '@soles/motor'
 import { Color, type MeshBasicMaterial } from 'three'
 import { colorDe } from '../../comun/catalogo.ts'
 import type { Asiento } from '../../comun/contrato.ts'
 import { escalaRemate, postores, puestoRemate, TARIMA, tomaDeFase } from './camara.ts'
+import { escalones } from './podio.ts'
 import { MEDIO_DADO, orientacionDado } from './dados.ts'
 import { enCasilla, Y_MAPA, Y_SUPERFICIE, type Mundo } from './mundo.ts'
 
@@ -95,23 +96,42 @@ export function ponerEstado(m: Mundo, e: Estado, asientos: Asiento[]): void {
   m.sirena = 0
   m.martillo.visible = m.sobre.visible = false
   if (f.tipo !== 'fin') {
-    m.podio.visible = false
+    m.podio.soltar()
+    for (const g of Object.values(m.mazos)) g.visible = true
     m.confeti.limpiar()
-  } else subirAlPodio(m, f.clasificacion)
+  } else subirAlPodio(m, f, asientos)
   tomaDeFase(m, e)
   m.polvo.limpiar()
 }
 
-/** Los tres primeros, sobre el podio en el centro del mapa. */
-export function subirAlPodio(m: Mundo, clasificacion: string[]): void {
-  m.podio.visible = true
+/** Mesa limpia para la sala: se guarda el podio y se va lo que dejó la partida anterior. */
+export function despejar(m: Mundo): void {
+  m.podio.soltar()
+  m.confeti.limpiar()
+  for (const g of Object.values(m.mazos)) g.visible = true
+  for (let c = 0; c < 36; c++) m.tinte(c, 1)
+  m.dados.forEach(d => { d.visible = true })
+  m.rejas.visible = m.tarima.visible = m.anillo.visible = false
+  m.construcciones = []
+  m.marcasEstado.clear()
+  m.escribirMarcas()
+  m.escribirConstrucciones()
+}
+
+/** Los tres primeros sobre el podio, en el centro del mapa. Con `arriba` en falso los bloques esperan bajo el piso. */
+export function subirAlPodio(m: Mundo, f: Pick<FaseFin, 'ganadores' | 'clasificacion'>, asientos: Asiento[], arriba = true): void {
+  const lista = escalones(f)
+  m.podio.armar(lista, id => asientos.find(a => a.id === id)?.nombre ?? '', arriba)
+  // Lo que está sobre el mapa se aparta: el podio va solo
+  for (const g of Object.values(m.mazos)) g.visible = false
+  for (let c = 0; c < 36; c++) m.tinte(c, 0.22)
   for (const x of m.fichas.mapa.values()) x.pivote.visible = false
-  clasificacion.slice(0, 3).forEach((id, n) => {
-    const ficha = m.fichas.mapa.get(id)
+  lista.forEach((e, n) => {
+    const ficha = m.fichas.mapa.get(e.id)
     if (!ficha) return
     ficha.pivote.visible = true
     ficha.pivote.rotation.set(0, 0, 0)
-    ficha.pivote.position.set([0, -1.3, 1.3][n]!, Y_MAPA + [1.0, 0.7, 0.45][n]!, 0)
-    ficha.cuerpo.scale.setScalar(1.25)
+    ficha.pivote.position.set(e.x, m.podio.subir(n, e, arriba ? 1 : 0), e.z)
+    ficha.cuerpo.scale.setScalar(e.escala)
   })
 }

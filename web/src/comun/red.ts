@@ -99,6 +99,7 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
   const esperando = signal<string[]>([])
   const vence = signal<number | null>(null)
   const animando = signal<string | null>(null)
+  const acabando = signal(false)
   const enviando = signal(false)
 
   function guardarSesion(s: Sesion): void {
@@ -247,12 +248,14 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
         esperando.value = m.esperando
         vence.value = quedan === null ? null : reloj.ahora() + quedan
         animando.value = null
+        acabando.value = false
         if (esperandoSala?.tipo === 'perfil') cerrarEsperaSala({ ok: true })
         for (const cb of oyentes) cb(m.eventos, m.vista)
         return
       }
       case 'animando':
         animando.value = m.jugador
+        acabando.value = m.fin === true
         return
       case 'respuesta':
         if (enJuego?.id === m.id) cerrarJugada(m.ok ? { ok: true } : { ok: false, error: m.error ?? 'El tablero rechazó la jugada.' })
@@ -401,6 +404,7 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
     esperando,
     vence,
     animando,
+    acabando,
     enviando,
 
     alPasar(cb) {
