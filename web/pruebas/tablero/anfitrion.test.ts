@@ -466,14 +466,18 @@ describe('reloj', () => {
     expect(estadoDe(b).tiempoAgotado).toBe(true)
   })
 
-  it('el límite de partida no corre durante una animación', async () => {
+  it('el límite de partida cuenta las animaciones, pero avisa cuando terminan', async () => {
     const ctl = animadorControlado()
     const b = await partidaCon(2, { config: { limiteMinutos: 5 }, animador: ctl.animador })
     ctl.retener(true)
     jugar(b, turnoConn(b), 'z', { tipo: 'tirar' })
     b.reloj.avanzar(10 * 60_000)
     expect(estadoDe(b).tiempoAgotado).toBe(false)
+    ctl.retener(false)
     ctl.soltar()
+    await esperar()
+    b.reloj.avanzar(1_000)
+    expect(estadoDe(b).tiempoAgotado).toBe(true)
   })
 })
 
@@ -830,8 +834,38 @@ describe('un trato mientras otro juega', () => {
     jugar(b, turno, 't3', { tipo: 'terminarTurno' })
     await esperar()
     expect(b.mesa.porContar.value).toMatchObject([{ id: trato, de: asientoDe(b, propone) }])
+    // Mientras se cuenta: nadie ve el turno nuevo, el reloj no corre y los dados esperan
+    const sigue = b.mesa.estado.value!.jugadores[b.mesa.estado.value!.turno]!.id
+    expect(b.mesa.turno.value).not.toBe(sigue)
+    expect(ultimoPara(b, turno, 'animando')).toMatchObject({ alto: true })
+    expect(animados).not.toContain('turno')
+    const siguiente = ['c1', 'c2', 'c3'].find(c => asientoDe(b, c) === sigue)!
+    jugar(b, siguiente, 't4', { tipo: 'tirar' })
+    expect(ultimoPara(b, siguiente, 'respuesta')).toMatchObject({ id: 't4', ok: false })
     b.mesa.contado(trato)
+    await esperar()
     expect(b.mesa.porContar.value).toEqual([])
+    expect(animados).toContain('turno')
+    expect(b.mesa.turno.value).toBe(sigue)
+    jugar(b, siguiente, 't5', { tipo: 'tirar' })
+    expect(ultimoPara(b, siguiente, 'respuesta')).toMatchObject({ id: 't5', ok: true })
+  })
+
+  it('si la pantalla no termina de contar, el turno siguiente empieza solo', async () => {
+    const { b, turno, propone, recibe } = await mesaDeTres()
+    jugar(b, propone, 't1', oferta(asientoDe(b, recibe)))
+    await esperar()
+    jugar(b, recibe, 't2', { tipo: 'aceptarTrato', trato: (estadoDe(b).fases.at(-1) as { id: number }).id })
+    await esperar()
+    estadoDe(b).fases = [{ tipo: 'administrar' }]
+    jugar(b, turno, 't3', { tipo: 'terminarTurno' })
+    await esperar()
+    expect(b.mesa.porContar.value).toHaveLength(1)
+    b.reloj.avanzar(15_500)
+    await esperar()
+    expect(b.mesa.porContar.value).toEqual([])
+    expect(b.mesa.turno.value).toBe(estadoDe(b).jugadores[estadoDe(b).turno]!.id)
+    expect(b.mesa.animando.value).toBe(false)
   })
 
   it('un trato rechazado no se cuenta', async () => {

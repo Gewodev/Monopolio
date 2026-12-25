@@ -106,7 +106,9 @@ export function Cambiar({ vista, opciones, yo, asientos, borrador, setBorrador }
   const aMedias = !vacio(doy) || !vacio(recibo)
   const mias = propiedadesDe(vista, yo).filter(p => !grupoConstruido(vista, p)).map(p => p.id), salvos = vista.jugadores.find(j => j.id === yo)?.salvoconductos ?? []
   if (!destinos.length) {
-    return <div class="aparte"><Anfitrion pose="piensa" quien="ella" /><h2>Ahora no se puede cambiar</h2><p>Podrás proponer un trato en tu turno, cuando termine lo que pasa en la mesa.</p></div>
+    return <div class="aparte"><Anfitrion pose="piensa" quien="ella" />{vista.config.tratosEnTurnoAjeno === false && vista.jugadores[vista.turno]?.id !== yo
+      ? <><h2>Podrás cambiar en tu turno</h2><p>En esta mesa nadie propone cambios mientras juega otro.</p></>
+      : <><h2>Ahora no se puede cambiar</h2><p>Podrás proponer un trato en tu turno, cuando termine lo que pasa en la mesa.</p></>}</div>
   }
   return (
     <div class="cambios">

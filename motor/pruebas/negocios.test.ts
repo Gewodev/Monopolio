@@ -359,3 +359,19 @@ describe('lo que costó cada terreno', () => {
     expect(recibir(e, { partida: e.partida, id: 'mal', jugador: 'a', version: e.version, accion }, dados()).ok).toBe(false)
   })
 })
+
+describe('sin cambios mientras juega otro', () => {
+  const mesa = () => { const e = partida(3, { tratosEnTurnoAjeno: false }); dar(e, 'b', 1); return e }
+  test('solo propone quien tiene el turno; el otro sí puede contraofertar', () => {
+    const e0 = mesa()
+    falla(e0, 'b', { tipo: 'proponerTrato', para: 'c', doy: lote({ casillas: [1] }), recibo: lote({ dinero: 50 }) }, /solo se propone en tu turno/)
+    expect(accionesPermitidas(e0, 'b').some(o => o.tipo === 'proponerTrato')).toBe(false)
+    const { e } = hacer(e0, 'a', { tipo: 'proponerTrato', para: 'b', doy: lote({ dinero: 50 }), recibo: lote({ casillas: [1] }) })
+    const f = cima(e) as { id: number }
+    expect(cima(hacer(e, 'b', { tipo: 'contraofertar', trato: f.id, doy: lote({ casillas: [1] }), recibo: lote({ dinero: 90 }) }).e)).toMatchObject({ tipo: 'trato', de: 'b', para: 'a' })
+  })
+  test('activado, cualquiera propone como siempre', () => {
+    const e = partida(3); dar(e, 'b', 1)
+    expect(accionesPermitidas(e, 'b').some(o => o.tipo === 'proponerTrato')).toBe(true)
+  })
+})

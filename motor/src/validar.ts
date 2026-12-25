@@ -32,6 +32,7 @@ export function puedeProponer(e: Vista, id: string): string | null {
   const f = cima(e)
   const momento = f.tipo === 'tirar' || f.tipo === 'administrar' || f.tipo === 'decidirCompra' || (f.tipo === 'deuda' && f.deudor === id)
   if (!momento) return 'Ahora no es momento de negociar.'
+  if (e.config.tratosEnTurnoAjeno === false && deTurno(e).id !== id && f.tipo !== 'deuda') return 'En esta mesa solo se propone en tu turno.'
   return tope(e, id)
 }
 const tope = (e: Vista, id: string): string | null =>

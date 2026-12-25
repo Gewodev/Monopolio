@@ -50,6 +50,8 @@ const MINIMO_TRAS_PUJA = 10_000
 const TOPE_TRATO_APARTE = 90_000
 /** Si el tablero se recargó hace menos de esto y sus celulares siguen ahí, la partida continúa sin preguntar. */
 const RECIEN = 15 * 60_000
+/** Lo más que espera el turno siguiente por cada cambio que se cuenta. */
+const TOPE_RELATO = 15_000
 const VERSION_GUARDADO = 1
 const CLAVE_GUARDADO = 'soles.partida.tablero'
 const ANIMADOS = new Set<Evento['tipo']>(['dados', 'mover', 'tarjeta', 'entraComisaria', 'fin'])
@@ -75,6 +77,7 @@ const esquemaGuardado = z.strictObject({
     vuelta: z.number(),
     subastas: z.boolean(),
     pozoMirador: z.boolean(),
+    tratosEnTurnoAjeno: z.boolean().default(true), // no estaba en las partidas guardadas antes
     limiteMinutos: z.number().nullable(),
     segundosPorDecision: z.number().nullable(),
     segundosSubasta: z.number().nullable().default(configInicial.segundosSubasta), // no estaba en las partidas guardadas antes
@@ -218,6 +221,10 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
   const porContar = signal<Trato[]>([])
   /** Los que se aceptaron en este turno sin que los viera la mesa: se cuentan cuando termine. */
   let callados: Trato[] = []
+  /** Avisa que ya no queda nada por contar. */
+  let alContarTodo: (() => void) | null = null
+  /** Turnos que esperan a que se cuente lo anterior. */
+  let relatos = 0
   const guardada = signal<ResumenGuardada | null>(null)
 
   const estadoActual = (): Estado | null => estadoSig.value
@@ -334,21 +341,36 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
   }
 
   /** Qué escena mira la mesa. La del final se avisa aparte: el celular dice que se acabó, sin contar quién ganó. */
-  const mirando = (): AlCelular => ({ t: 'animando', jugador: enSuspenso[0] ?? '', ...(etapa === 'fin' && enSuspenso.length === 1 ? { fin: true as const } : {}) })
+  const mirando = (): AlCelular => ({ t: 'animando', jugador: enSuspenso[0] ?? '', ...(etapa === 'fin' && enSuspenso.length === 1 ? { fin: true as const } : {}), ...(relatos ? { alto: true as const } : {}) })
 
-  /** `escena` es lo que se anima, si no es todo; `cuenta`, los tratos que se narran después. */
+  function ponerPorContar(tratos: Trato[]): void {
+    porContar.value = tratos
+    if (!tratos.length) alContarTodo?.()
+  }
+
+  /** «¡Alto!»: la pantalla cuenta los cambios y avisa con `contado`. Si no avisa (se cerró o falló), sigue sola. */
+  function narrar(cuenta: Trato[]): Promise<void> {
+    return new Promise<void>(resolver => {
+      const cancelarTope = reloj.tras(TOPE_RELATO * cuenta.length, () => ponerPorContar([]))
+      alContarTodo = () => { alContarTodo = null; cancelarTope(); resolver() }
+      ponerPorContar(cuenta)
+    })
+  }
+
+  /** `escena` es lo que se anima, si no es todo; `cuenta`, los tratos que se narran antes de que empiece el turno siguiente. */
   function emitir(eventos: Evento[], escena: Evento[] = eventos, cuenta: Trato[] = []): void {
     const e = estadoActual()
     if (!e) return difundir(eventos)
-    const conAnimacion = eventos.some(ev => ANIMADOS.has(ev.tipo))
+    const conAnimacion = cuenta.length > 0 || eventos.some(ev => ANIMADOS.has(ev.tipo))
     // Con dados en el aire, lo que venga después también espera su turno: si no, contaría el resultado antes de verlo.
     const espera = conAnimacion || enSuspenso.length > 0
     if (!espera) mostrarEnCelulares(e, eventos)
     if (eventos.length === 0) return
+    if (cuenta.length) relatos++
     if (conAnimacion) {
       const actor = eventos.flatMap(ev => ('jugador' in ev ? [ev.jugador] : []))[0] ?? ''
       enSuspenso.push(actor)
-      aTodos(enSuspenso.length > 1 ? { t: 'animando', jugador: actor } : mirando())
+      aTodos(enSuspenso.length > 1 && !relatos ? { t: 'animando', jugador: actor } : mirando())
     } else if (espera) enSuspenso.push(enSuspenso[0]!)
     const asientos: Asiento[] = info.value.asientos
     animacionesEnCurso++
@@ -364,6 +386,14 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
       }
       if (!conAnimacion) contar()
       try {
+        if (cuenta.length) {
+          // Lo que cerró el turno se ve primero; después se cuentan los cambios y recién entonces empieza el siguiente
+          const corte = escena.findIndex(ev => ev.tipo === 'turno')
+          if (corte > 0) await animarConTope(escena.slice(0, corte), e, asientos)
+          escena = escena.slice(corte)
+          if (estadoActual()?.partida === e.partida) await narrar(cuenta)
+          relatos--
+        }
         // La escena avisa en cuanto se vio el resultado; los billetes y cartas que faltan ya no detienen a nadie
         await animarConTope(escena, e, asientos, contar)
       } finally {
@@ -371,7 +401,6 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
         if (estadoActual()?.partida === e.partida) mostrado.value = animacionesEnCurso ? e : estadoActual()
         animando.value = animacionesEnCurso > 0
       }
-      if (cuenta.length && estadoActual()?.partida === e.partida) porContar.value = [...porContar.value, ...cuenta]
       contar()
     })
   }
@@ -392,7 +421,7 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
 
   function olvidarCuentos(): void {
     callados = []
-    if (porContar.value.length) porContar.value = []
+    if (porContar.value.length) ponerPorContar([])
   }
 
   /** Cambia la partida: reinicia el reloj de decisión, anima y guarda. */
@@ -403,7 +432,7 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
     // Un trato entre dos que no tienen el turno se cierra sin quitarle la pantalla a quien juega
     let escena = eventos
     const cierre = eventos.find(ev => ev.tipo === 'tratoCerrado')
-    if (antes && tratoDeOtros(antes) && cierre?.tipo === 'tratoCerrado' && cierre.como === 'aceptado') {
+    if (antes && nuevo.config.tratosEnTurnoAjeno !== false && tratoDeOtros(antes) && cierre?.tipo === 'tratoCerrado' && cierre.como === 'aceptado') {
       callados.push(cierre.trato)
       escena = eventos.filter(ev => ev.tipo !== 'tratoCerrado' && ev.tipo !== 'propiedad' && ev.tipo !== 'dinero')
     }
@@ -424,8 +453,8 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
 
   // ───────────── Reloj de decisión y de partida
 
-  const corre = (): boolean =>
-    etapa === 'jugando' && !pausada && !cerrada && animacionesEnCurso === 0 && presentes()
+  const jugandose = (): boolean => etapa === 'jugando' && !pausada && !cerrada && presentes()
+  const corre = (): boolean => jugandose() && animacionesEnCurso === 0
 
   /** El remate con reloj no espera a un ausente, salvo que no quede nadie más. Lo demás sí. */
   function presentes(): boolean {
@@ -447,9 +476,10 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
     const ahora = reloj.ahora()
     const dt = Math.max(0, ahora - ultimoTick)
     ultimoTick = ahora
+    // 30 minutos son 30 minutos: las animaciones cuentan, pero el aviso espera a que terminen
+    if (partidaMs !== null && jugandose()) partidaMs = Math.max(0, partidaMs - dt)
     if (corre()) {
       if (decisionMs !== null) decisionMs -= dt
-      if (partidaMs !== null) partidaMs -= dt
       if (decisionMs !== null && decisionMs <= 0) venceDecision()
       if (partidaMs !== null && partidaMs <= 0) venceTiempo()
     }
@@ -660,6 +690,7 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
     const r = recibir(e, { ...s, jugador: seat }, azar)
     if (!r.ok) return responder(false, r.error)
     if ('repetida' in r && r.repetida) return responder(true)
+    if (relatos) return responder(false, 'Espera a que el tablero termine de contar el cambio.')
     if (gesto && s.accion.tipo === 'tirar') seguro(() => animador.gesto?.(seat, gesto))
     alCambiar(r.estado, r.eventos)
     responder(true)
@@ -828,7 +859,7 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
     },
 
     contado(id) {
-      porContar.value = porContar.value.filter(t => t.id !== id)
+      if (porContar.value.some(t => t.id === id)) ponerPorContar(porContar.value.filter(t => t.id !== id))
     },
 
     liberar(id) {
