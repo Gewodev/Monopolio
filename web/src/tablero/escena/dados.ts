@@ -16,6 +16,9 @@ const EJES = [new Vector3(1, 0, 0), new Vector3(-1, 0, 0), new Vector3(0, 1, 0),
 const VALOR = [3, 4, 1, 6, 2, 5]
 const ESQUINAS = [-1, 1].flatMap(x => [-1, 1].flatMap(y => [-1, 1].map(z => new Vector3(x * N, y * N, z * N))))
 
+/** Bordes de la mesa: eje y sentido. */
+const TOPES = [['x', 1], ['x', -1], ['z', -1], ['z', 1]] as const
+
 interface Cuerpo { p: Vector3; v: Vector3; q: Quaternion; w: Vector3 }
 export interface Cuadro { p: Vector3; q: Quaternion }
 export interface Tirada {
@@ -40,20 +43,24 @@ function integrar(c: Cuerpo): void {
   if (a > 1e-5) c.q.premultiply(giro.setFromAxisAngle(tmpA.copy(c.w).divideScalar(a), a * PASO)).normalize()
   c.w.multiplyScalar(0.9992)
 }
-const tmpA = new Vector3(), tmpB = new Vector3(), tmpC = new Vector3()
+// La simulación da 300 pasos por segundo de tirada: se reutilizan siempre los mismos vectores para no trabar la mesa al lanzar.
+const tmpA = new Vector3(), tmpB = new Vector3(), tmpC = new Vector3(), tmpD = new Vector3()
+const vel = new Vector3(), empuje = new Vector3(), inv = new Quaternion()
+const vr = new Vector3(), vl = new Vector3(), vd = new Vector3(), vra = new Vector3(), vrb = new Vector3(), pared = new Vector3()
+const masa = (r: Vector3, d: Vector3): number => 1 + tmpB.crossVectors(r, d).lengthSq() / INERCIA
+const acotar = (x: number): number => Math.max(-N, Math.min(N, x))
 
 /** Impulso en el punto `r` (relativo al centro) contra algo fijo o contra otro dado. Devuelve la velocidad de choque. */
 function chocar(a: Cuerpo, ra: Vector3, n: Vector3, b?: Cuerpo, rb?: Vector3): number {
-  const vel = new Vector3().crossVectors(a.w, ra).add(a.v)
-  if (b && rb) vel.sub(new Vector3().crossVectors(b.w, rb).add(b.v))
+  vel.crossVectors(a.w, ra).add(a.v)
+  if (b && rb) vel.sub(tmpD.crossVectors(b.w, rb).add(b.v))
   const vn = vel.dot(n)
   if (vn >= 0) return 0
-  const masa = (r: Vector3, d: Vector3) => 1 + tmpB.crossVectors(r, d).lengthSq() / INERCIA
   const e = -vn < 0.55 ? 0 : REBOTE
   const j = (-(1 + e) * vn) / (masa(ra, n) + (b && rb ? masa(rb, n) : 0))
   const t = vel.addScaledVector(n, -vn)
   const vt = t.length()
-  const empuje = n.clone().multiplyScalar(j)
+  empuje.copy(n).multiplyScalar(j)
   if (vt > 1e-4) {
     t.divideScalar(vt)
     empuje.addScaledVector(t, -Math.min(ROCE * j, vt / (masa(ra, t) + (b && rb ? masa(rb, t) : 0))))
@@ -71,12 +78,11 @@ function chocar(a: Cuerpo, ra: Vector3, n: Vector3, b?: Cuerpo, rb?: Vector3): n
 function entreDados(a: Cuerpo, b: Cuerpo): number {
   if (a.p.distanceToSquared(b.p) > 0.62 * ESCALA_DADO ** 2) return 0
   let fuerte = 0
-  const inv = b.q.clone().invert()
+  inv.copy(b.q).invert()
   for (const e of ESQUINAS) {
-    const r = e.clone().applyQuaternion(a.q)
-    const l = r.clone().add(a.p).sub(b.p).applyQuaternion(inv)
-    const cerca = new Vector3(Math.max(-N, Math.min(N, l.x)), Math.max(-N, Math.min(N, l.y)), Math.max(-N, Math.min(N, l.z)))
-    const d = l.clone().sub(cerca)
+    const r = vr.copy(e).applyQuaternion(a.q)
+    const l = vl.copy(r).add(a.p).sub(b.p).applyQuaternion(inv)
+    const d = vd.set(l.x - acotar(l.x), l.y - acotar(l.y), l.z - acotar(l.z))
     let dist = d.length()
     if (dist > 2 * R) continue
     if (dist < 1e-5) {
@@ -90,7 +96,7 @@ function entreDados(a: Cuerpo, b: Cuerpo): number {
     a.p.addScaledVector(n, mete * 0.5)
     b.p.addScaledVector(n, -mete * 0.5)
     const ra = r.addScaledVector(n, -R)
-    fuerte = Math.max(fuerte, chocar(a, ra, n, b, ra.clone().add(a.p).sub(b.p)))
+    fuerte = Math.max(fuerte, chocar(a, ra, n, b, vrb.copy(ra).add(a.p).sub(b.p)))
   }
   return fuerte
 }
@@ -120,19 +126,19 @@ function simular(suelo: number, limite: number, l: Lanzamiento): Tirada | null {
       integrar(c)
       let choque = 0
       for (const e of ESQUINAS) {
-        const r = e.clone().applyQuaternion(c.q)
+        const r = vr.copy(e).applyQuaternion(c.q)
         const hondo = suelo + R - (c.p.y + r.y)
         if (hondo > 0) {
           c.p.y += hondo * 0.6
-          choque = Math.max(choque, chocar(c, r.clone().addScaledVector(UP, -R), UP))
+          choque = Math.max(choque, chocar(c, vra.copy(r).addScaledVector(UP, -R), UP))
         }
         // Topes invisibles: los dados no salen del mapa ni tocan los mazos del fondo
-        for (const [eje, s] of [['x', 1], ['x', -1], ['z', -1], ['z', 1]] as const) {
+        for (const [eje, s] of TOPES) {
           if (s * c.v[eje] < 0) continue
           const fuera = s * (c.p[eje] + r[eje]) + R - (eje === 'z' && s < 0 ? FONDO : limite)
           if (fuera > 0) {
             c.p[eje] -= s * fuera
-            chocar(c, r.clone(), new Vector3().setComponent(eje === 'x' ? 0 : 2, -s))
+            chocar(c, r, pared.set(eje === 'x' ? -s : 0, 0, eje === 'z' ? -s : 0))
           }
         }
       }

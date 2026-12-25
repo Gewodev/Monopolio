@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest'
+import { recibir } from '../src/index.ts'
 import { accionesPermitidas, comprobarInvariantes, esperandoA, faseDe, retirarJugador, type Estado, type Lote } from '../src/index.ts'
 import { cima, dados, dar, darGrupo, efectivo, falla, hacer, jug, nivelar, pagos, partida } from './ayuda.ts'
 
@@ -351,5 +352,10 @@ describe('lo que costó cada terreno', () => {
     const e = libre(); dar(e, 'a', 1)
     const c = cerrar(e, { dinero: 50, casillas: [1] }, { casillas: [6] })
     expect([c.titulos[1]!.costo, c.titulos[6]!.costo]).toEqual([null, null])
+  })
+  test('un trato que pide una casilla sin título se rechaza sin romper nada', () => {
+    const e = partida()
+    const accion = { tipo: 'proponerTrato', para: 'b', doy: lote({ dinero: 10 }), recibo: lote({ casillas: [0] }) } as const
+    expect(recibir(e, { partida: e.partida, id: 'mal', jugador: 'a', version: e.version, accion }, dados()).ok).toBe(false)
   })
 })

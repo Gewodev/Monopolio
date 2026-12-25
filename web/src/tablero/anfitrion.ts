@@ -153,7 +153,7 @@ function revisarPerfil(p: Perfil, otros: Plaza[]): RevisionPerfil {
   if (!nombre.ok) return { ok: false, motivo: nombre.motivo, campo: 'nombre' }
   if (!FICHAS.some(f => f.id === p.ficha)) return { ok: false, motivo: 'Esa ficha no existe.', campo: 'ficha' }
   if (otros.some(o => o.ficha === p.ficha)) return { ok: false, motivo: 'Esa ficha ya la eligió alguien.', campo: 'ficha' }
-  if (!COLORES.some(c => c.id === p.color)) return { ok: false, motivo: 'Ese color no existe.', campo: 'ficha' }
+  if (!COLORES.some(c => c.id === p.color)) return { ok: false, motivo: 'Ese color no existe.', campo: 'color' }
   if (otros.some(o => o.color === p.color)) return { ok: false, motivo: 'Ese color ya lo eligió alguien.', campo: 'color' }
   if (!ACABADOS.some(a => a.id === p.acabado)) return { ok: false, motivo: 'Ese acabado no existe.', campo: 'color' }
   return { ok: true, perfil: { nombre: nombre.nombre, ficha: p.ficha, color: p.color, acabado: p.acabado } }
@@ -587,6 +587,7 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
     }
     const rev = revisarPerfil(nuevo, plazas.filter(p => p.id !== plaza.id))
     if (!rev.ok) return noEntra(conn, rev.motivo, rev.campo)
+    const otroAspecto = plaza.color !== rev.perfil.color || plaza.acabado !== rev.perfil.acabado
     plaza.nombre = rev.perfil.nombre
     plaza.ficha = rev.perfil.ficha
     plaza.color = rev.perfil.color
@@ -600,6 +601,8 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
     }
     avisarMesa()
     if (e) for (const c of conectados.keys()) ponerAlDia(c)
+    // Con algo en movimiento, la ficha se repinta sola al terminar la escena
+    if (otroAspecto && etapa === 'jugando' && animacionesEnCurso === 0) seguro(() => animador.poner(estadoActual()!, info.value.asientos))
     guardar()
   }
 
@@ -616,6 +619,7 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
     if (pin !== plaza.pin) {
       plaza.fallos++
       if (plaza.fallos >= TOPE_PIN) { plaza.bloqueadoHasta = ahora + BLOQUEO_PIN; plaza.fallos = 0 }
+      guardar() // recargar el tablero no regala intentos
       return noEntra(conn, 'PIN incorrecto.', 'pin')
     }
     plaza.fallos = 0
@@ -902,6 +906,7 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
     otraPartida() {
       olvidarCuentos()
       estadoSig.value = null
+      mostrado.value = null
       enCelulares = null
       turno.value = null
       etapa = 'sala'
@@ -932,6 +937,7 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
       guardada.value = null
       plazas = []
       estadoSig.value = null
+      mostrado.value = null
       enCelulares = null
       turno.value = null
       etapa = 'sala'

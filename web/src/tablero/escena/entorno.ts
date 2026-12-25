@@ -20,6 +20,6 @@ export function crearEntorno(renderer: WebGLRenderer): Texture {
   const pm = new PMREMGenerator(renderer)
   const tex = pm.fromScene(escena, 0.03).texture
   pm.dispose()
-  fondo.geometry.dispose()
+  escena.traverse(o => { if (o instanceof Mesh) { o.geometry.dispose(); (o.material as MeshBasicMaterial).dispose() } })
   return tex
 }
