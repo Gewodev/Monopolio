@@ -25,6 +25,7 @@
  --e1:4px; --e2:8px; --e3:12px; --e4:16px; --e5:24px; --e6:32px; --e7:48px;
  --r-s:8px; --r-m:16px; --r-l:22px;
  --sombra-carta:0 1px 0 #fff inset,0 2px 3px #0004,0 14px 28px -10px #0009;
+ --relieve:inset 0 1px 0 rgb(255 251 240 / .1),0 3px 0 rgb(10 8 16 / .45); /* superficie que se toca o se apoya: ficha de jugador, fila, casilla */
  /* tiempo */
  --rapido:140ms; --normal:260ms; --escena:620ms;
  --salir:cubic-bezier(.2,.9,.25,1); --rebote:cubic-bezier(.3,1.5,.5,1);
