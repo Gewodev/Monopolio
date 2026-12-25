@@ -1,16 +1,44 @@
-// PROVISIONAL: el hilo de cartas entrega el de verdad.
-import type { NombreMazo } from '@soles/motor'
-import { casillas, grupos, propiedad } from '@soles/motor'
-import { Casa, Hotel } from './Obra.tsx'
-const caja = { display: 'block', width: '100%', aspectRatio: '5/8', background: '#FBF6E9', color: '#161320', borderRadius: '5%', containerType: 'inline-size', position: 'relative', fontSize: 0 } as const
-export function Titulo({ id }: { id: number; resalta?: number }) {
-  const p = propiedad(id)
-  return <span style={caja}><span style={{ position: 'absolute', inset: '4%', display: 'grid', gridTemplateRows: '24cqw 1fr', border: '1px solid', padding: '3%' }}>
-    <b style={{ background: p.tipo === 'predio' ? grupos[p.grupo].color : '#999', display: 'grid', placeItems: 'center', fontSize: '8.6cqw' }}>{casillas[id]!.nombre}</b>
-    <span style={{ fontSize: '5.5cqw', display: 'grid', padding: '3% 0' }}>{(p.tipo === 'predio' ? p.alquiler : [25, 60, 120, 220]).map((n, i) => <span style={{ display: 'flex', justifyContent: 'space-between' }}>{i === 5 ? <Hotel alto={12} /> : i ? <Casa alto={12} /> : 'Alquiler'} <b>S/ {n}</b></span>)}</span></span></span>
+import { useMemo, useState } from 'preact/hooks'
+import { casillas, mazoDe, tarjetas, type NombreMazo } from '@soles/motor'
+import { cartaHtml, dorsoHtml, dorsoTituloHtml, postalHtml, reversoHtml, tituloHtml } from '../arte/cartas.ts'
+import '../arte/logo.css'
+import '../arte/cartas.css'
+
+/** Foto de un lugar ya encuadrada, 5:4. `chica` es la de 400 px, para listas y miniaturas. */
+export const fotoDe = (id: number, chica = false): string => `/cartas/foto-${id}${chica ? '-mini' : ''}.webp`
+
+/** Todas ocupan el ancho de su contenedor y se escalan enteras. Un título se lee bien desde 260 px de ancho. */
+const Carta = ({ clase, html, alt }: { clase: string; html: string; alt: string }) =>
+  <span class={`carta ${clase}`} role="img" aria-label={alt}><span class="carta-cara" aria-hidden="true" dangerouslySetInnerHTML={{ __html: html }} /></span>
+
+/** Título de propiedad, 50 × 80. `resalta` marca la fila que se cobra: 0 alquiler, 1 a 4 casas, 5 hotel, 6 grupo completo; en terminales y servicios, cuántos tiene el dueño. */
+export function Titulo({ id, resalta }: { id: number; resalta?: number }) {
+  const html = useMemo(() => tituloHtml(id, fotoDe(id), resalta), [id, resalta])
+  return <Carta clase={`titulo ${casillas[id]?.tipo === 'predio' ? '' : 'con-foto'}`} html={html} alt={`Título de ${casillas[id]?.nombre}`} />
 }
-export const TituloReves = ({ id }: { id: number }) => <span style={{ ...caja, background: '#EDE4CE' }}><span style={{ position: 'absolute', inset: '5%', border: '2px solid #D42B2B', display: 'grid', placeItems: 'center', fontSize: '8cqw' }}>Hipotecada<br />{casillas[id]!.nombre}</span></span>
-export const CartaMazo = ({ id }: { id: string }) => <img src={`/impreso/${id}.webp`} alt="" style={{ width: '100%', aspectRatio: '8/5', objectFit: 'cover', borderRadius: 14 }} />
-export const DorsoMazo = ({ mazo }: { mazo: NombreMazo }) => <img src={`/impreso/dorso-${mazo}.webp`} alt="" style={{ width: '100%', aspectRatio: '8/5', objectFit: 'cover', borderRadius: 14 }} />
-export const Billete = ({ valor }: { valor: number }) => <img src={`/impreso/billete-${valor}.webp`} alt="" style={{ width: '100%', aspectRatio: '2/1', borderRadius: 4 }} />
-export const Moneda = ({ valor }: { valor: number }) => <img src={`/impreso/moneda-${valor}.webp`} alt="" style={{ width: '100%' }} />
+export function TituloReves({ id }: { id: number }) {
+  const html = useMemo(() => reversoHtml(id), [id])
+  return <Carta clase="reverso" html={html} alt={`${casillas[id]?.nombre}, hipotecada`} />
+}
+/** Título que se voltea al tocarlo. `reves` dice con qué lado empieza. */
+export function TituloVolteable({ id, resalta, reves = false }: { id: number; resalta?: number; reves?: boolean }) {
+  const [vuelta, setVuelta] = useState(reves)
+  return (
+    <button type="button" class="voltea" data-reves={vuelta} onClick={() => setVuelta(v => !v)} aria-label={`Título de ${casillas[id]?.nombre}. Toca para voltearlo.`}>
+      <span><Titulo id={id} {...(resalta === undefined ? {} : { resalta })} /><TituloReves id={id} /></span>
+    </button>
+  )
+}
+/** Postal del lugar, 100 × 80: va pegada a la izquierda del título, con la misma altura. */
+export const Postal = ({ id }: { id: number }) => <Carta clase="postal" html={postalHtml(id, fotoDe(id))} alt={`Foto de ${casillas[id]?.nombre}`} />
+/** Carta de Chasqui o Feria por su id, 80 × 50. */
+export function CartaMazo({ id }: { id: string }) {
+  const html = useMemo(() => cartaHtml(id), [id])
+  return <Carta clase={`mazo ${mazoDe.get(id)}`} html={html} alt={tarjetas.get(id)?.texto ?? ''} />
+}
+export const DorsoMazo = ({ mazo }: { mazo: NombreMazo }) => <Carta clase={`mazo dorso ${mazo}`} html={dorsoHtml(mazo)} alt={`Mazo ${mazo}`} />
+export const DorsoTitulo = () => <Carta clase="dorso propio" html={dorsoTituloHtml()} alt="Dorso de un título" />
+
+/** Billete de 100 × 50. `chico` baja la versión de 400 px, para abanicos y vuelos. */
+export const Billete = ({ valor, chico = false }: { valor: number; chico?: boolean }) => <img class="billete-img" src={`/cartas/billete-${valor}${chico ? '-mini' : ''}.webp`} alt="" draggable={false} />
+export const Moneda = ({ valor }: { valor: number }) => <img class="moneda-img" src={`/cartas/moneda-${valor}.webp`} alt="" draggable={false} />

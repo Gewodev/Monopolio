@@ -19,18 +19,17 @@ if quiere("solar"):
 if quiere("mesa"):
     Image.open(AQUI.parent / "salida" / "mesa.png").convert("RGB").save(PUB / "mesa.webp", quality=84, method=5)
 if quiere("cartas"):
+    CARTAS = PUB.parent / "cartas"
+    CARTAS.mkdir(exist_ok=True)
     cortes = json.loads((SAL / "cortes.json").read_text())
     abiertas = {}
     for clave, c in cortes.items():
-        ruta = SAL / f"{c['lamina']}.png"
-        if not ruta.exists():
-            continue
-        im = abiertas.setdefault(c["lamina"], Image.open(ruta).convert("RGBA"))
+        im = abiertas.setdefault(c["lamina"], Image.open(SAL / f"{c['lamina']}.png").convert("RGBA"))
         p = im.crop((c["x"], c["y"], c["x"] + c["w"], c["y"] + c["h"]))
         if clave.startswith("moneda"):
-            p.resize((200, 200), Image.LANCZOS).save(PUB / f"{clave}.webp", quality=90, method=5)
+            p.resize((240, 240), Image.LANCZOS).save(CARTAS / f"{clave}.webp", quality=90, method=5)
             continue
-        p.convert("RGB").save(PUB / f"{clave}.webp", quality=86, method=5)
+        p.convert("RGB").save(CARTAS / f"{clave}.webp", quality=84, method=5)
         if clave.startswith("billete"):
-            p.convert("RGB").resize((400, 182), Image.LANCZOS).save(PUB / f"{clave}-mini.webp", quality=82, method=5)
-print(sum(f.stat().st_size for f in PUB.glob("*")) // 1024, "KB en", len(list(PUB.glob("*"))), "archivos")
+            p.convert("RGB").resize((400, 200), Image.LANCZOS).save(CARTAS / f"{clave}-mini.webp", quality=84, method=5)
+print(sum(f.stat().st_size for f in PUB.parent.glob("*/*.webp")) // 1024, "KB en", len(list(PUB.parent.glob("*/*.webp"))), "archivos")

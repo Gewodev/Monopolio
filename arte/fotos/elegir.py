@@ -23,10 +23,11 @@ for casilla, (clave, i) in ELEGIDAS.items():
         marca.write_text(c["archivo"], encoding="utf-8")
         print(casilla, clave, im.size, c["licencia"], flush=True)
     creditos.append({"casilla": int(casilla), "archivo": c["archivo"].removeprefix("File:"), "autor": c["autor"] or "Autor no indicado", "licencia": c["licencia"], "enlaceLicencia": c["url_licencia"], "pagina": c["pagina"]})
-# encuadre: casilla → {"casilla": [x%, y%, zoom], "carta": [...], "billete": [...]}; zoom entre 1 y 1.6
-TAMANOS = {"casilla": (480, 518), "carta": (540, 604), "billete": (482, 478)}
+# encuadre: casilla → {"casilla": [x%, y%, zoom], "postal": [...]}; zoom entre 1 y 1.6. Sin "postal" se usa el de la casilla.
+# "casilla" es vertical (tablero); "postal" es 5:4 (carta y pantallas) y también sale en chico para listas.
+TAMANOS = {"casilla": (480, 624), "postal": (1200, 960)}
+CARTAS = PUB.parent / "cartas"; CARTAS.mkdir(exist_ok=True)
 enc = json.loads((AQUI / "encuadre.json").read_text(encoding="utf-8")) if (AQUI / "encuadre.json").exists() else {}
-RECORTES = AQUI / "recortes"; RECORTES.mkdir(exist_ok=True)
 
 
 def recorte(im, tam, x, y, zoom):
@@ -44,11 +45,12 @@ for casilla in ELEGIDAS:
     im = Image.open(DEST / f"{int(casilla):02d}.jpg")
     e = enc.get(casilla, {})
     for uso, tam in TAMANOS.items():
-        x, y, z = (e.get(uso) or [50, 50, 1])[:3]
-        z = min(max(z, 1.0), 1.6)
+        x, y, z = (e.get(uso) or e.get("casilla") or [50, 50, 1])[:3]
+        r = recorte(im, tam, x, y, min(max(z, 1.0), 1.6))
         if uso == "casilla":
-            recorte(im, tam, x, y, z).save(PUB / f"foto-{casilla}.webp", quality=84, method=5)
+            r.save(PUB / f"foto-{casilla}.webp", quality=84, method=5)
         else:
-            recorte(im, tam, x, y, z).save(RECORTES / f"{uso}-{int(casilla):02d}.webp", quality=84, method=5)
+            r.save(CARTAS / f"foto-{casilla}.webp", quality=82, method=5)
+            r.resize((400, 320), Image.LANCZOS).save(CARTAS / f"foto-{casilla}-mini.webp", quality=80, method=5)
 (PUB / "creditos.json").write_text(json.dumps(creditos, ensure_ascii=False), encoding="utf-8")
 print(len(creditos), "fotos con crédito")
