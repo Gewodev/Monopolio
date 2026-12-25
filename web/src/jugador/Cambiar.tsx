@@ -6,13 +6,9 @@ import type { Asiento, MesaCelular } from '../comun/contrato.ts'
 import { soles } from '../comun/catalogo.ts'
 import { Icono } from './iconos.tsx'
 import { Disco, Escena, foto, Lomo, Tacos, tono } from './piezas.tsx'
+import { BORRADOR, type Borrador } from './borrador.ts'
 import type { PropsEscena } from './Escenas.tsx'
 import { contar, lugar, nombreDe, opcion, serieDe } from './util.ts'
-
-export const VACIO: Lote = { dinero: 0, casillas: [], salvoconductos: 0 }
-/** Lo que se está armando. Vive arriba para no perderse al mirar otra pestaña. */
-export interface Borrador { con: string | null; doy: Lote; recibo: Lote; contra: number | null; abierto: boolean }
-export const BORRADOR: Borrador = { con: null, doy: VACIO, recibo: VACIO, contra: null, abierto: false }
 
 const saldo = (v: Vista, id: string) => v.jugadores.find(j => j.id === id)?.efectivo ?? 0
 /** Lo que cobra el banco por recibir cartas hipotecadas. */
@@ -114,14 +110,14 @@ export function ArmarTrato({ mesa, vista, yo, asientos, borrador, setBorrador, j
   const salvos = (vista.jugadores.find(j => j.id === deQuien)?.salvoconductos.length ?? 0) - actual.salvoconductos
   const final = (id: string, da: Lote, toma: Lote) => saldo(vista, id) - da.dinero + toma.dinero - cargo(vista, toma)
   const enviar = () => {
-    jugar(contra !== null ? { tipo: 'contraofertar', trato: contra, doy, recibo } : { tipo: 'proponerTrato', para: con, doy, recibo })
-    setBorrador(BORRADOR)
+    // Si el tablero la rechaza, lo armado sigue en la mesa
+    void jugar(contra !== null ? { tipo: 'contraofertar', trato: contra, doy, recibo } : { tipo: 'proponerTrato', para: con, doy, recibo }).then(ok => { if (ok) setBorrador(BORRADOR) })
   }
   return (
     <Escena titulo={contra !== null ? `Contraoferta a ${nombre}` : `Cambias con ${nombre}`} clase="cambiar" mesa={mesa} estilo={tono(asientos.find(a => a.id === con))}
       alVolver={() => setBorrador(contra !== null ? BORRADOR : { ...borrador, abierto: false })} pie={<>
         {empezado && error && <p class="error" role="status">{error}</p>}
-        <button class="boton accion principal" type="button" disabled={!empezado || error !== null || mesa.enviando.value} onClick={enviar}>{empezado ? `Proponer a ${nombre}` : 'Pon algo en la mesa'}</button>
+        <button class="boton accion principal" type="button" disabled={!empezado || error !== null || mesa.enviando.value || (contra === null && mesa.animando.value !== null)} onClick={enviar}>{contra === null && mesa.animando.value !== null ? 'Espera a los dados' : empezado ? `Proponer a ${nombre}` : 'Pon algo en la mesa'}</button>
       </>}>
       <div class="bandejas">
         {(['doy', 'recibo'] as const).map(k => {

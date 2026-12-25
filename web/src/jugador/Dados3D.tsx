@@ -29,7 +29,8 @@ export function Dados3D({ activo, alLanzar }: { activo: boolean; alLanzar: (gest
     if (!host) return
     let renderer: WebGLRenderer
     try { renderer = new WebGLRenderer({ antialias: true, alpha: true }) } catch { return }
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
+    let nitidez = Math.min(devicePixelRatio, 2), lentos = 0
+    renderer.setPixelRatio(nitidez)
     renderer.toneMapping = NeutralToneMapping
     host.appendChild(renderer.domElement)
     const escena = new Scene()
@@ -108,7 +109,15 @@ export function Dados3D({ activo, alLanzar }: { activo: boolean; alLanzar: (gest
     const paso = (ahora: number) => {
       raf = 0
       if (muerto) return
+      const reposo = !mano && !fuera && dados.every(x => x.v.lengthSq() < 0.02)
+      // Flotando en su sitio basta con la mitad de los cuadros: cuida la batería mientras se piensa.
+      if (reposo && ahora - t0 < 28) { pedir(); return }
       const dt = lapso(ahora, t0)
+      // Un celular que no llega a 40 cuadros dibuja con menos nitidez hasta ir fluido.
+      if (!reposo && dados.length) {
+        lentos = ahora - t0 > 25 ? lentos + 1 : Math.max(0, lentos - 1)
+        if (lentos > 8 && nitidez > 1) { lentos = 0; nitidez = Math.max(1, nitidez - 0.5); renderer.setPixelRatio(nitidez) }
+      }
       t0 = ahora
       const quietos = ajustes.value.movimiento
       let mueve = false

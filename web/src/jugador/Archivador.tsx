@@ -1,7 +1,7 @@
 import { casillas, esPropiedad, titulo, type Opcion, type Vista } from '@soles/motor'
 import type { Asiento } from '../comun/contrato.ts'
 import { soles } from '../comun/catalogo.ts'
-import { Disco, foto, Lomo } from './piezas.tsx'
+import { Disco, foto, Lomo, tono } from './piezas.tsx'
 import { cobraHoy, lugar, misSeries, opcion, opcionEn, unir } from './util.ts'
 
 interface Props {
@@ -68,7 +68,7 @@ function LoQueViene({ vista, yo, asientos, abrir }: Pick<Props, 'vista' | 'yo' |
               <button type="button" onClick={() => abrir(p.id, compra.map(x => x.id))}>
                 <img src={foto(p.id, true)} alt="" />
                 <span><b>{p.nombre}</b><small>{pasos === 1 ? 'En la siguiente' : `A ${pasos} casillas`}</small></span>
-                {a ? <span class="viene-dueno">{t.dueno === yo ? 'Es tuya' : <><Disco a={a} tam={26} />{t.hipotecada ? 'No cobra' : cobraHoy(vista, p.id)}</>}</span> : <strong>{soles(p.precio)}</strong>}
+                {a ? <span class="viene-dueno" style={tono(a)}><Disco a={a} tam={30} /><span><b>{t.dueno === yo ? 'Es tuya' : `De ${a.nombre}`}</b>{t.dueno !== yo && <small>{t.hipotecada ? 'No cobra' : `Pagas ${cobraHoy(vista, p.id)}`}</small>}</span></span> : <strong>{soles(p.precio)}</strong>}
               </button>
             </li>
           )

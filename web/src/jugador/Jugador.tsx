@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
-import { cima, type Accion, type Evento, type Vista } from '@soles/motor'
+import { faseDe, type Accion, type Evento, type Vista } from '@soles/motor'
 import type { EstadoConexion, Gesto, InfoSala, MesaCelular } from '../comun/contrato.ts'
 import { ajustes } from '../comun/ajustes.ts'
 import { Anfitrion, type Pose } from '../comun/Anfitrion.tsx'
@@ -13,7 +13,8 @@ import { Archivador } from './Archivador.tsx'
 import { avisoDe, type Aviso } from './avisos.ts'
 import { Cabecera } from './Cabecera.tsx'
 import { ARCHIVAR, Archivar } from './Archivar.tsx'
-import { armando, ArmarTrato, BORRADOR, Cambiar, type Borrador } from './Cambiar.tsx'
+import { BORRADOR, borradorVigente, type Borrador } from './borrador.ts'
+import { armando, ArmarTrato, Cambiar } from './Cambiar.tsx'
 import { CartaAbierta } from './CartaAbierta.tsx'
 import { Billetera } from './Dinero.tsx'
 import { Entrada, CodigoSala } from './Entrada.tsx'
@@ -25,7 +26,7 @@ import { Mapa } from './Mapa.tsx'
 import { Llegada } from './Llegada.tsx'
 import { VerPaso } from './Paso.tsx'
 import { conPantalla, pasosDe, type Paso } from './pasos.ts'
-import { Disco, Reloj, tono } from './piezas.tsx'
+import { Disco, Reloj, tono, useEchado } from './piezas.tsx'
 import { claveEscena, contar, haciendo, nombreDe, opcion, turnosHasta, type Pestana } from './util.ts'
 import { Vuelos, type Vuelo } from './Vuelos.tsx'
 import './jugador.css'
@@ -130,12 +131,15 @@ function useAncho(): boolean {
 
 /** Todo lo que pasa en la partida: panel, pestañas y, encima, la pantalla de lo que toca decidir. */
 function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo: string; info: InfoSala }) {
-  const [pestana, setPestana] = useState<Pestana>('cartas')
+  const [elegida, setPestana] = useState<Pestana>('cartas')
   const [cerrada, setCerrada] = useState<string | null>(null)
   const [carta, setCarta] = useState<{ id: number; entre: number[] } | null>(null)
   const [obra, setObra] = useState<string | null>(null)
   const [capa, setCapa] = useState<'ajustes' | 'billetera' | null>(null)
-  const [borrador, setBorrador] = useState<Borrador>(BORRADOR)
+  const [guardado, setBorrador] = useState<Borrador>(BORRADOR)
+  const borrador = useMemo(() => borradorVigente(guardado, vista, yo), [guardado, vista, yo])
+  /** Trato que ya contesté: su pantalla se cierra al instante, aunque el tablero siga animando otra cosa. */
+  const [contestado, setContestado] = useState<number | null>(null)
   const [aviso, setAviso] = useState<Aviso | null>(null)
   const [recientes, setRecientes] = useState<Aviso[]>([])
   const [vuelos, setVuelos] = useState<Vuelo[]>([])
@@ -145,7 +149,9 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
   const [movido, setMovido] = useState(0)
   const reloj = useRef<ReturnType<typeof setTimeout>>(undefined)
 
-  const ancho = useAncho()
+  const ancho = useAncho(), echado = useEchado()
+  // En una tablet el tablero ya está a la vista, al lado.
+  const pestana = ancho && elegida === 'tablero' ? 'cartas' : elegida
 
   const enCola = useRef<Vuelo[]>([])
   const volar = (v: Vuelo) => {
@@ -205,19 +211,24 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
   const jugador = vista.jugadores.find(j => j.id === yo)
   const asiento = info.asientos.find(a => a.id === yo)
   const cuenta = useMemo(() => contar(vista, yo), [vista, yo])
-  const jugar = (a: Accion, gesto?: Gesto) => {
-    void mesa.jugar(a, gesto).then(r => { if (!r.ok) { sonar('alerta'); avisar({ id: Date.now(), texto: r.error ?? 'No se pudo. Prueba de nuevo.', tono: 'mal' }) } })
-  }
+  const jugar = (a: Accion, gesto?: Gesto): Promise<boolean> => mesa.jugar(a, gesto).then(r => {
+    if (!r.ok) { sonar('alerta'); avisar({ id: Date.now(), texto: r.error ?? 'No se pudo. Prueba de nuevo.', tono: 'mal' }) }
+    else if ('trato' in a) setContestado(a.trato)
+    return r.ok
+  })
   const abrir = (id: number, entre: number[]) => setCarta({ id, entre })
-  const f = cima(vista)
+  const f = faseDe(vista, yo)
   const clave = claveEscena(vista, yo, esperando)
-  // Mientras el tablero cuenta una jugada, solo sigue abierta la pantalla de quien lanzó y la subasta.
-  const vigente = clave !== null && (animando === null || f.tipo === 'subasta' || (f.tipo === 'tirar' && animando === yo))
+  // Mientras el tablero cuenta una jugada, solo siguen abiertas la pantalla de quien lanzó, la subasta y el trato que no la detiene.
+  const vigente = clave !== null && !(f.tipo === 'trato' && f.id === contestado) && (animando === null || f.tipo === 'subasta' || f.tipo === 'trato' || (f.tipo === 'tirar' && animando === yo))
   // Una carta recién comprada cae en el archivador antes de que se abra lo siguiente.
   const escenaAbierta = vigente && (nuevas.length === 0 || f.tipo === 'subasta') && cerrada !== clave && borrador.contra === null
   // Lo que toca decidir (la última casa sale a subasta mientras construyes, por ejemplo) no puede quedar debajo de otra pantalla.
   const urgente = escenaAbierta && f.tipo !== 'tirar' ? clave : null
   useEffect(() => { if (urgente) { setObra(null); setCarta(null); setCapa(null) } }, [urgente])
+  // Lo que se estaba armando queda guardado, pero no vuelve a saltar solo después de los dados.
+  const alFrente = escenaAbierta ? clave : null
+  useEffect(() => { if (alFrente) setBorrador(b => (b.abierto && b.contra === null ? { ...b, abierto: false } : b)) }, [alFrente])
   const tratando = pestana === 'cambiar' && !escenaAbierta && armando(borrador, opciones)
   const primero = pasos[0]
   const seguirPaso = () => setPasos(prev => prev.slice(1))
@@ -247,8 +258,9 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
         </div>
         <div class="pie">
           <Accionar />
+          {echado && recientes.length > 0 && <ul class="lo-ultimo" aria-hidden="true">{recientes.slice(-2).reverse().map(r => <li key={r.id} class={r.tono}>{r.texto}</li>)}</ul>}
           <nav class="pestanas" aria-label="Secciones">
-            {PESTANAS.map(p => (
+            {PESTANAS.filter(p => !ancho || p.id !== 'tablero').map(p => (
               <button key={p.id} type="button" class={pestana === p.id ? 'activa' : ''} aria-current={pestana === p.id ? 'page' : undefined} onClick={() => setPestana(p.id)}>
                 <Icono nombre={p.icono} /><span>{p.texto}</span>
               </button>
