@@ -1,5 +1,5 @@
 import type { ReadonlySignal } from '@preact/signals'
-import type { Accion, Config, Estado, Evento, Opcion, Solicitud, Vista } from '@soles/motor'
+import type { Accion, Config, Estado, Evento, Opcion, Solicitud, Trato, Vista } from '@soles/motor'
 
 /** Contrato entre el tablero (anfitrión), los celulares y la escena 3D. Cambiarlo afecta a todos. */
 
@@ -103,6 +103,10 @@ export interface MesaTablero {
   readonly animando: ReadonlySignal<boolean>
   /** El estado hasta donde llegó la animación: lo que ya puede contarse en pantalla sin adelantar el resultado. */
   readonly mostrado: ReadonlySignal<Estado | null>
+  /** Tratos aceptados mientras jugaba otro. Llegan al terminar ese turno, para contarlos en pantalla. */
+  readonly porContar: ReadonlySignal<Trato[]>
+  /** Ese trato ya se contó. */
+  contado(trato: number): void
   usarAnimador(a: Animador): void
   configurar(cambios: Partial<Config>): void
   /** Quita de la sala a alguien antes de empezar. */
@@ -152,4 +156,4 @@ export interface MesaCelular {
   cerrar(): void
 }
 
-export type { Accion, Config, Estado, Evento, Opcion, Vista }
+export type { Accion, Config, Estado, Evento, Opcion, Trato, Vista }

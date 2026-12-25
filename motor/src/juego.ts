@@ -8,9 +8,9 @@ import { casillas, COMISARIA, economia, esPropiedad, grupos, mazoDe, mazos, pred
 import {
   BANCO, POZO,
   type Azar, type Config, type Construccion, type Cuenta, type Efecto, type Estado, type Evento, type Fase, type FaseDeuda, type FaseSubasta,
-  type Jugador, type Lote, type Motivo, type NombreMazo, type ObjetoSubasta, type Parte, type Vista,
+  type Jugador, type Lote, type Motivo, type NombreMazo, type ObjetoSubasta, type Parte, type Trato, type Vista,
 } from './tipos.ts'
-import { revisar } from './validar.ts'
+import { revisar, revisarTrato } from './validar.ts'
 
 export type Resultado = { ok: true; estado: Estado; eventos: Evento[] } | { ok: false; error: string }
 
@@ -243,9 +243,9 @@ function atenderSubasta(c: Jugada, f: FaseSubasta): boolean {
 
 // ───────────────────────────── Tratos
 
-function proponer(c: Jugada, de: string, para: string, doy: Lote, recibo: Lote): void {
+function proponer(c: Jugada, de: string, para: string, doy: Lote, recibo: Lote, previas: Trato[] = []): void {
   jugador(c.e, de).tratosEnTurno++
-  const trato = { id: c.e.siguienteTrato++, de, para, doy, recibo }
+  const trato: Trato = { id: c.e.siguienteTrato++, de, para, doy, recibo, ...(previas.length ? { previas } : {}) }
   c.e.fases.push({ tipo: 'trato', ...trato })
   c.ev.push({ tipo: 'tratoPropuesto', trato })
 }
@@ -265,7 +265,7 @@ function cerrarTrato(c: Jugada, como: 'aceptado' | 'rechazado' | 'retirado' | 'a
   }
   for (const [a, lote] of [[f.para, f.doy], [f.de, f.recibo]] as const) cobrarIntereses(c, a, lote.casillas)
 }
-/** Hace una jugada por debajo del trato de otros dos y lo repone encima; si ya no es momento de negociar, se anula. */
+/** Hace una jugada por debajo del trato pendiente y lo repone encima. Si ya no es momento de negociar, o lo jugado hizo imposible cumplirlo, se anula. */
 function conTratoAparte(c: Jugada, jugada: () => void): void {
   const trato = cima(c.e)
   if (trato.tipo !== 'trato') return jugada()
@@ -273,7 +273,8 @@ function conTratoAparte(c: Jugada, jugada: () => void): void {
   jugada()
   const f = cima(c.e)
   if (f.tipo === 'fin') return
-  if (f.tipo === 'tirar' || f.tipo === 'administrar' || f.tipo === 'decidirCompra') { c.e.fases.push(trato); return }
+  const momento = f.tipo === 'tirar' || f.tipo === 'administrar' || f.tipo === 'decidirCompra'
+  if (momento && revisarTrato(c.e, trato.de, trato.para, trato.doy, trato.recibo) === null) { c.e.fases.push(trato); return }
   const { tipo: _, ...datos } = trato
   c.ev.push({ tipo: 'tratoCerrado', trato: datos, como: 'anulado' })
 }
@@ -483,7 +484,7 @@ function ejecutar(c: Jugada, id: string, a: Accion): void {
     case 'contraofertar':
       if (f.tipo !== 'trato') return
       cerrarTrato(c, 'rechazado')
-      return proponer(c, id, f.de, a.doy, a.recibo)
+      return proponer(c, id, f.de, a.doy, a.recibo, [...(f.previas ?? []), { id: f.id, de: f.de, para: f.para, doy: f.doy, recibo: f.recibo }])
     case 'aceptarTrato': return cerrarTrato(c, 'aceptado')
     case 'rechazarTrato': return cerrarTrato(c, 'rechazado')
     case 'retirarTrato': return cerrarTrato(c, 'retirado')
@@ -509,7 +510,8 @@ export function aplicar(estado: Estado, id: string, accion: Accion, azar: Azar):
   if (error !== null) return { ok: false, error }
   const c: Jugada = { e: clonar(estado), ev: [], azar }
   const jugada = (): void => { ejecutar(c, id, accion); continuar(c) }
-  if (faseDe(c.e, id) === cima(c.e)) jugada()
+  const contesta = accion.tipo === 'aceptarTrato' || accion.tipo === 'rechazarTrato' || accion.tipo === 'contraofertar' || accion.tipo === 'retirarTrato'
+  if (contesta || faseDe(c.e, id) === cima(c.e)) jugada()
   else conTratoAparte(c, jugada)
   c.e.version++
   jugador(c.e, id).ultimaVersion = c.e.version

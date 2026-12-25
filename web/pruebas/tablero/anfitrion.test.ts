@@ -775,6 +775,38 @@ describe('un trato mientras otro juega', () => {
     expect(ultimoPara(b, turno, 'respuesta')).toMatchObject({ id: 't2', ok: true })
   })
 
+  it('un trato aceptado mientras juega otro no interrumpe el tablero y se cuenta al terminar el turno', async () => {
+    const animados: string[] = []
+    const { b, turno, propone, recibe } = await mesaDeTres({ poner: () => undefined, animar: async ev => { animados.push(...ev.map(x => x.tipo)) } })
+    jugar(b, propone, 't1', oferta(asientoDe(b, recibe)))
+    await esperar()
+    animados.length = 0
+    const trato = (estadoDe(b).fases.at(-1) as { id: number }).id
+    jugar(b, recibe, 't2', { tipo: 'aceptarTrato', trato })
+    await esperar()
+    expect(estadoDe(b).titulos[1]!.dueno).toBe(asientoDe(b, propone))
+    expect(ultimoPara(b, turno, 'estado')).toMatchObject({ eventos: expect.arrayContaining([expect.objectContaining({ tipo: 'tratoCerrado' })]) })
+    expect(animados).toEqual([])
+    expect(b.mesa.porContar.value).toEqual([])
+    estadoDe(b).fases = [{ tipo: 'administrar' }]
+    jugar(b, turno, 't3', { tipo: 'terminarTurno' })
+    await esperar()
+    expect(b.mesa.porContar.value).toMatchObject([{ id: trato, de: asientoDe(b, propone) }])
+    b.mesa.contado(trato)
+    expect(b.mesa.porContar.value).toEqual([])
+  })
+
+  it('un trato rechazado no se cuenta', async () => {
+    const { b, turno, propone, recibe } = await mesaDeTres()
+    jugar(b, propone, 't1', oferta(asientoDe(b, recibe)))
+    await esperar()
+    jugar(b, recibe, 't2', { tipo: 'rechazarTrato', trato: (estadoDe(b).fases.at(-1) as { id: number }).id })
+    estadoDe(b).fases = [{ tipo: 'administrar' }]
+    jugar(b, turno, 't3', { tipo: 'terminarTurno' })
+    await esperar()
+    expect(b.mesa.porContar.value).toEqual([])
+  })
+
   it('un trato aparte sin respuesta se da por rechazado', async () => {
     const { b, propone, recibe } = await mesaDeTres()
     jugar(b, propone, 't1', oferta(asientoDe(b, recibe)))

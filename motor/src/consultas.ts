@@ -106,19 +106,25 @@ export function sitiosPara(e: Vista, id: string, clase: Construccion): number[] 
 }
 
 /**
- * La fase que le toca a este jugador. Un trato entre otros dos no detiene a quien tiene el turno:
- * para él sigue valiendo lo que hay debajo.
+ * La fase que le toca a este jugador. Un trato no detiene a quien tiene el turno: para él sigue valiendo
+ * lo que hay debajo, aunque participe. Solo si le proponen algo, lo contesta antes de terminar.
  */
 export function faseDe(e: Vista, id: string): Fase {
   const f = cima(e)
-  if (f.tipo !== 'trato' || f.de === id || f.para === id || deTurno(e).id !== id) return f
+  if (f.tipo !== 'trato' || deTurno(e).id !== id) return f
   const debajo = e.fases.at(-2)
-  return debajo?.tipo === 'tirar' || debajo?.tipo === 'administrar' || debajo?.tipo === 'decidirCompra' ? debajo : f
+  if (debajo?.tipo === 'administrar') return f.para === id ? f : debajo
+  return debajo?.tipo === 'tirar' || debajo?.tipo === 'decidirCompra' ? debajo : f
 }
-/** Lo que se decide en el turno, aunque otros dos estén negociando. */
+/** Lo que se decide en el turno, aunque haya un trato en camino. */
 export const faseDelTurno = (e: Vista): Fase => faseDe(e, deTurno(e).id)
 /** ¿Hay un trato pendiente que no detiene el turno? */
 export const tratoAparte = (e: Vista): boolean => cima(e).tipo === 'trato' && faseDelTurno(e).tipo !== 'trato'
+/** ¿El trato pendiente es entre dos que no tienen el turno? */
+export function tratoDeOtros(e: Vista): boolean {
+  const f = cima(e), turno = deTurno(e).id
+  return f.tipo === 'trato' && f.de !== turno && f.para !== turno
+}
 
 /** A quiénes les toca hacer algo ahora mismo. */
 export function esperandoA(e: Vista): string[] {
@@ -127,7 +133,7 @@ export function esperandoA(e: Vista): string[] {
     case 'tirar': case 'administrar': case 'decidirCompra': return [deTurno(e).id]
     case 'subasta': return f.enPie.filter(id => id !== f.lider)
     case 'deuda': return [f.deudor]
-    case 'trato': return tratoAparte(e) ? [f.para, deTurno(e).id] : [f.para]
+    case 'trato': return tratoAparte(e) ? [...new Set([deTurno(e).id, f.para])] : [f.para]
     case 'colocar': return [f.jugador]
     default: return []
   }

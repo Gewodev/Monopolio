@@ -357,7 +357,8 @@ export function Trato(_: Props) {
         <Regla si="Los dos dan algo.">No se regala ni se presta.</Regla>
         <Regla si="Responde la otra persona.">Puede aceptar, rechazar o proponer otra cosa. Mientras tanto puedes retirar tu oferta.</Regla>
         <Regla si="Puedes proponer en cualquier turno,">si no hay otra decisión pendiente. Son hasta {MAX_TRATOS_POR_TURNO} propuestas por persona en cada turno.</Regla>
-        <Regla si="Un trato entre otros dos no frena la mesa:">quien tiene el turno sigue jugando. Si nadie responde en un minuto y medio, o empieza una subasta o una deuda, el trato se anula.</Regla>
+        <Regla si="Un trato no frena los dados:">quien tiene el turno lanza y compra primero, aunque el trato sea suyo. Si otros dos cierran uno mientras tanto, la pantalla grande lo cuenta al terminar el turno.</Regla>
+        <Regla si="Un trato se anula solo">si nadie responde en un minuto y medio, si empieza una subasta o una deuda, o si a uno ya no le alcanza para cumplirlo.</Regla>
         <Regla si="Con casas no se cambia.">Si el grupo tiene casas u hotel, primero hay que venderlos.</Regla>
         <Regla si="Si recibes algo hipotecado,">pagas al banco el {economia.interesHipoteca * 100} % en ese momento y sigue hipotecado.</Regla>
       </Reglas>

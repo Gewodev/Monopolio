@@ -164,13 +164,17 @@ export function revisar(e: Vista, id: string, a: Accion): string | null {
     case 'contraofertar':
     case 'aceptarTrato':
     case 'rechazarTrato':
-      if (f.tipo !== 'trato' || f.para !== id) return 'Ningún trato espera tu respuesta.'
-      if (f.id !== a.trato) return 'El trato cambió. Revísalo de nuevo.'
-      if (a.tipo === 'contraofertar') return tope(e, id) ?? revisarTrato(e, id, f.de, a.doy, a.recibo)
-      return a.tipo === 'aceptarTrato' ? revisarTrato(e, f.de, f.para, f.doy, f.recibo) : null
-    case 'retirarTrato':
-      if (f.tipo !== 'trato' || f.de !== id) return 'Solo quien propuso el trato puede retirarlo.'
-      return f.id === a.trato ? null : 'El trato cambió. Revísalo de nuevo.'
+    case 'retirarTrato': {
+      const t = cima(e) // no la fase propia: quien tiene el turno puede contestar antes de lanzar
+      if (a.tipo === 'retirarTrato') {
+        if (t.tipo !== 'trato' || t.de !== id) return 'Solo quien propuso el trato puede retirarlo.'
+        return t.id === a.trato ? null : 'El trato cambió. Revísalo de nuevo.'
+      }
+      if (t.tipo !== 'trato' || t.para !== id) return 'Ningún trato espera tu respuesta.'
+      if (t.id !== a.trato) return 'El trato cambió. Revísalo de nuevo.'
+      if (a.tipo === 'contraofertar') return tope(e, id) ?? revisarTrato(e, id, t.de, a.doy, a.recibo)
+      return a.tipo === 'aceptarTrato' ? revisarTrato(e, t.de, t.para, t.doy, t.recibo) : null
+    }
     case 'pagarDeuda':
       if (f.tipo !== 'deuda' || f.deudor !== id) return 'No tienes una deuda pendiente.'
       return j.efectivo >= totalDeuda(f) ? null : SIN_EFECTIVO
@@ -199,7 +203,7 @@ export function accionesPermitidas(e: Vista, id: string): Opcion[] {
   const f = faseDe(e, id)
   if (!j?.activo || f.tipo === 'fin') return []
   const mias = propiedadesDe(e, id).map(p => p.id)
-  const trato = f.tipo === 'trato' ? f.id : 1
+  const t = cima(e), trato = t.tipo === 'trato' ? t.id : 1
   const candidatas: AccionLista[] = [
     { tipo: 'tirar' }, { tipo: 'pagarFianza' }, { tipo: 'usarSalvoconducto' },
     { tipo: 'comprar' }, { tipo: 'rechazarCompra' }, { tipo: 'retirarse' },
@@ -217,7 +221,7 @@ export function accionesPermitidas(e: Vista, id: string): Opcion[] {
     const minimo = minimoPuja(f)
     if (revisar(e, id, { tipo: 'pujar', monto: minimo }) === null) opciones.push({ tipo: 'pujar', minimo, maximo: j.efectivo })
   }
-  if (f.tipo === 'trato' && f.para === id && tope(e, id) === null) opciones.push({ tipo: 'contraofertar', trato: f.id, con: f.de })
+  if (t.tipo === 'trato' && t.para === id && tope(e, id) === null) opciones.push({ tipo: 'contraofertar', trato, con: t.de })
   if (puedeProponer(e, id) === null) opciones.push({ tipo: 'proponerTrato', con: activos(e).filter(x => x.id !== id).map(x => x.id) })
   return opciones
 }
