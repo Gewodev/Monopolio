@@ -420,7 +420,7 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
         f.pivote.position.y = suelo + 5 * (1 - ease.rebote(q))
         if (toco || q < 0.36) return
         toco = true
-        sonido.reproducir('golpe', 1)
+        sonido.reproducir('caida')
         for (let i = 0; i < 14; i++) m.polvo.emitir(new Vector3(x, 0.25, z), new Vector3((Math.random() - 0.5) * 2.4, 0.5 + Math.random(), (Math.random() - 0.5) * 2.4), 0.7, 1.3)
       }).then(() => { rotulo.visible = true })
     })

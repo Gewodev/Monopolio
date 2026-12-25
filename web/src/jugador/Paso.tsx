@@ -43,11 +43,12 @@ export function VerPaso({ paso, asientos, efectivo, alMover, alSeguir }: { paso:
   const seguir = () => {
     if (hecho.current) return
     hecho.current = true
-    if (paso.tipo !== 'carta') { sonar('moneda'); vibrar(30); alMover() }
+    if (paso.tipo !== 'carta') { sonar(paso.tipo === 'cobras' ? 'cobrar' : 'pagar'); vibrar(30); alMover() }
     setSale(true)
     setTimeout(alSeguir, paso.tipo === 'carta' ? 200 : ajustes.value.movimiento ? 420 : 860)
   }
   useEffect(() => {
+    if (paso.tipo !== 'carta') sonar(paso.tipo === 'cobras' ? 'moneda' : 'billetes')
     if (paso.tipo === 'cobras') { vibrar(40); setTimeout(() => vibrar(40), 140) }
     raiz.current?.focus({ preventScroll: true })
     const t = setTimeout(seguir, paso.tipo === 'carta' ? 6500 : 4600)
