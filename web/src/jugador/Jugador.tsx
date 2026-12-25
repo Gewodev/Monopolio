@@ -43,6 +43,8 @@ const PESTANAS: { id: Pestana; texto: string; icono: NombreIcono }[] = [
 
 const SONIDO_DE: Partial<Record<Evento['tipo'], Sonido>> = { dados: 'dados', deuda: 'alerta', eliminado: 'alerta', tratoCerrado: 'exito', subastaCierra: 'exito' }
 
+const DE_LA_CARTA = new Set(['construccion', 'ventaConstruccion', 'hipoteca', 'levantarHipoteca'])
+
 export default function Jugador() {
   const [mesa] = useState<MesaCelular | null>(() => (escenario !== null ? crearMesaDemo(escenario) : sala ? crearMesaCelular(sala) : null))
   const pref = ajustes.value
@@ -176,6 +178,8 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
         const monto = ev.a === yo ? ev.monto : -ev.monto
         const id = Date.now() + Math.random()
         setDelta({ id, monto })
+        // Lo que hago yo mismo sobre una carta se ve ahí: un cartel encima estorbaría para seguir tocando.
+        if (DE_LA_CARTA.has(ev.motivo)) { sonar('moneda'); continue }
         // El alquiler ya tiene su propia pantalla con billetes.
         if (!entran.some(p => p.tipo !== 'carta' && p.monto === ev.monto)) {
           sonar('moneda')
@@ -204,7 +208,8 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
   const clave = claveEscena(vista, yo, esperando)
   // Mientras el tablero cuenta una jugada, solo sigue abierta la pantalla de quien lanzó y la subasta.
   const vigente = clave !== null && (animando === null || f.tipo === 'subasta' || (f.tipo === 'tirar' && animando === yo))
-  const escenaAbierta = vigente && cerrada !== clave && borrador.contra === null
+  // Una carta recién comprada cae en el archivador antes de que se abra lo siguiente.
+  const escenaAbierta = vigente && (nuevas.length === 0 || f.tipo === 'subasta') && cerrada !== clave && borrador.contra === null
   const paso = pasos[0]
   // El dinero de un cobro que todavía no se vio entra en la cuenta cuando se toca «Cobrar».
   const visto = (jugador?.efectivo ?? 0) - pasos.reduce((s, p) => s + (p.tipo === 'cobras' ? p.monto : 0), 0)
@@ -256,7 +261,7 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
 
   /** Lo único que toca hacer ahora, o a quién se espera. */
   function Accionar() {
-    const vuelve = vigente && !escenaAbierta ? textoEscena(vista, yo) : null
+    const vuelve = vigente && !escenaAbierta && nuevas.length === 0 ? textoEscena(vista, yo) : null
     if (vuelve) return <button class="boton accion principal" type="button" onClick={() => { setBorrador(BORRADOR); setCerrada(null) }}><Icono nombre={vuelve.icono} tam={28} />{vuelve.texto}<Reloj mesa={mesa} /></button>
     if (animando === null && opcion(opciones, 'terminarTurno')) return <button class="boton accion principal" type="button" disabled={enviando} onClick={() => jugar({ tipo: 'terminarTurno' })}>Terminar mi turno<Reloj mesa={mesa} /></button>
     const faltan = jugador?.activo ? turnosHasta(vista, yo) : 0

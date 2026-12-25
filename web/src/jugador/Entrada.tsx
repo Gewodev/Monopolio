@@ -50,6 +50,10 @@ export function Entrada({ mesa, info }: { mesa: MesaCelular; info: InfoSala }) {
   const dueno = (campo: 'ficha' | 'color', valor: string) => info.asientos.find(a => a[campo] === valor)
   const tomada = dueno('ficha', ficha), tomado = dueno('color', color)
 
+  // Si alguien toma mi ficha o mi color mientras escribo, paso al siguiente libre.
+  useEffect(() => { if (tomada && !ocupado) setFicha(libre(FICHAS, 'ficha')) }, [tomada?.id])
+  useEffect(() => { if (tomado && !ocupado) setColor(libre(COLORES, 'color')) }, [tomado?.id])
+
   if (volver) return <Retomar mesa={mesa} info={info} alVolver={() => setVolver(false)} />
 
   async function entrar(): Promise<void> {

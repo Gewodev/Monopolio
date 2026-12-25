@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { costoLevantar, grupos, precioVenta, propiedad, titulo, type Accion, type Opcion, type Vista } from '@soles/motor'
+import { costoLevantarDe, grupos, precioVenta, propiedad, titulo, type Accion, type Opcion, type Vista } from '@soles/motor'
 import type { Asiento } from '../comun/contrato.ts'
 import { soles } from '../comun/catalogo.ts'
 import { sonar, vibrar } from '../comun/sonido.ts'
@@ -60,7 +60,7 @@ export function CartaAbierta({ id, entre, vista, opciones, yo, asientos, ocupado
       alVolver={alCerrar}
       saldo={soles(efectivo)}
       pie={t.dueno === yo ? <>
-        {levantar && <Boton clase="dinero" texto="Levantar hipoteca" monto={soles(costoLevantar(p))} ocupado={ocupado} alTocar={() => jugar(levantar)} />}
+        {levantar && <Boton clase="dinero" texto="Levantar hipoteca" monto={soles(costoLevantarDe(vista, id))} ocupado={ocupado} alTocar={() => jugar(levantar)} />}
         {(vender || construir) && <div class="par">
           {vender && p.tipo === 'predio' && <Boton clase="oscuro" texto={t.nivel === 5 ? 'Vender hotel' : 'Vender casa'} monto={`+${soles(precioVenta(p.grupo))}`} ocupado={ocupado} alTocar={() => jugar(vender)} />}
           {construir && <Boton clase="accion" texto={t.nivel === 4 ? 'Poner hotel' : 'Poner casa'} monto={soles(casa)} ocupado={ocupado} alTocar={() => jugar(construir)} />}

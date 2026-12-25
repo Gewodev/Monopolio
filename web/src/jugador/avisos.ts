@@ -10,7 +10,7 @@ const MOTIVO: Partial<Record<Motivo, string>> = {
   alquiler: 'de alquiler',
   compra: 'por una propiedad',
   subasta: 'de una subasta',
-  pago: 'de un pago',
+  pago: '',
   tarjeta: 'de una tarjeta',
   fianza: 'de fianza',
   pozo: 'al pozo',

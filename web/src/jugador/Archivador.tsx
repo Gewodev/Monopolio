@@ -27,7 +27,7 @@ export function Archivador({ vista, opciones, yo, asientos, nuevas, abrir, const
       {series.map(s => {
         const faltan = s.ids.filter(id => !s.mias.includes(id))
         const completa = faltan.length === 0
-        const obra = s.ids.some(id => opcionEn(opciones, 'construir', id) || opcionEn(opciones, 'venderConstruccion', id))
+        const obra = s.ids.some(id => opcionEn(opciones, 'construir', id) || opcionEn(opciones, 'venderConstruccion', id)) || opciones.some(o => o.tipo === 'bajarGrupo' && o.grupo === s.clave)
         const deOtro = faltan.find(id => { const d = titulo(vista, id).dueno; return d && destinos.includes(d) })
         const dueno = deOtro === undefined ? null : titulo(vista, deOtro).dueno
         const libres = faltan.filter(id => !titulo(vista, id).dueno)

@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks'
 import {
-  BANCO, casillas, cima, economia, grupos, nivelesDe, precioVenta, prediosDe, propiedad, titulo, totalDeuda,
+  BANCO, bajada, casillas, cima, economia, grupos, nivelesDe, precioVenta, prediosDe, propiedad, titulo, totalDeuda,
   type Accion, type Fase, type Opcion, type Vista,
 } from '@soles/motor'
 import { Anfitrion } from '../comun/Anfitrion.tsx'
@@ -184,6 +184,7 @@ function Deuda({ mesa, vista, opciones, yo, jugar, alVolver, fase }: PropsEscena
       const valor = nivelesDe(vista, o.grupo).reduce((s, n) => s + n, 0) * precioVenta(o.grupo)
       return valor > 0 ? [{ clave: `g${o.grupo}`, casilla: prediosDe(o.grupo)[0]!.id, texto: 'Vender todo lo construido', lugar: grupos[o.grupo].nombre, valor, accion: o }] : []
     }
+    if (o.tipo === 'bajarGrupo') return [{ clave: `b${o.grupo}`, casilla: prediosDe(o.grupo)[0]!.id, texto: 'Cambiar hoteles por casas', lugar: grupos[o.grupo].nombre, valor: bajada(vista, o.grupo)?.pago ?? 0, accion: o }]
     return []
   }).sort((a, b) => Number(b.valor >= faltan) - Number(a.valor >= faltan) || (a.valor >= faltan ? a.valor - b.valor : b.valor - a.valor))
   const pagar = opcion(opciones, 'pagarDeuda'), quiebra = opcion(opciones, 'declararBancarrota')
@@ -236,6 +237,7 @@ export function Construir({ clave, mesa, vista, opciones, yo, jugar, alVolver }:
   const efectivo = miEfectivo(vista, yo)
   const enviando = mesa.enviando.value
   const primero = propiedad(s.ids[0]!)
+  const bajar = opciones.find(o => o.tipo === 'bajarGrupo' && o.grupo === clave)
   const costo = primero.tipo === 'predio' ? grupos[primero.grupo].casa : 0
   return (
     <Escena titulo={`Construir en ${s.nombre}`} clase="construir" alVolver={alVolver} mesa={mesa} saldo={soles(efectivo)} estilo={{ '--g': s.color, '--gt': s.tinta }}
@@ -257,6 +259,7 @@ export function Construir({ clave, mesa, vista, opciones, yo, jugar, alVolver }:
           </li>
         )
       })}</ul>
+      {bajar && primero.tipo === 'predio' && <Boton clase="oscuro" texto="Bajar los hoteles del grupo" monto={`+${soles(bajada(vista, primero.grupo)?.pago ?? 0)}`} ocupado={enviando} alTocar={() => jugar(bajar as Accion)} />}
       <p class="nota">Se construye parejo: ningún terreno puede tener dos casas más que otro. Al vender recibes la mitad.</p>
     </Escena>
   )

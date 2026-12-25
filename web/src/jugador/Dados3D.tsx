@@ -159,7 +159,7 @@ export function Dados3D({ activo, alLanzar }: { activo: boolean; alLanzar: (gest
     const bajar = (e: PointerEvent) => {
       if (!vivo.current.activo || fuera) return
       const p = enMesa(e)
-      mano = { id: e.pointerId, p, ultimo: p.clone(), t: performance.now(), v: new Vector3(), rastro: [[performance.now(), e.clientX, e.clientY]], choque: 0 }
+      mano = { id: e.pointerId, p, ultimo: p.clone(), t: performance.now(), v: new Vector3(), rastro: [[e.timeStamp, e.clientX, e.clientY]], choque: 0 }
       host.setPointerCapture(e.pointerId)
       host.classList.add('en-mano')
       vibrar(10)
@@ -168,8 +168,9 @@ export function Dados3D({ activo, alLanzar }: { activo: boolean; alLanzar: (gest
     const mover = (e: PointerEvent) => {
       if (!mano || mano.id !== e.pointerId) return
       const p = enMesa(e), t = performance.now(), dt = Math.max(6, t - mano.t) / 1000
-      mano.rastro.push([t, e.clientX, e.clientY])
-      while (mano.rastro.length > 2 && t - mano.rastro[0]![0] > VENTANA) mano.rastro.shift()
+      // La hora del toque y no la de ahora: en un celular lento los eventos llegan con retraso.
+      mano.rastro.push([e.timeStamp, e.clientX, e.clientY])
+      while (mano.rastro.length > 2 && e.timeStamp - mano.rastro[0]![0] > VENTANA) mano.rastro.shift()
       const antes = mano.v.clone()
       mano.v.lerp(p.clone().sub(mano.ultimo).divideScalar(dt), 0.55)
       // Al sacudirlos de un lado a otro, los dados chocan entre sí.
@@ -188,7 +189,7 @@ export function Dados3D({ activo, alLanzar }: { activo: boolean; alLanzar: (gest
       if (!mano || mano.id !== e.pointerId) return
       const { v, rastro } = mano
       host.classList.remove('en-mano')
-      const gesto = e.type === 'pointerup' ? gestoDe(rastro, performance.now()) : null
+      const gesto = e.type === 'pointerup' ? gestoDe(rastro, e.timeStamp) : null
       if (gesto) volar(v.x, v.z, gesto)
       else mano = null
       pedir()

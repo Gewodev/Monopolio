@@ -116,7 +116,7 @@ export function Escena({ titulo: rotulo, clase = '', alVolver, mesa, saldo, chil
         {alVolver && <button type="button" class="redondo" aria-label="Volver a mis cartas" onClick={alVolver}><Icono nombre="atras" /></button>}
         <h1>{rotulo}</h1>
         {mesa && <Reloj mesa={mesa} />}
-        {saldo && <span class="escena-saldo" aria-label={`Tienes ${saldo}`}>{saldo}</span>}
+        {saldo && <span key={saldo} class="escena-saldo" aria-label={`Tienes ${saldo}`}>{saldo}</span>}
       </header>
       <div class="escena-cuerpo">{children}</div>
       {pie && <footer class="escena-pie">{pie}</footer>}
