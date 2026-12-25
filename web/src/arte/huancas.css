@@ -1,0 +1,56 @@
+/* Movimiento de los anfitriones. Las partes y sus ejes de giro vienen del dibujo (huancas.ts). */
+.huanca-caja { display: block; line-height: 0; }
+.huanca-caja svg { width: 100%; height: auto; overflow: visible; }
+.vivo .h-todo { animation: h-respira 2.8s ease-in-out infinite; }
+.vivo .h-ojo { animation: h-parpadea 4.6s infinite; }
+.vivo .h-cabeza { animation: h-asiente 4.2s ease-in-out infinite; }
+.vivo .h-cintas { animation: h-ondea 1.9s ease-in-out infinite; }
+.vivo .h-chispa { animation: h-brilla 1.5s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.vivo .h-chispa:nth-child(even) { animation-delay: -0.7s; }
+.vivo .h-humo { animation: h-sube 2.4s ease-in-out infinite; }
+.vivo .h-ondas path { animation: h-suena 1.1s ease-out infinite; }
+.vivo .h-ondas path + path { animation-delay: 0.22s; }
+.vivo .h-sudor { animation: h-gotea 1.5s ease-in infinite; }
+
+.h-saluda .h-brazo-d { animation: h-saludo 1.15s ease-in-out infinite; }
+.h-baile .h-todo { animation: h-baila 0.92s ease-in-out infinite; }
+.h-baile .h-brazo-d { animation: h-saludo 0.92s ease-in-out infinite; }
+.h-baile .h-brazo-i { animation: h-saludo 0.92s ease-in-out infinite reverse; }
+.h-baile .h-pierna-d, .h-gana .h-pierna-d { animation: h-patea 0.92s ease-in-out infinite; }
+.h-remate .h-brazo-d { animation: h-golpea 1.3s cubic-bezier(0.5, 0, 0.2, 1) infinite; }
+.h-obra .h-brazo-d { animation: h-golpea 1s cubic-bezier(0.5, 0, 0.2, 1) infinite; }
+.h-piensa .h-cabeza { animation: h-duda 3.4s ease-in-out infinite; }
+.h-pobre .h-cabeza { animation: h-niega 2.6s ease-in-out infinite; }
+.h-alto .h-todo { animation: h-tiembla 0.32s linear infinite; }
+.h-gana .h-todo, .h-fortuna .h-todo { animation: h-salta 1.1s cubic-bezier(0.4, 0, 0.3, 1) infinite; }
+.h-viaja .h-todo { animation: h-camina 0.7s ease-in-out infinite; }
+.h-viaja .h-pierna-d { animation: h-paso 0.7s ease-in-out infinite; }
+.h-viaja .h-pierna-i { animation: h-paso 0.7s ease-in-out infinite reverse; }
+.h-viaja .h-brazo-i { animation: h-saludo 0.7s ease-in-out infinite; }
+.h-senala .h-brazo-i { animation: h-apunta 1.2s ease-in-out infinite; }
+
+/* En pareja, ella va medio compás después */
+.vivo .h-otro .h-todo, .vivo .h-otro .h-brazo, .vivo .h-otro .h-cabeza { animation-delay: -0.45s; }
+.vivo .h-panuelo { animation: h-ondea .7s ease-in-out infinite; }
+
+@keyframes h-respira { 50% { transform: scale(1.012, 0.985); } }
+@keyframes h-parpadea { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.06); } }
+@keyframes h-asiente { 50% { transform: rotate(1.6deg); } }
+@keyframes h-ondea { 50% { transform: rotate(9deg); } }
+@keyframes h-brilla { 50% { transform: scale(0.45) rotate(35deg); opacity: 0.4; } }
+@keyframes h-sube { from { transform: translateY(8px); opacity: 0; } 40% { opacity: 1; } to { transform: translateY(-14px); opacity: 0; } }
+@keyframes h-suena { from { opacity: 0; transform: translateX(26px); } 50% { opacity: 1; } to { opacity: 0; transform: translateX(-14px); } }
+@keyframes h-gotea { from { transform: translateY(-10px); opacity: 0; } 30% { opacity: 1; } to { transform: translateY(46px); opacity: 0; } }
+@keyframes h-saludo { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(13deg); } }
+@keyframes h-baila { 0%, 100% { transform: translateX(-13px) rotate(-4deg); } 25%, 75% { transform: translateY(-20px); } 50% { transform: translateX(13px) rotate(4deg); } }
+@keyframes h-patea { 50% { transform: rotate(-16deg); } }
+@keyframes h-golpea { 0%, 60%, 100% { transform: rotate(0); } 30% { transform: rotate(16deg); } 44% { transform: rotate(-34deg); } }
+@keyframes h-duda { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(5deg); } }
+@keyframes h-niega { 0%, 100% { transform: rotate(-2.5deg) translateX(-3px); } 50% { transform: rotate(2.5deg) translateX(3px); } }
+@keyframes h-tiembla { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+@keyframes h-salta { 0%, 100% { transform: scale(1.03, 0.96); } 40% { transform: translateY(-34px) scale(0.98, 1.03); } 80% { transform: none; } }
+@keyframes h-camina { 50% { transform: translateY(-11px) rotate(2deg); } }
+@keyframes h-paso { 0%, 100% { transform: rotate(13deg); } 50% { transform: rotate(-20deg); } }
+@keyframes h-apunta { 50% { transform: translateX(13px) rotate(-4deg); } }
+@media (prefers-reduced-motion: reduce) { .vivo * { animation: none !important; } }
+.sin-movimiento .vivo * { animation: none !important; }

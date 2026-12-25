@@ -21,7 +21,8 @@ export type Efecto =
   | { tipo: 'salvoconducto' }
   | { tipo: 'cobrar' | 'pagar' | 'pagarACadaUno' | 'cobrarDeCadaUno'; monto: number }
   | { tipo: 'reparar'; casa: number; hotel: number }
-export interface Tarjeta { id: string; texto: string; efecto: Efecto }
+/** `titulo`, `cuento` y `orden` son lo que se imprime en la carta; `texto` es la misma idea en una frase, para avisos y lectores de pantalla. */
+export interface Tarjeta { id: string; titulo: string; cuento: string; orden: string; texto: string; efecto: Efecto }
 
 /** De dónde sale o a dónde va el dinero: un jugador (por su id), el banco o el pozo del Mirador. */
 export type Cuenta = string
