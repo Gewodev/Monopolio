@@ -67,9 +67,9 @@ export function Entrada({ mesa, info }: { mesa: MesaCelular; info: InfoSala }) {
   const dueno = (campo: 'ficha' | 'color', valor: string) => info.asientos.find(a => a[campo] === valor)
   const tomada = dueno('ficha', ficha), tomado = dueno('color', color)
 
-  // Si alguien toma mi ficha o mi color mientras escribo, paso al siguiente libre.
-  useEffect(() => { if (tomada && !ocupado) setFicha(libre(FICHAS, 'ficha')) }, [tomada?.id])
-  useEffect(() => { if (tomado && !ocupado) setColor(libre(COLORES, 'color')) }, [tomado?.id])
+  // Si alguien toma mi ficha o mi color mientras escribo o justo al sentarme, paso al siguiente libre.
+  useEffect(() => { if (tomada && !ocupado) setFicha(libre(FICHAS, 'ficha')) }, [tomada?.id, ocupado])
+  useEffect(() => { if (tomado && !ocupado) setColor(libre(COLORES, 'color')) }, [tomado?.id, ocupado])
 
   // Con la partida en marcha ya no se reparten asientos: solo se vuelve al propio.
   if (info.etapa !== 'sala' || (pedido && info.asientos.length > 0)) return <Retomar mesa={mesa} info={info} alVolver={() => location.assign('/jugar')} />
