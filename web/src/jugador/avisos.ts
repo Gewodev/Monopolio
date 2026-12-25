@@ -3,7 +3,7 @@ import { soles } from '../comun/catalogo.ts'
 
 let secuencia = 0
 
-export interface Aviso { id: number; texto: string; tono: 'bien' | 'mal' | 'neutro' }
+export interface Aviso { id: number; texto: string; tono: 'bien' | 'mal' | 'neutro'; /** Lo que pasa en la mesa pero no pide nada: calla mientras hay algo que decidir. */ deFondo?: true }
 
 const MOTIVO: Partial<Record<Motivo, string>> = {
   vuelta: 'por pasar por la Plaza de Armas',
@@ -38,18 +38,18 @@ export function avisoDe(ev: Evento, yo: string, nombre: (id: string) => string):
       return { id, texto: texto.trim(), tono: cobra ? 'bien' : 'mal' }
     }
     case 'dados':
-      return ev.jugador === yo ? null : { id, texto: `${quien(ev.jugador)} sacó ${ev.dados[0] + ev.dados[1]}${ev.doble ? ', doble' : ''}`, tono: 'neutro' }
+      return ev.jugador === yo ? null : { id, texto: `${quien(ev.jugador)} sacó ${ev.dados[0] + ev.dados[1]}${ev.doble ? ', doble' : ''}`, tono: 'neutro', deFondo: true }
     case 'turno':
-      return { id, texto: ev.jugador === yo ? 'Te toca jugar' : `Le toca a ${quien(ev.jugador)}`, tono: ev.jugador === yo ? 'bien' : 'neutro' }
+      return { id, texto: ev.jugador === yo ? 'Te toca jugar' : `Le toca a ${quien(ev.jugador)}`, tono: ev.jugador === yo ? 'bien' : 'neutro', deFondo: true }
     case 'propiedad': {
       if (!ev.a) return null
       const nombreCasilla = casillas[ev.casilla]?.nombre ?? ''
       return { id, texto: `${quien(ev.a)} ${ev.a === yo ? 'compraste' : 'compró'} ${nombreCasilla}`, tono: ev.a === yo ? 'bien' : 'neutro' }
     }
     case 'puja':
-      return { id, texto: `${quien(ev.jugador)} puja ${soles(ev.monto)}`, tono: 'neutro' }
+      return { id, texto: `${quien(ev.jugador)} puja ${soles(ev.monto)}`, tono: 'neutro', deFondo: true }
     case 'seRetira':
-      return { id, texto: `${quien(ev.jugador)} se retiró de la subasta`, tono: 'neutro' }
+      return { id, texto: `${quien(ev.jugador)} se retiró de la subasta`, tono: 'neutro', deFondo: true }
     case 'subastaCierra':
       return { id, texto: ev.ganador ? `${quien(ev.ganador)} se llevó la subasta por ${soles(ev.monto)}` : 'Nadie compró en la subasta', tono: 'neutro' }
     case 'tarjeta': {

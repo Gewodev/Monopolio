@@ -66,7 +66,7 @@ function LoQueViene({ vista, yo, asientos, abrir }: Pick<Props, 'vista' | 'yo' |
           return (
             <li key={p.id}>
               <button type="button" onClick={() => abrir(p.id, compra.map(x => x.id))}>
-                <img src={foto(p.id, true)} alt="" loading="lazy" />
+                <img src={foto(p.id, true)} alt="" />
                 <span><b>{p.nombre}</b><small>{pasos === 1 ? 'En la siguiente' : `A ${pasos} casillas`}</small></span>
                 {a ? <span class="viene-dueno">{t.dueno === yo ? 'Es tuya' : <><Disco a={a} tam={26} />{t.hipotecada ? 'No cobra' : cobraHoy(vista, p.id)}</>}</span> : <strong>{soles(p.precio)}</strong>}
               </button>
