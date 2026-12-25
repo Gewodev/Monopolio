@@ -77,8 +77,12 @@ export interface Animador {
   gesto?(jugador: string, gesto: Gesto): void
   /** Pone la escena en este estado sin animar (al cargar o tras un error). */
   poner(estado: Estado, asientos: Asiento[]): void
-  /** Anima lo ocurrido y termina cuando el tablero ya muestra `despues`. Nunca debe rechazar. */
-  animar(eventos: Evento[], despues: Estado, asientos: Asiento[]): Promise<void>
+  /**
+   * Anima lo ocurrido y termina cuando el tablero ya muestra `despues`. Nunca debe rechazar.
+   * `alLlegar` se llama una vez, cuando ya se vio el resultado (terminó el último de dados, mover, tarjeta o entraComisaria):
+   * los celulares siguen desde ahí sin esperar los billetes ni las cartas que faltan. Sin esa llamada, esperan al final.
+   */
+  animar(eventos: Evento[], despues: Estado, asientos: Asiento[], alLlegar?: () => void): Promise<void>
 }
 
 export type EstadoConexion = 'conectando' | 'lista' | 'caida'
