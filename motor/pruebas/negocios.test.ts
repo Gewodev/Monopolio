@@ -263,14 +263,14 @@ describe('deuda', () => {
   })
 })
 
-describe('un trato entre otros dos no detiene el turno', () => {
+describe('un trato no detiene el turno', () => {
   const oferta = { tipo: 'proponerTrato', para: 'c', doy: lote({ casillas: [1] }), recibo: lote({ dinero: 50 }) } as const
   /** Turno de «a»; «b» le propuso un trato a «c». */
   const mesa = () => { const e = partida(); dar(e, 'b', 1); return hacer(e, 'b', oferta).e }
 
   test('quien tiene el turno lanza y termina; el trato sigue y se puede aceptar', () => {
     const e = mesa()
-    expect(esperandoA(e)).toEqual(['c', 'a'])
+    expect(esperandoA(e)).toEqual(['a', 'c'])
     expect(faseDe(e, 'a').tipo).toBe('tirar')
     expect(faseDe(e, 'c').tipo).toBe('trato')
     const tiro = hacer(e, 'a', { tipo: 'tirar' }, dados(1, 3)).e // Peaje: paga y sigue
@@ -280,14 +280,42 @@ describe('un trato entre otros dos no detiene el turno', () => {
     expect(cierra.titulos[1]!.dueno).toBe('c')
     expect(cierra.fases).toEqual(tiro.fases.slice(0, -1))
   })
-  test('detiene a quien participa, y a quien le toca después', () => {
+  test('quien participa también lanza primero, y contesta antes de terminar', () => {
     const e = mesa()
     falla(e, 'c', { tipo: 'tirar' }, /turno/)
     let sigue = hacer(e, 'a', { tipo: 'tirar' }, dados(1, 3)).e
     sigue = hacer(sigue, 'a', { tipo: 'terminarTurno' }).e
-    expect(faseDe(sigue, 'b').tipo).toBe('trato')
-    falla(sigue, 'b', { tipo: 'tirar' }, /toca tirar/)
+    // Le toca a quien lo propuso: lanza, o lo retira, sin esperar la respuesta
+    expect(faseDe(sigue, 'b').tipo).toBe('tirar')
     expect(hacer(sigue, 'b', { tipo: 'retirarTrato', trato: 1 }).e.fases).toEqual([{ tipo: 'tirar' }])
+    sigue.jugadores.find(j => j.id === 'b')!.casilla = 0
+    sigue = hacer(sigue, 'b', { tipo: 'tirar' }, dados(1, 3)).e
+    sigue = hacer(sigue, 'b', { tipo: 'terminarTurno' }).e
+    // Le toca a quien debe contestar: primero los dados, después el trato
+    expect(esperandoA(sigue)).toEqual(['c'])
+    expect(faseDe(sigue, 'c').tipo).toBe('tirar')
+    sigue = hacer(sigue, 'c', { tipo: 'tirar' }, dados(1, 3)).e
+    expect(faseDe(sigue, 'c').tipo).toBe('trato')
+    falla(sigue, 'c', { tipo: 'terminarTurno' }, /pendiente/)
+    sigue = hacer(sigue, 'c', { tipo: 'aceptarTrato', trato: 1 }).e
+    expect(sigue.titulos[1]!.dueno).toBe('c')
+    expect(faseDe(sigue, 'c').tipo).toBe('administrar')
+  })
+  test('si lo jugado hace imposible cumplirlo, se anula', () => {
+    const e = partida(); dar(e, 'b', 1)
+    const { efectivo } = e.jugadores.find(j => j.id === 'a')!
+    // «a» ofrece todo su dinero y luego paga el peaje
+    const p = hacer(e, 'a', { tipo: 'proponerTrato', para: 'b', doy: lote({ dinero: efectivo }), recibo: lote({ casillas: [1] }) }).e
+    const r = hacer(p, 'a', { tipo: 'tirar' }, dados(1, 3))
+    expect(r.ev).toContainEqual(expect.objectContaining({ tipo: 'tratoCerrado', como: 'anulado' }))
+    expect(r.e.fases).toEqual([{ tipo: 'administrar' }])
+  })
+  test('cada contraoferta recuerda las anteriores', () => {
+    let e = hacer(mesa(), 'c', { tipo: 'contraofertar', trato: 1, doy: lote({ dinero: 30 }), recibo: lote({ casillas: [1] }) }).e
+    e = hacer(e, 'b', { tipo: 'contraofertar', trato: 2, doy: lote({ casillas: [1] }), recibo: lote({ dinero: 40 }) }).e
+    const r = hacer(e, 'c', { tipo: 'aceptarTrato', trato: 3 })
+    const cierre = r.ev.find(x => x.tipo === 'tratoCerrado')!
+    expect(cierre).toMatchObject({ como: 'aceptado', trato: { id: 3, previas: [{ id: 1, de: 'b' }, { id: 2, de: 'c' }] } })
   })
   test('una subasta lo anula', () => {
     const r = hacer(hacer(mesa(), 'a', { tipo: 'tirar' }, dados(2, 4)).e, 'a', { tipo: 'rechazarCompra' })

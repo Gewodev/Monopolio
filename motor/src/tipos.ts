@@ -78,7 +78,11 @@ export interface Titulo {
 }
 
 export interface Lote { dinero: number; casillas: number[]; salvoconductos: number }
-export interface Trato { id: number; de: string; para: string; doy: Lote; recibo: Lote }
+export interface Trato {
+  id: number; de: string; para: string; doy: Lote; recibo: Lote
+  /** Las ofertas anteriores de la misma negociación, de la primera a la última. */
+  previas?: Trato[]
+}
 export interface Parte { a: Cuenta; monto: number }
 
 export type Construccion = 'casa' | 'hotel'

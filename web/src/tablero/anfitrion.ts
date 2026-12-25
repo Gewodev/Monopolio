@@ -1,7 +1,7 @@
 import { signal, type ReadonlySignal } from '@preact/signals'
 import {
   accionesPermitidas, accionPorDefecto, aplicar, avisarTiempo, cima, comprobarInvariantes, configInicial, crearPartida,
-  deTurno, esperandoA, tratoAparte, type Azar, type Config, type Estado, type Evento, recibir, type Resultado, retirarJugador, type Solicitud,
+  deTurno, esperandoA, faseDelTurno, tratoAparte, tratoDeOtros, type Trato, type Azar, type Config, type Estado, type Evento, recibir, type Resultado, retirarJugador, type Solicitud,
   vistaPublica, type Vista,
 } from '@soles/motor'
 import { z } from 'zod'
@@ -211,6 +211,9 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
   const limites = signal<{ decision: number | null; partida: number | null }>({ decision: null, partida: null })
   const animando = signal(false)
   const mostrado = signal<Estado | null>(null)
+  const porContar = signal<Trato[]>([])
+  /** Los que se aceptaron en este turno sin que los viera la mesa: se cuentan cuando termine. */
+  let callados: Trato[] = []
   const guardada = signal<ResumenGuardada | null>(null)
 
   const estadoActual = (): Estado | null => estadoSig.value
@@ -325,7 +328,8 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
     difundir(eventos)
   }
 
-  function emitir(eventos: Evento[]): void {
+  /** `escena` es lo que se anima, si no es todo; `cuenta`, los tratos que se narran después. */
+  function emitir(eventos: Evento[], escena: Evento[] = eventos, cuenta: Trato[] = []): void {
     const e = estadoActual()
     if (!e) return difundir(eventos)
     const conAnimacion = eventos.some(ev => ANIMADOS.has(ev.tipo))
@@ -353,12 +357,13 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
       if (!conAnimacion) contar()
       try {
         // La escena avisa en cuanto se vio el resultado; los billetes y cartas que faltan ya no detienen a nadie
-        await animarConTope(eventos, e, asientos, contar)
+        await animarConTope(escena, e, asientos, contar)
       } finally {
         animacionesEnCurso--
         if (estadoActual()?.partida === e.partida) mostrado.value = animacionesEnCurso ? e : estadoActual()
         animando.value = animacionesEnCurso > 0
       }
+      if (cuenta.length && estadoActual()?.partida === e.partida) porContar.value = [...porContar.value, ...cuenta]
       contar()
     })
   }
@@ -377,14 +382,32 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
     return f.enPie.length < previa.enPie.length ? decisionMs : Math.max(decisionMs, MINIMO_TRAS_PUJA)
   }
 
+  function olvidarCuentos(): void {
+    callados = []
+    if (porContar.value.length) porContar.value = []
+  }
+
   /** Cambia la partida: reinicia el reloj de decisión, anima y guarda. */
   function alCambiar(nuevo: Estado, eventos: Evento[]): void {
     const etapaAntes = etapa
-    decisionMs = tiempoPara(nuevo, estadoSig.value)
+    const antes = estadoSig.value
+    if (antes?.partida !== nuevo.partida) olvidarCuentos()
+    // Un trato entre dos que no tienen el turno se cierra sin quitarle la pantalla a quien juega
+    let escena = eventos
+    const cierre = eventos.find(ev => ev.tipo === 'tratoCerrado')
+    if (antes && tratoDeOtros(antes) && cierre?.tipo === 'tratoCerrado' && cierre.como === 'aceptado') {
+      callados.push(cierre.trato)
+      escena = eventos.filter(ev => ev.tipo !== 'tratoCerrado' && ev.tipo !== 'propiedad' && ev.tipo !== 'dinero')
+    }
+    const cuenta = eventos.some(ev => ev.tipo === 'turno') ? callados.splice(0) : []
+    // Negociar no le regala ni le quita tiempo a quien tiene el turno
+    const soloTrato = (eventos[0]?.tipo === 'tratoPropuesto' || eventos[0]?.tipo === 'tratoCerrado') && antes !== null
+      && JSON.stringify(faseDelTurno(antes)) === JSON.stringify(faseDelTurno(nuevo))
+    if (!soloTrato) decisionMs = tiempoPara(nuevo, antes)
     relojAnunciado = decisionMs !== null
     estadoSig.value = nuevo
     etapa = cima(vistaDe(nuevo)).tipo === 'fin' ? 'fin' : 'jugando'
-    emitir(eventos)
+    emitir(eventos, escena, cuenta)
     if (etapa !== etapaAntes) avisarMesa()
     guardar()
     publicarInfo()
@@ -730,6 +753,7 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
     limites,
     animando,
     mostrado,
+    porContar,
     guardada,
 
     usarAnimador(a) {
@@ -753,6 +777,10 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
       }
       difundir()
       guardar()
+    },
+
+    contado(id) {
+      porContar.value = porContar.value.filter(t => t.id !== id)
     },
 
     liberar(id) {
@@ -819,6 +847,7 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
     },
 
     otraPartida() {
+      olvidarCuentos()
       estadoSig.value = null
       enCelulares = null
       etapa = 'sala'
