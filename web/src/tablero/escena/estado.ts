@@ -49,13 +49,14 @@ export function ponerEstado(m: Mundo, e: Estado, asientos: Asiento[]): void {
   m.rejas.position.copy(enCasilla(9, 0, 0))
 
   // Dueños, hipotecas y construcciones
+  m.duenos.vestir(asientos)
   m.marcasEstado.clear()
   m.construcciones = []
   const apagadas = new Set<number>()
   for (const [k, t] of Object.entries(e.titulos)) {
     const casilla = Number(k)
     if (t.hipotecada) apagadas.add(casilla)
-    if (t.dueno) m.marcasEstado.set(casilla, { color: new Color(color(t.dueno)), esc: 1 })
+    if (t.dueno) m.marcasEstado.set(casilla, { id: t.dueno, color: new Color(color(t.dueno)), esc: 1, hipotecada: t.hipotecada })
     if (t.nivel >= 5) m.construcciones.push({ casilla, kind: 'hotel', idx: 0, esc: 1, dy: 0 })
     else for (let idx = 0; idx < t.nivel; idx++) m.construcciones.push({ casilla, kind: 'casa', idx, esc: 1, dy: 0 })
   }

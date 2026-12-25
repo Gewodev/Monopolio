@@ -1,7 +1,7 @@
 import { Group, LatheGeometry, Mesh, MeshStandardMaterial, Vector2, Vector3 } from 'three'
 import type { Acabado } from '../../comun/contrato.ts'
 import { cargarModelo, vestirFicha } from '../../comun/modelos.ts'
-import { enCasilla, ubicar } from './mundo.ts'
+import { enCasilla, mira } from './mundo.ts'
 
 /** Una sola ficha llena el ancho de la casilla (la base del modelo mide 0.8 de diámetro y el cuerpo, 1 de alto). */
 const ESCALA_BASE = 1.02
@@ -52,9 +52,9 @@ function reemplazo(): Group {
 }
 
 export interface Puesto { p: Vector3; escala: number; giro: number }
-/** Ubicación de la ficha `k` de `n` dentro de su casilla: en ronda y sin tocarse. Todas miran hacia afuera, a quien está de ese lado. */
+/** Ubicación de la ficha `k` de `n` dentro de su casilla: en ronda y sin tocarse. Miran hacia donde se lee la casilla. */
 export function puestoEnCasilla(casilla: number, k: number, n: number): Puesto {
-  const giro = ubicar(casilla).theta
+  const giro = mira(casilla)
   if (n <= 1) return { p: enCasilla(casilla, 0.06, 0), escala: ESCALA_BASE, giro }
   const esquina = casilla % 9 === 0
   if (n === 2 && !esquina) return { p: enCasilla(casilla, k ? 0.36 : -0.26, k ? 0.12 : -0.12), escala: 0.76, giro }

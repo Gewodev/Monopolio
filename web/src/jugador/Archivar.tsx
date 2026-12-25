@@ -8,7 +8,7 @@ let origen: DOMRect | null = null
 export const recordarOrigen = (r: DOMRect | undefined): void => { origen = r ?? null }
 
 /** Cuánto dura guardar una carta, con el asiento del lomo incluido. */
-export const ARCHIVAR = 900
+export const ARCHIVAR = 700
 
 /** La carta recién ganada viaja a su lugar y se mete detrás de las demás hasta que solo asoma su lomo. */
 export function Archivar({ id }: { id: number }) {
@@ -32,17 +32,17 @@ export function Archivar({ id }: { id: number }) {
       { transform: mover(x0 + (x1 - x0) * 0.2, y0 - 18, -4, 1.04), opacity: 1, offset: 0.2, easing: 'cubic-bezier(.77, 0, .175, 1)' },
       { transform: mover(x1, meta.top - alto * k * 0.55, 0, k), opacity: 1, offset: 0.68, easing: 'cubic-bezier(.32, .72, 0, 1)' },
       { transform: mover(x1, meta.top, 0, k), opacity: 1 },
-    ], { duration: 760, fill: 'both' })
+    ], { duration: 560, fill: 'both' })
     const corte = el.animate([
       { clipPath: 'inset(-20% -20% -20%)' }, { clipPath: 'inset(-20% -20% -4%)', offset: 0.5 },
       { clipPath: 'inset(-20% -20% 45%)', offset: 0.68, easing: 'cubic-bezier(.32, .72, 0, 1)' }, { clipPath: 'inset(-20% -20% 100%)' },
-    ], { duration: 760, fill: 'both' })
+    ], { duration: 560, fill: 'both' })
     const asiento = lomo.animate([
       { transform: 'translateY(0)', easing: 'cubic-bezier(.23, 1, .32, 1)' },
       { transform: 'translateY(7px)', offset: 0.4, easing: 'cubic-bezier(.3, 1.5, .5, 1)' },
       { transform: 'none' },
-    ], { duration: 260, delay: 640 })
-    const golpe = setTimeout(() => { sonar('carta'); vibrar(18) }, 660)
+    ], { duration: 240, delay: 450 })
+    const golpe = setTimeout(() => { sonar('carta'); vibrar(18) }, 470)
     return () => { viaje.cancel(); corte.cancel(); asiento.cancel(); clearTimeout(golpe) }
   }, [])
   return <div ref={caja} class="archivar" aria-hidden="true"><Titulo id={id} /></div>

@@ -58,6 +58,7 @@ Juego de mesa digital de compra y alquiler de propiedades, ambientado en el Per�
 Hitos 1 a 6 hechos, con el rediseño de diciembre de 2026: tablero con mapa y 29 fotos reales, cartas y billetes impresos, dados con física, cámara que sigue la ficha y celular nuevo (vertical y echado).
 - Palabras iguales en las dos pantallas: «Subasta», «Salir libre», «Plaza de Armas». Nada de remate, salvoconducto ni Salida en lo que lee el jugador.
 - Una imagen o pieza que no carga se reemplaza sola (`primeraQueCargue`); solo `tablero.glb` es indispensable y, si falta, el tablero lo dice.
+- El dueño de cada terreno se pinta en `escena/duenos.ts` (color y ficha en la banda de solares). `mira(casilla)` dice desde dónde se lee cada casilla: la fila del fondo va derecha; no usar `ubicar().theta` para orientar textos, cartas ni cámara.
 - Las franjas de jugadores leen `mesa.mostrado` (hasta donde llegó la animación), no `mesa.estado`.
 - En el celular, lo que cubre toda la pantalla usa `.velo-cel` y `createPortal`: `.contenido` recorta lo que tiene dentro.
 Falta: el hito 7 (app Android sin laptop) y probar con aparatos reales: iPhone sin internet, rendimiento en la tablet y sonido.
