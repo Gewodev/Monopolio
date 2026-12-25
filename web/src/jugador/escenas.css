@@ -64,6 +64,7 @@
 .vuelo > b { position: absolute; top: 74px; translate: -50% 0; padding: 10px 20px; border-radius: 99px; background: var(--papel); color: #14663a; font: 800 1.75rem/1 var(--titulo); white-space: nowrap; animation: cartel 1.6s var(--salir) both; } .vuelo.sale > b { color: #a61f1f; } @keyframes cartel { 0% { transform: scale(.9); opacity: 0; } 22%, 78% { transform: none; opacity: 1; } 100% { transform: translateY(-40px); opacity: 0; } }
 
 @media (max-height: 700px) and (orientation: portrait) {
+  .fin-figura { min-height: 112px; } .fin-figura .huanca-caja { display: none; }
   .escena-alto { min-height: 56px; padding-block: calc(4px + env(safe-area-inset-top)) 4px; } .escena-pie { gap: 8px; padding-block: 10px calc(10px + env(safe-area-inset-bottom)); } .escena-cuerpo { gap: 12px; } .compra .boton, .paso footer .boton { min-height: 54px; } .paso-lugar { height: 25%; margin-bottom: 64px; } .paso-camino .disco, .paso-caja { --d: 68px !important; } .paso { gap: 5px; } .paso h1 { font-size: 1.1875rem; } .compra-cuentas { gap: 8px; }
 }
 @media (orientation: landscape) and (max-height: 520px) {
