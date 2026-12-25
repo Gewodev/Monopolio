@@ -27,7 +27,7 @@ export function Llegada({ paso, asientos, yo, alSeguir }: { paso: Extract<Paso, 
   const dueno = asientos.find(a => a.id === paso.dueno)
   return (
     <button type="button" class={`cartel-llega${dueno ? ' con-dueno' : ''}`} style={dueno ? tono(dueno) : undefined} onClick={alSeguir}>
-      <FotoLugar id={paso.casilla} />
+      <FotoLugar id={paso.casilla} chica />
       <span class="cartel-que" role="status">
         {dueno && <span class="cartel-dueno"><Disco a={dueno} tam={34} />{paso.dueno === yo ? 'Es tuyo' : `Es de ${dueno.nombre}`}</span>}
         <b>{lugar(paso.casilla)}</b>

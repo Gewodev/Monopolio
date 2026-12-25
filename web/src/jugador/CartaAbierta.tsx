@@ -4,7 +4,7 @@ import type { Asiento } from '../comun/contrato.ts'
 import { soles } from '../comun/catalogo.ts'
 import { sonar, vibrar } from '../comun/sonido.ts'
 import { costoDe } from './cuentas.ts'
-import { Boton, Disco, Escena, foto, TituloVolteable } from './piezas.tsx'
+import { Boton, Disco, Escena, fotoViva, TituloVolteable } from './piezas.tsx'
 import { cobraHoy, filaAlquiler, opcionEn } from './util.ts'
 
 interface Props {
@@ -72,7 +72,7 @@ export function CartaAbierta({ id, entre, vista, opciones, yo, asientos, ocupado
         {!construir && !vender && !hipotecar && !levantar && <p class="nota">Podrás construir, vender o hipotecar cuando sea tu turno.</p>}
       </> : undefined}
     >
-      <img class="mano-foto" src={foto(id)} alt="" />
+      <img class="mano-foto" {...fotoViva(id)} alt="" />
       <div
         ref={mano} class="mano" data-desliza
         onPointerDown={e => { dedo.current = { x: e.clientX, id: e.pointerId, dx: 0 } }}
