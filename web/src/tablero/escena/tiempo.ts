@@ -11,6 +11,8 @@ export class Tiempo {
   /** Apuro pasajero: alguien tocó la pantalla para no esperar la escena. */
   apuro = 1
   private tareas = new Set<Tarea>()
+  /** Lo que le sobró al cuadro cuando terminó una tarea: la que sigue arranca desde ahí y la fila no se atrasa. */
+  private sobra = 0
 
   get activas(): boolean {
     return this.tareas.size > 0
@@ -22,7 +24,7 @@ export class Tiempo {
       paso(1)
       return Promise.resolve()
     }
-    return new Promise(res => this.tareas.add({ t: 0, dur: ms, paso, res }))
+    return new Promise(res => this.tareas.add({ t: this.sobra, dur: ms, paso, res }))
   }
 
   espera(ms: number): Promise<void> {
@@ -30,14 +32,17 @@ export class Tiempo {
   }
 
   avanzar(dtMs: number): void {
+    this.sobra = 0
     if (this.tareas.size === 0) return
-    const d = Math.min(dtMs, 80) * this.velocidad * this.apuro
+    // En un aparato lento se saltan cuadros, pero la escena dura lo mismo
+    const d = Math.min(dtMs, 500) * this.velocidad * this.apuro
     for (const tarea of [...this.tareas]) {
       tarea.t += d
       const k = Math.min(1, tarea.t / tarea.dur)
       tarea.paso(k)
       if (k >= 1) {
         this.tareas.delete(tarea)
+        this.sobra = Math.max(0, tarea.t - tarea.dur)
         tarea.res()
       }
     }

@@ -1,5 +1,6 @@
+import { computed } from '@preact/signals'
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { cima } from '@soles/motor'
+import { cima, type Estado } from '@soles/motor'
 import { Sala } from '../sala/Sala.tsx'
 import { crearMesaTablero, type MesaTableroRecuperable } from './anfitrion.ts'
 import type { Escena } from './escena/index.ts'
@@ -22,6 +23,9 @@ export default function Tablero() {
   const [escena, setEscena] = useState<Escena | null>(null)
   const [menu, setMenu] = useState(false)
   const [carta, setCarta] = useState(false)
+  const [plano, setPlano] = useState(false)
+  // Lo que ya cambió de manos en la escena, sobre el último estado mostrado
+  const [pagos, setPagos] = useState<{ base: Estado | null; de: Record<string, number> }>({ base: null, de: {} })
   const { etapa, pausada } = m.info.value
   const guardada = m.guardada.value
   const enSala = etapa === 'sala'
@@ -36,6 +40,8 @@ export default function Tablero() {
         hecha = crearEscena(caja.current, { calidad: gusto.value.calidad, velocidad: gusto.value.velocidad, sonido: { volumen: gusto.value.volumen } })
         hecha.vista(gusto.value.vista)
         hecha.alMostrarCarta(setCarta)
+        hecha.alAcercarse(setPlano)
+        hecha.alMoverDinero((id, cambio) => setPagos(p => { const base = m.mostrado.value, de = p.base === base ? p.de : {}; return { base, de: { ...de, [id]: (de[id] ?? 0) + cambio } } }))
         m.usarAnimador(hecha)
         setEscena(hecha)
         const e = m.estado.value
@@ -56,9 +62,9 @@ export default function Tablero() {
       const k = innerWidth / innerHeight
       if (enSala) escena.reservar(0.93, 0.98)
       else if (k < 1) escena.reservar(0.72, 0.97, 0.1)
-      else if (k <= 1.5) escena.reservar(0.64, 0.98, 0.045)
+      else if (k <= 1.5) escena.reservar(0.62, 0.98, 0.055)
       // A los lados van los marcadores: 24 px libres hasta el tablero
-      else { const lado = document.querySelector<HTMLElement>('.placas')?.offsetWidth ?? innerWidth * 0.185; escena.reservar(0.84, (m.info.value.asientos.length > 4 ? 1.01 : 1.06) - (2 * (lado + Math.min(48, innerWidth * 0.024) + 24)) / innerWidth, 0.035) }
+      else { const lado = document.querySelector<HTMLElement>('.placas')?.offsetWidth ?? innerWidth * 0.185; escena.reservar(0.82, (m.info.value.asientos.length > 4 ? 1.01 : 1.06) - (2 * (lado + Math.min(48, innerWidth * 0.024) + 24)) / innerWidth, 0.045) }
     }
     ajustar()
     addEventListener('resize', ajustar)
@@ -86,12 +92,16 @@ export default function Tablero() {
 
   // En primeros planos los marcadores se apartan para dejar ver la carta y la ficha.
   const cerca = carta || !!estado && ['decidirCompra', 'subasta', 'fin'].includes(cima(estado).tipo) && !m.animando.value
+  // Los marcadores cambian cuando los billetes salen y llegan, no al final de la escena
+  const visto = m.mostrado.value
+  const alDia = visto && pagos.base === visto && m.animando.value
+    ? { ...m, mostrado: computed(() => ({ ...visto, jugadores: visto.jugadores.map(j => ({ ...j, efectivo: j.efectivo + (pagos.de[j.id] ?? 0) })) })) } : m
   return (
-    <div class={`mesa${enSala ? ' en-sala' : ''}${cerca ? ' cerca' : ''}`}>
+    <div class={`mesa${enSala ? ' en-sala' : ''}${cerca ? ' cerca' : ''}${(plano && m.animando.value) || (fin?.tipo === 'deuda') ? ' plano' : ''}`}>
       <div class="lienzo" ref={caja} aria-hidden="true" />
       {!enSala && estado && (
         <>
-          <Placas mesa={m} estado={estado} />
+          <Placas mesa={alDia} estado={estado} />
           <Avisos mesa={m} estado={estado} />
           {escena && <Relato escena={escena} asientos={asientos} activo={m.animando.value} />}
           <button class="boton-menu" onClick={() => setMenu(true)} aria-label="Abrir el menú de la mesa">
