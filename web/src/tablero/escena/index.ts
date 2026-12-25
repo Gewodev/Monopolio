@@ -1,17 +1,19 @@
 import {
   Color, DirectionalLight, HemisphereLight, type MeshBasicMaterial, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, Plane, Raycaster,
-  Scene, Vector2, Vector3, WebGLRenderer,
+  Scene, type Sprite, Vector2, Vector3, WebGLRenderer,
 } from 'three'
 import { casillas, type Estado, type Evento } from '@soles/motor'
 import { colorDe } from '../../comun/catalogo.ts'
-import type { Animador, Asiento } from '../../comun/contrato.ts'
+import type { Animador, Asiento, Gesto } from '../../comun/contrato.ts'
 import { animarEventos } from './animaciones.ts'
+import type { Anuncio, Trozo } from './anuncios.ts'
 import { crearEntorno } from './entorno.ts'
 import { ponerEstado } from './estado.ts'
 import { exponer, poseCompra, tomaCompra, tomaDeFase, tomaGeneral } from './camara.ts'
-import { construirMundo, enCasilla, ubicar, Y_SUPERFICIE, type Mundo } from './mundo.ts'
+import { construirMundo, enCasilla, etiquetaSprite, ubicar, Y_MAPA, Y_SUPERFICIE, type Mundo } from './mundo.ts'
 import { crearSonido, type OpcionesSonido, type Sonido } from './sonido.ts'
-import { Tiempo, lerp } from './tiempo.ts'
+import { texturaEtiqueta } from './recursos.ts'
+import { ease, Tiempo, lerp } from './tiempo.ts'
 
 export type Calidad = 'auto' | 'alta' | 'media' | 'baja'
 
@@ -39,8 +41,10 @@ export interface Escena extends Animador {
   alMostrarCarta(fn: (si: boolean) => void): void
   /** Antes de empezar: el tablero gira despacio con las fichas de quienes ya entraron. `null` termina el paseo. */
   exhibir(asientos: Asiento[] | null): void
-  /** Cuánto de la pantalla puede ocupar el tablero en la vista general (0 a 1). */
-  reservar(alto: number, ancho: number): void
+  /** Cuánto de la pantalla puede ocupar el tablero en la vista general (0 a 1), y cuánto se corre hacia arriba. */
+  reservar(alto: number, ancho: number, subir?: number): void
+  /** Escucha lo que la escena quiere decir en grande y la línea de relato. */
+  alAnunciar(anuncio: (a: Anuncio | null) => void, relato: (t: Trozo[]) => void): void
   proyectar(casilla: number): { x: number; y: number; visible: boolean }
   resaltar(casillas: number[]): void
   sonido(op: OpcionesSonido): void
@@ -61,6 +65,7 @@ const CALIDADES = {
   baja: { pixel: 1, sombra: 512 },
 } as const
 type Nivel = keyof typeof CALIDADES
+const LAMPARA = new Color('#ffe9cb'), AZUL = new Color('#3f6bff'), ROJA = new Color('#ff3b3b')
 
 /** Crea la escena 3D del tablero dentro de `contenedor`. Las órdenes que llegan antes de estar lista se guardan. */
 export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): Escena {
@@ -75,13 +80,13 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
   contenedor.appendChild(renderer.domElement)
 
   const scene = new Scene()
-  scene.background = new Color('#130c08')
+  scene.background = new Color('#0d0a12')
   scene.environment = crearEntorno(renderer)
-  scene.environmentIntensity = 0.68
+  scene.environmentIntensity = 0.62
 
-  // Luz de día que entra por una ventana, a la izquierda y arriba
-  const relleno = new HemisphereLight('#f4f8ff', '#a88d74', 0.7)
-  const sol = new DirectionalLight('#fff4e6', 2.0)
+  // Mesa de noche: una lámpara cálida arriba a la izquierda y un relleno frío
+  const relleno = new HemisphereLight('#dfe6ff', '#8d7461', 0.55)
+  const sol = new DirectionalLight('#ffe9cb', 2.3)
   sol.position.set(-6.5, 11, 3.5)
   sol.target.position.set(0, 0, 0)
   sol.castShadow = true
@@ -93,7 +98,7 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
   sol.shadow.bias = -0.0004
   sol.shadow.normalBias = 0.02
   sol.shadow.radius = 3
-  const contraluz = new DirectionalLight('#cfe0ff', 0.5)
+  const contraluz = new DirectionalLight('#aebfff', 0.45)
   contraluz.position.set(8, 5, -6)
   scene.add(relleno, sol, sol.target, contraluz)
 
@@ -101,6 +106,15 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
   const sonda = new PerspectiveCamera(FOV, 1, 0.1, 200)
   const tiempo = new Tiempo()
   let alFrente: (si: boolean) => void = () => undefined
+  let anunciar: (a: Anuncio | null) => void = () => undefined
+  let relatar: (t: Trozo[]) => void = () => undefined
+  const gestos = new Map<string, Gesto>()
+  /** Las placas van la primera mitad a la izquierda y el resto a la derecha, en orden de turno. */
+  const lado = (id: string): -1 | 0 | 1 => {
+    const js = ultimoEstado?.jugadores ?? []
+    const i = js.findIndex(j => j.id === id)
+    return i < 0 ? 0 : i < Math.ceil(js.length / 2) ? -1 : 1
+  }
   tiempo.velocidad = Math.min(4, Math.max(0.25, op.velocidad ?? 1))
   const sonido: Sonido = crearSonido(op.sonido)
 
@@ -117,6 +131,7 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
   let zoom = 1
   let phi = 0
   let dx = 0, dy = 0
+  let luz = 1, sirena = false
   /** Giro que el usuario le da a la mesa arrastrando; vuelve solo. */
   let paseo = { phi: 0, theta: 0, hasta: 0 }
   let tocada: number | null = null
@@ -149,7 +164,7 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
   }
 
   /** Parte de la pantalla libre para el tablero: el resto es de los jugadores. */
-  let margen = { alto: 0.97, ancho: 0.98 }
+  let margen = { alto: 0.97, ancho: 0.98, subir: 0 }
   /** Distancia mínima en la que el tablero entero cabe en su parte de la pantalla. */
   function distanciaAjuste(th: number): number {
     sonda.aspect = camara.aspect
@@ -229,10 +244,11 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
 
     // Cámara: persigue la toma pedida con suavidad, sea cual sea la velocidad de cuadros
     encuadrar()
-    if (exhibidos) m.toma.phi += dt * 0.00006
     const t = m.toma
+    t.phi += (dt / 1000) * t.orbita
     const k = 1 - Math.exp(-(dt * Math.max(1, tiempo.velocidad)) / t.rapidez)
     const objetivo = t.sigue ? t.sigue() : t.punto
+    if (exhibidos) for (const f of m.fichas.mapa.values()) f.pivote.rotation.y = phi
     const quieta = paseo.hasta < ahora
     if (quieta) { paseo.phi = lerp(paseo.phi, 0, k); paseo.theta = lerp(paseo.theta, 0, k) }
     const antes = camara.position.clone()
@@ -242,13 +258,22 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
     phi = lerp(phi, t.phi, k)
     dx = lerp(dx, t.dx, k)
     dy = lerp(dy, t.dy, k)
+    if (Math.abs(luz - t.luz) > 0.004 || m.sirena > 0 || sirena) {
+      luz = lerp(luz, t.luz, k)
+      sol.intensity = 2.3 * luz
+      relleno.intensity = 0.55 * luz
+      scene.environmentIntensity = 0.62 * luz
+      sirena = m.sirena > 0
+      sol.color.copy(LAMPARA).lerp(Math.sin(ahora / 190) > 0 ? AZUL : ROJA, m.sirena)
+      sucio = true
+    }
     const th = Math.min(1.25, Math.max(0.05, theta + paseo.theta)), fi = phi + paseo.phi
     const d = distancia * zoom
     camara.position.set(mirar.x + Math.sin(fi) * Math.sin(th) * d, mirar.y + Math.cos(th) * d, mirar.z + Math.cos(fi) * Math.sin(th) * d)
     camara.up.set(-Math.sin(fi), 0, -Math.cos(fi))
     camara.lookAt(mirar)
     const lejos = Math.min(1, Math.max(0, (zoom - 0.6) / 0.4))
-    camara.setViewOffset(tamano.w, tamano.h, -dx * tamano.w, (-centroY * tamano.h * lejos) / 2 - dy * tamano.h, tamano.w, tamano.h)
+    camara.setViewOffset(tamano.w, tamano.h, -dx * tamano.w, ((-centroY + margen.subir * 2) * tamano.h * lejos) / 2 - dy * tamano.h, tamano.w, tamano.h)
     camara.updateMatrixWorld()
     mirarMovido = antes.distanceToSquared(camara.position) > 1e-6
     if (m.expuesta && !tiempo.activas) {
@@ -257,7 +282,7 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
       g.position.copy(p.p)
       g.quaternion.copy(p.q)
       g.scale.setScalar(p.s)
-      g.rotateY(Math.sin(ahora / 900) * 0.06)
+      g.rotateY(Math.sin(ahora / 1100) * 0.035)
     }
 
     // Anillo de turno y resaltados laten
@@ -343,25 +368,43 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
   renderer.domElement.addEventListener('pointercancel', () => (dedo = null))
 
   let exhibidos: Asiento[] | null = null
+  const rotulos = new Map<string, Sprite>()
   function mostrarExhibidos(m: Mundo, estaba: boolean): void {
     if (!exhibidos) {
+      for (const r of rotulos.values()) r.removeFromParent()
+      rotulos.clear()
       if (estaba) tomaGeneral(m, 500)
       return
     }
     const ids = exhibidos.map(a => a.id)
-    for (const id of [...m.fichas.mapa.keys()]) if (!ids.includes(id)) m.fichas.quitar(id)
-    for (const a of exhibidos) {
-      const f = m.fichas.asegurar(a.id, a.ficha, colorDe(a.color).hex, a.acabado)
+    for (const id of [...m.fichas.mapa.keys()]) if (!ids.includes(id)) { m.fichas.quitar(id); rotulos.get(id)?.removeFromParent(); rotulos.delete(id) }
+    exhibidos.forEach((a, k) => {
+      const nueva = !m.fichas.mapa.has(a.id)
+      const c = colorDe(a.color), f = m.fichas.asegurar(a.id, a.ficha, c.hex, a.acabado)
       f.casilla = 0
       f.visible = f.pivote.visible = true
-    }
-    for (const [id, p] of m.fichas.repartir(0, ids)) {
-      const f = m.fichas.mapa.get(id)!
-      f.pivote.position.copy(p.p)
-      f.pivote.rotation.y = p.giro
-      f.cuerpo.scale.setScalar(p.escala)
-    }
-    Object.assign(m.toma, { punto: new Vector3(0, 0, 0), zoom: 0.8, theta: 0.86, dx: camara.aspect > 1 ? 0.1 : 0, dy: 0, sigue: null, rapidez: 700 })
+      // En ronda sobre el mapa; quien llega cae con un golpe seco y su nombre encima
+      const n = exhibidos!.length, ang = (k / n) * Math.PI * 2 + 0.4, r = n < 2 ? 0 : 1.5 + n * 0.12
+      const suelo = Y_MAPA + 0.01, x = Math.sin(ang) * r, z = Math.cos(ang) * r
+      f.pivote.position.set(x, f.pivote.position.y || suelo, z)
+      f.cuerpo.scale.setScalar(1.55)
+      rotulos.get(a.id)?.removeFromParent()
+      const rotulo = etiquetaSprite(texturaEtiqueta(a.nombre, c.hex, c.tinta, m.tex), 1.5, 0.52)
+      rotulo.position.y = 1.95
+      f.pivote.add(rotulo)
+      rotulos.set(a.id, rotulo)
+      if (!nueva) { f.pivote.position.y = suelo; return }
+      rotulo.visible = false
+      let toco = false
+      void tiempo.anima(620, q => {
+        f.pivote.position.y = suelo + 5 * (1 - ease.rebote(q))
+        if (toco || q < 0.36) return
+        toco = true
+        sonido.reproducir('golpe', 1)
+        for (let i = 0; i < 14; i++) m.polvo.emitir(new Vector3(x, 0.25, z), new Vector3((Math.random() - 0.5) * 2.4, 0.5 + Math.random(), (Math.random() - 0.5) * 2.4), 0.7, 1.3)
+      }).then(() => { rotulo.visible = true })
+    })
+    Object.assign(m.toma, { punto: new Vector3(0, 0, 0), zoom: (camara.aspect > 1 ? 0.62 : 0.8) + Math.max(0, exhibidos.length - 3) * 0.045 * Math.max(1, 1.6 / camara.aspect), theta: 0.98, dx: camara.aspect > 1 ? 0.15 : 0, dy: camara.aspect > 1 ? 0.01 : 0.1, sigue: null, rapidez: 700, luz: 1, orbita: 0.06 })
   }
 
   let cola: Promise<void> = Promise.resolve()
@@ -374,12 +417,23 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
     const dir = new Vector3()
     m.parada = () => camara.aspect < 1
     m.alFrente = si => alFrente(si)
-    m.presentar = (alto, x = 0, y = 0) => {
+    m.anunciar = a => anunciar(a)
+    m.relatar = t => relatar(t)
+    m.lado = lado
+    m.lanzamiento = id => {
+      const g = gestos.get(id)
+      gestos.delete(id)
+      return { lado: lado(id), fuerza: g?.fuerza ?? 0.4 + Math.random() * 0.25, angulo: g?.angulo ?? (Math.random() - 0.5) * 16 }
+    }
+    m.presentar = (alto, x = 0, y = 0, razon = 1.6, libre = false) => {
       const lejos = Math.min(7, camara.position.distanceTo(mirar) * 0.45)
+      const a = Math.min(alto, (0.92 * camara.aspect) / razon), mx = 1 - (a * razon) / camara.aspect - 0.05, my = 1 - a - 0.05
+      if (!libre) { x = Math.max(-mx, Math.min(mx, x)); y = Math.max(-my, Math.min(my, y)) }
       dir.set(x, y, 0.5).unproject(camara).sub(camara.position).normalize()
       const visible = 2 * lejos * Math.tan((FOV / 2) * (Math.PI / 180))
-      const s = Math.min(alto * visible, (0.92 * visible * camara.aspect) / 1.5)
-      return { p: camara.position.clone().addScaledVector(dir, lejos), q: camara.quaternion.clone(), s }
+      // La distancia se mide sobre el eje de la cámara: la carta mide lo mismo en el centro que en un costado
+      const eje = camara.getWorldDirection(new Vector3()).dot(dir)
+      return { p: camara.position.clone().addScaledVector(dir, lejos / eje), q: camara.quaternion.clone(), s: a * visible }
     }
     scene.add(m.raiz)
     if (pendiente) ponerEstado(m, pendiente.estado, pendiente.asientos)
@@ -410,12 +464,20 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
           await animarEventos(mundo, eventos, despues, asientos)
         } catch (err) {
           console.error('[escena] animación', err)
+          anunciar(null)
           ponerEstado(mundo, despues, asientos)
         }
         sucio = true
       }
       cola = cola.then(correr, correr)
       return cola
+    },
+    gesto(jugador, g) {
+      gestos.set(jugador, g)
+    },
+    alAnunciar(anuncio, relato) {
+      anunciar = anuncio
+      relatar = relato
     },
     alMostrarCarta(fn) {
       alFrente = fn
@@ -437,8 +499,8 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
       if (mundo) mostrarExhibidos(mundo, estaba)
       sucio = true
     },
-    reservar(alto, ancho) {
-      margen = { alto, ancho }
+    reservar(alto, ancho, subir = 0) {
+      margen = { alto, ancho, subir }
       claveEncuadre = ''
       sucio = true
     },

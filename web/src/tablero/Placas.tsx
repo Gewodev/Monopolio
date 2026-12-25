@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { esperandoA, grupos, nombresGrupos, patrimonio, prediosDe, propiedadesDe, titulo, type Estado } from '@soles/motor'
+import { casillas, cima, esperandoA, MAX_INTENTOS_COMISARIA, patrimonio, propiedadesDe, type Estado, type Jugador } from '@soles/motor'
 import { colorDe, soles } from '../comun/catalogo.ts'
-import type { MesaTablero } from '../comun/contrato.ts'
+import type { Asiento, MesaTablero } from '../comun/contrato.ts'
+import { Icono } from '../comun/Icono.tsx'
+import { Casa, Hotel } from '../comun/Obra.tsx'
 import { Retrato } from '../comun/Retrato.tsx'
 
 /** Número que rueda hasta su nuevo valor. */
@@ -27,6 +29,40 @@ export function Monto({ valor }: { valor: number }) {
   return <><small>S/</small>{soles(visto).slice(3)}</>
 }
 
+/** La ficha de un jugador en su disco de color. */
+export function Disco({ asiento }: { asiento: Asiento }) {
+  const c = colorDe(asiento.color)
+  return <span class="disco" style={{ '--c': c.hex, '--t': c.tinta }}><Retrato ficha={asiento.ficha} acabado={asiento.acabado} color={asiento.color} nombre={asiento.nombre} /></span>
+}
+
+/** Lo que ganó o perdió, junto a su saldo, durante un par de segundos. */
+function Cambio({ valor }: { valor: number }) {
+  const antes = useRef(valor)
+  const [d, setD] = useState<{ n: number; id: number } | null>(null)
+  useEffect(() => {
+    const n = valor - antes.current
+    antes.current = valor
+    if (!n) return
+    setD(x => ({ n, id: (x?.id ?? 0) + 1 }))
+    const t = setTimeout(() => setD(null), 1900)
+    return () => clearTimeout(t)
+  }, [valor])
+  return d && <span class={`placa-cambio${d.n > 0 ? ' mas' : ''}`} key={d.id} aria-hidden="true">{d.n > 0 ? '+' : '−'}{soles(d.n)}</span>
+}
+
+/** Qué está haciendo cada quien, en pocas palabras. */
+function fraseDe(e: Estado, j: Jugador, asiento: Asiento | undefined): { texto: string; alerta?: boolean } {
+  if (!j.activo) return { texto: 'Fuera de la partida' }
+  if (asiento?.conectado === false) return { texto: 'Sin conexión', alerta: true }
+  const f = cima(e), turno = e.jugadores[e.turno]?.id === j.id
+  if (f.tipo === 'subasta') return { texto: f.lider === j.id ? 'Va ganando el remate' : f.enPie.includes(j.id) ? 'En el remate' : 'Se retiró' }
+  if (f.tipo === 'deuda' && f.deudor === j.id) return { texto: `Debe ${soles(f.partes.reduce((s, p) => s + p.monto, 0))}`, alerta: true }
+  if (f.tipo === 'trato' && (f.de === j.id || f.para === j.id)) return { texto: f.para === j.id ? 'Responde el trato' : 'Propuso un trato' }
+  if (j.comisaria !== null) return { texto: turno ? `Comisaría, intento ${Math.min(MAX_INTENTOS_COMISARIA, j.comisaria + 1)} de ${MAX_INTENTOS_COMISARIA}` : 'En la Comisaría' }
+  if (turno) return { texto: f.tipo === 'tirar' ? (e.dobles ? 'Lanza otra vez' : 'Lanza los dados') : f.tipo === 'decidirCompra' ? 'Decide si compra' : 'Está jugando' }
+  return { texto: `En ${casillas[j.casilla]!.nombre}` }
+}
+
 export function Placas({ mesa, estado }: { mesa: MesaTablero; estado: Estado }) {
   const { asientos } = mesa.info.value
   // Mientras el tablero anima, las placas no se adelantan al resultado.
@@ -45,31 +81,23 @@ export function Placas({ mesa, estado }: { mesa: MesaTablero; estado: Estado }) 
           {lado.map(j => {
             const a = asientos.find(x => x.id === j.id)
             const c = colorDe(a?.color ?? '')
-            const suyas = propiedadesDe(e, j.id)
+            const suyas = propiedadesDe(e, j.id).length
             const obras = niveles(j.id)
+            const frase = fraseDe(e, j, a)
             const turno = e.jugadores[e.turno]?.id === j.id
             return (
-              <li key={j.id} class={`placa${turno ? ' turno' : ''}${espera.includes(j.id) ? ' espera' : ''}${j.activo ? '' : ' fuera'}${a?.conectado === false ? ' lejos' : ''}`} style={{ '--c': c.hex, '--t': c.tinta }}>
-                <Retrato ficha={j.ficha} acabado={a?.acabado ?? 'pintado'} color={a?.color ?? ''} nombre={a?.nombre ?? j.nombre} />
-                <div class="placa-texto">
-                <span class="placa-nombre">{a?.nombre ?? j.nombre}</span>
-                <span class="placa-saldo">{j.activo ? <Monto valor={j.efectivo} /> : 'Quebró'}</span>
-                {j.activo && (
-                  <span class="placa-bienes" aria-label={`${suyas.length} propiedades, ${obras.casas} casas y ${obras.hoteles} hoteles; patrimonio ${soles(patrimonio(e, j.id))}`}>
-                    <span class="placa-grupos">
-                      {nombresGrupos.map(g => {
-                        const lista = prediosDe(g)
-                        const mios = lista.filter(p => titulo(e, p.id).dueno === j.id).length
-                        return <i key={g} class={mios === lista.length ? 'completo' : ''} style={{ '--g': grupos[g].color, '--n': mios / lista.length }} />
-                      })}
-                    </span>
-                    {obras.casas > 0 && <em class="casas">{obras.casas}</em>}
-                    {obras.hoteles > 0 && <em class="hoteles">{obras.hoteles}</em>}
-                  </span>
-                )}
+              <li key={j.id} class={`placa${turno ? ' turno' : ''}${espera.includes(j.id) ? ' espera' : ''}${j.activo ? '' : ' fuera'}${j.comisaria !== null ? ' preso' : ''}${a?.conectado === false ? ' lejos' : ''}${frase.alerta ? ' alerta' : ''}${!turno && (!j.activo || e.jugadores.length > 6) ? ' breve' : ''}`} style={{ '--c': c.hex, '--t': c.tinta }}>
+                <span class="placa-ficha"><Retrato ficha={j.ficha} acabado={a?.acabado ?? 'pintado'} color={a?.color ?? ''} nombre={a?.nombre ?? j.nombre} /></span>
+                <div class="placa-datos">
+                  <span class="placa-nombre">{a?.nombre ?? j.nombre}</span>
+                  <span class="placa-saldo">{j.activo ? <><Monto valor={j.efectivo} /><Cambio valor={j.efectivo} /></> : 'Fuera'}</span>
+                  <span class="placa-frase">{frase.texto}</span>
                 </div>
-                {j.comisaria !== null && <span class="placa-aviso">En la Comisaría</span>}
-                {a?.conectado === false && j.activo && <span class="placa-aviso">Sin conexión</span>}
+                <div class="placa-bienes" aria-label={`${suyas} propiedades, ${obras.casas} casas y ${obras.hoteles} hoteles; patrimonio ${soles(patrimonio(e, j.id))}`}>
+                  <span><Icono nombre="cartas" tam={18} />{suyas}</span>
+                  <span><Casa alto={15} />{obras.casas}</span>
+                  <span><Hotel alto={15} />{obras.hoteles}</span>
+                </div>
               </li>
             )
           })}

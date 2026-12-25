@@ -12,6 +12,18 @@ describe('dados del tablero', () => {
       expect(t.segundos).toBeLessThan(4.1)
     }
   })
+  it('con cualquier lanzamiento caen en el mapa y lejos de los mazos', () => {
+    for (const lado of [-1, 0, 1] as const) for (const fuerza of [0, 1]) for (const angulo of [-40, 40]) for (let n = 0; n < 4; n++) {
+      const t = tirarDados([2, 6], 0.2, { lado, fuerza, angulo })
+      expect(t.segundos).toBeGreaterThan(0.7)
+      for (const p of t.pistas) {
+        const { x, z } = p.at(-1)!.p
+        expect(Math.abs(x)).toBeLessThan(3.2)
+        expect(z).toBeGreaterThan(-1.7)
+        expect(z).toBeLessThan(3.2)
+      }
+    }
+  })
   it('casi nunca necesitan la reserva y los dados llegan a chocar entre sí', () => {
     const ts = Array.from({ length: 40 }, () => tirarDados([3, 5], 0.2))
     expect(ts.filter(t => t.segundos > 0.7).length).toBeGreaterThan(38)
