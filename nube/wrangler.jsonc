@@ -4,6 +4,7 @@
   "main": "worker.ts",
   "compatibility_date": "2026-10-01",
   "assets": { "directory": "../web/dist", "binding": "WEB", "not_found_handling": "single-page-application", "run_worker_first": ["/ws"] },
+  "observability": { "enabled": true },
   "durable_objects": { "bindings": [{ "name": "SALAS", "class_name": "Salas" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Salas"] }]
 }

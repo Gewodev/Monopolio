@@ -1,7 +1,7 @@
 import { signal } from '@preact/signals'
 import type { Accion, Evento, Opcion, Vista } from '@soles/motor'
 import type { AlCelular, DelCelular, EstadoConexion, Gesto, InfoSala, MesaCelular, Perfil } from './contrato.ts'
-import { crearPulso } from './pulso.ts'
+import { alCambiarDeRed, crearPulso } from './pulso.ts'
 
 /** Transporte mínimo, igual que en el tablero. Los eventos llegan después de que `abrir` devuelve el socket. */
 export interface Socket { enviar(texto: string): void; cerrar(): void }
@@ -29,6 +29,10 @@ const TOPE_SALA = 10_000
 const TOPE_VIGILANCIA = 2_500
 const ESPERA_MAX = 4_000
 const BASE_RECONEXION = 500
+/** Más despacio si la mesa no existe: ocho celulares insistiendo parecerían alguien probando códigos. */
+const ESPERA_SIN_MESA = 8_000
+/** Tras un reinicio del servidor los celulares pueden volver antes que el tablero: quien tiene asiento lo espera este rato. */
+const GRACIA_SIN_MESA = 2 * 60_000
 
 interface Sesion { clave: string; pin: string; yo: string }
 
@@ -65,6 +69,7 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
   let expulsado = false
   let cerrada = false
   let reintento = 0
+  let sinMesaDesde: number | null = null
   let cancelarReconexion: (() => void) | null = null
   let ultimoMensaje = 0
   let cancelarVigilancia: (() => void) | null = null
@@ -75,6 +80,7 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
   let enJuego: { id: string; mensaje: object; resolver: (r: { ok: boolean; error?: string }) => void; cancelar: () => void; reenvios: number } | null = null
   /** Respuesta esperada a entrar, retomar o perfil. */
   let esperandoSala: { tipo: 'entrar' | 'retomar' | 'perfil'; resolver: (r: Resultado) => void; cancelar: () => void } | null = null
+  const doc = typeof document !== 'undefined' ? document : null
   const oyentes = new Set<(eventos: Evento[], vista: Vista) => void>()
 
   const conexion = signal<Estado>('conectando')
@@ -234,6 +240,7 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
       case 'pulso': return
       case 'conectado':
         tableroPresente = true
+        sinMesaDesde = null
         conexion.value = 'lista'
         reintento = 0
         enviarRelevo({ t: 'hola', clave: sesion?.clave })
@@ -246,7 +253,8 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
         return
       case 'salaNoExiste':
         tableroPresente = false
-        conexion.value = 'salaNoExiste'
+        sinMesaDesde ??= reloj.ahora()
+        conexion.value = sesion && reloj.ahora() - sinMesaDesde < GRACIA_SIN_MESA ? 'sinTablero' : 'salaNoExiste'
         socket?.cerrar()
         return
       case 'lleno':
@@ -296,10 +304,14 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
 
   function programarReconexion(): void {
     if (cerrada || expulsado || cancelarReconexion) return
-    if (conexion.value !== 'salaNoExiste' && conexion.value !== 'lleno') conexion.value = 'caida'
-    const espera = Math.min(ESPERA_MAX, BASE_RECONEXION * 2 ** Math.min(reintento, 10))
+    if (sinMesaDesde === null && conexion.value !== 'lleno') conexion.value = 'caida'
+    const espera = Math.min(sinMesaDesde === null ? ESPERA_MAX : ESPERA_SIN_MESA, BASE_RECONEXION * 2 ** Math.min(reintento, 10))
     reintento++
-    cancelarReconexion = reloj.tras(espera, () => { cancelarReconexion = null; conectar() })
+    cancelarReconexion = reloj.tras(espera, () => {
+      cancelarReconexion = null
+      // Con la pantalla apagada no se insiste: gasta batería y nadie mira. Al encenderla vuelve al instante.
+      if (doc?.visibilityState !== 'hidden') conectar()
+    })
   }
 
   /** Al volver a la pantalla o a la red: reconecta ya, o comprueba que la conexión viva de verdad. */
@@ -325,11 +337,11 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
   }
 
   // Al volver a la pantalla o a la red, sin esperar al siguiente intento.
-  const doc = typeof document !== 'undefined' ? document : null
   const ventana = typeof window !== 'undefined' ? window : null
   const alVisible = (): void => { if (doc?.visibilityState === 'visible') alVolver() }
   doc?.addEventListener('visibilitychange', alVisible)
   ventana?.addEventListener('online', alVolver)
+  const dejarDeVigilarRed = alCambiarDeRed(alVolver)
 
   conectar()
 
@@ -396,6 +408,7 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
       socket = null
       doc?.removeEventListener('visibilitychange', alVisible)
       ventana?.removeEventListener('online', alVolver)
+      dejarDeVigilarRed()
       conexion.value = 'caida'
     },
   }

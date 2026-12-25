@@ -125,7 +125,8 @@ export async function crearRelevo({ puerto, web }: { puerto: number; web: string
 
       if (papel === null) {
         if (m.t !== 'abrir' && m.t !== 'entrar') return
-        if (frenado(ip)) { ws.close(1008, 'Demasiados intentos'); return }
+        // El tablero no se frena: su clave no se adivina, y los fallos pueden ser de celulares que lo esperan
+        if (m.t === 'entrar' && frenado(ip)) { ws.close(1008, 'Demasiados intentos'); return }
         papel = m.t === 'abrir' ? abrir(ws, m) : entrar(ws, m)
         if (papel) { clearTimeout(presentarse); return }
         anotarFallo(ip)

@@ -8,6 +8,8 @@ export interface Pulso {
   abrir(): void
   /** Llegó un mensaje del servidor. `respuesta`: es la contestación a un pulso. */
   vivo(respuesta?: boolean): void
+  /** Comprueba ya la conexión, sin esperar al siguiente latido. */
+  preguntar(): void
   parar(): void
 }
 
@@ -56,6 +58,21 @@ export function crearPulso({ reloj, enviar, alMorir }: {
       latiendo = true
       latir()
     },
+    preguntar() {
+      if (!latiendo) return // recién se está abriendo: ya tiene su propio límite
+      cancelar?.()
+      preguntado = true
+      hubo = false
+      enviar()
+      latir()
+    },
     parar,
   }
+}
+
+/** Avisa cuando el aparato pasa de Wi-Fi a datos o al revés. Solo Android lo cuenta; en iPhone lo nota el pulso. */
+export function alCambiarDeRed(fn: () => void): () => void {
+  const red = typeof navigator === 'undefined' ? undefined : (navigator as Navigator & { connection?: EventTarget }).connection
+  red?.addEventListener?.('change', fn)
+  return () => red?.removeEventListener?.('change', fn)
 }

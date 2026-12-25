@@ -137,6 +137,45 @@ describe('conexión del celular', () => {
     expect([c.mesa.yo.value, almacen.valor, c.mesa.conexion.value]).toEqual([null, null, 'lista'])
   })
 
+  it('con asiento, si el servidor se reinició y la sala aún no vuelve, espera al tablero en vez de pedir otro código', () => {
+    const c = celular({}, almacenFalso(JSON.stringify({ clave: CLAVE, pin: '1234', yo: 'a1' })))
+    c.enlace().eventos.abierto()
+    c.enlace().entrega({ t: 'salaNoExiste' })
+    expect(c.mesa.conexion.value).toBe('sinTablero')
+    c.reloj.avanzar(1_000)
+    expect(c.rel.enlaces).toHaveLength(2)
+    c.reloj.avanzar(3 * 60_000)
+    c.enlace().entrega({ t: 'salaNoExiste' })
+    expect(c.mesa.conexion.value).toBe('salaNoExiste')
+  })
+
+  it('sin asiento, dice enseguida que la sala no existe', () => {
+    const c = celular()
+    c.enlace().eventos.abierto()
+    c.enlace().entrega({ t: 'salaNoExiste' })
+    expect(c.mesa.conexion.value).toBe('salaNoExiste')
+  })
+
+  it('con la pantalla apagada no insiste; al encenderla vuelve al instante', () => {
+    let alCambiar: () => void = () => undefined
+    const documento = { visibilityState: 'hidden', addEventListener: (_: string, f: () => void) => { alCambiar = f }, removeEventListener: () => undefined }
+    const global = globalThis as unknown as { document?: unknown }
+    global.document = documento
+    try {
+      const c = celular()
+      conectado(c)
+      c.enlace().caer()
+      c.reloj.avanzar(60_000)
+      expect(c.rel.enlaces).toHaveLength(1)
+      documento.visibilityState = 'visible'
+      alCambiar()
+      expect(c.rel.enlaces).toHaveLength(2)
+      c.mesa.cerrar()
+    } finally {
+      delete global.document
+    }
+  })
+
   it('cerrar corta la conexión y ya no reconecta', () => {
     const c = celular()
     conectado(c)

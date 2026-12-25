@@ -32,6 +32,14 @@ El QR lleva la IP, no un nombre `.local`, que en Android no siempre resuelve.
 
 **Límites de servir por `http://` con una IP local:** el navegador no da bloqueo de apagado de pantalla ni `crypto.randomUUID`. La app mantiene la pantalla encendida de forma nativa. El celular debe tolerar que la pantalla se apague y reconectar solo.
 
+**Por internet (Cloudflare).** Todas las salas viven en un solo Durable Object.
+- **Dónde nace.** Cloudflare no tiene Durable Objects en Sudamérica; se pide el este de Norteamérica (`enam`), lo más cercano al Perú. Solo cuenta la primera vez que se crea: después no se mueve.
+- **Cuánto aguanta gratis.** El plan gratuito da 100 000 pedidos y 13 000 GB-s al día. Un solo objeto encendido 24 horas gasta unos 10 800 GB-s, y los pulsos de una mesa de seis, cerca de 300 pedidos por hora: unas 300 horas de mesa al día (cálculo, no medición). Repartir las salas en varios objetos gastaría más.
+- **Quien se va sin avisar.** Un celular callado 45 s se da por ido y un tablero callado 100 s deja la sala en espera; la sala se guarda 6 horas y el tablero vuelve con su clave.
+- **Pantalla apagada o cambio de red.** El celular no insiste con la pantalla apagada; al encenderla o al pasar de Wi-Fi a datos comprueba la conexión y vuelve al instante.
+- **Al publicar una versión nueva** se cortan todas las conexiones. El tablero reabre su sala con el mismo código; los celulares con asiento esperan hasta 2 minutos.
+- **Freno al abuso.** 20 salas y 100 conexiones por origen (una casa con IPv6 cuenta como un solo origen); quien pasa el límite de mensajes 3 segundos seguidos queda cortado.
+
 ## 3. Arquitectura
 ```
 Tablet (tablero)                               Celulares
