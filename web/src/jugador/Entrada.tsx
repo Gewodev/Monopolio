@@ -1,28 +1,56 @@
-import { useState } from 'preact/hooks'
+import { useEffect, useRef, useState } from 'preact/hooks'
 import type { Acabado, InfoSala, MesaCelular } from '../comun/contrato.ts'
 import { ACABADOS, COLORES, FICHAS, colorDe, fichaDe } from '../comun/catalogo.ts'
-import { Retrato } from './retrato.tsx'
+import { Anfitrion } from '../comun/Anfitrion.tsx'
+import { Logo } from '../comun/Logo.tsx'
 import { diferido } from '../comun/diferido.tsx'
 import { Icono } from './iconos.tsx'
+import { Disco, tono } from './piezas.tsx'
+import { Retrato } from './retrato.tsx'
 
 const FichaVisor = diferido(() => import('./FichaVisor.tsx').then(m => m.FichaVisor), <div class="ficha-visor" />)
 
-/** Entrada en una sola pantalla: la ficha en su nicho, la tira de fichas, acabado, color y nombre. */
+/** Sin código en la dirección: se escribe el de la pantalla grande y entra solo al completarlo. */
+export function CodigoSala({ error }: { error?: string }) {
+  const [codigo, setCodigo] = useState('')
+  const campo = useRef<HTMLInputElement>(null)
+  useEffect(() => campo.current?.focus(), [])
+  const poner = (v: string) => {
+    const limpio = v.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 4)
+    setCodigo(limpio)
+    if (limpio.length === 4) location.search = `?s=${encodeURIComponent(limpio)}`
+  }
+  return (
+    <main class="pantalla centrada codigo-sala">
+      <Logo />
+      <Anfitrion pose="saluda" quien="pareja" />
+      <h1>Entra a la mesa</h1>
+      <p>Escribe el código que ves en la pantalla grande, o escanea su QR con la cámara.</p>
+      <label class={`cuadros${error && !codigo ? ' mal' : ''}`}>
+        <span class="solo-lectores">Código de la mesa, cuatro letras o números</span>
+        <input ref={campo} value={codigo} maxLength={4} autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellcheck={false} enterkeyhint="go" onInput={e => poner(e.currentTarget.value)} />
+        {[0, 1, 2, 3].map(i => <i key={i} aria-hidden="true" class={codigo.length === i ? 'aqui' : ''}>{codigo[i] ?? ''}</i>)}
+      </label>
+      {error && !codigo && <p class="error" role="alert">{error}</p>}
+      {codigo.length === 4 && <span class="cargando" role="status" aria-label="Entrando" />}
+    </main>
+  )
+}
+
+/** Entrada en una sola pantalla: mi ficha en grande, su color, su acabado y mi nombre. */
 export function Entrada({ mesa, info }: { mesa: MesaCelular; info: InfoSala }) {
-  const [modo, setModo] = useState<'nuevo' | 'retomar'>('nuevo')
+  const libre = <T extends { id: string }>(lista: readonly T[], campo: 'ficha' | 'color') => (lista.find(x => !info.asientos.some(a => a[campo] === x.id)) ?? lista[0]!).id
+  const [volver, setVolver] = useState(false)
   const [nombre, setNombre] = useState('')
-  const [ficha, setFicha] = useState(FICHAS[0]!.id)
+  const [ficha, setFicha] = useState(() => libre(FICHAS, 'ficha'))
+  const [color, setColor] = useState(() => libre(COLORES, 'color'))
   const [acabado, setAcabado] = useState<Acabado>('pintado')
-  const [color, setColor] = useState(COLORES[0]!.id)
   const [error, setError] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState(false)
-  const [asiento, setAsiento] = useState<string | null>(null)
-  const [pin, setPin] = useState('')
-
   const dueno = (campo: 'ficha' | 'color', valor: string) => info.asientos.find(a => a[campo] === valor)
-  const tomadaFicha = dueno('ficha', ficha)
-  const tomadoColor = dueno('color', color)
-  const listo = nombre.trim().length > 0 && !tomadaFicha && !tomadoColor && !ocupado
+  const tomada = dueno('ficha', ficha), tomado = dueno('color', color)
+
+  if (volver) return <Retomar mesa={mesa} info={info} alVolver={() => setVolver(false)} />
 
   async function entrar(): Promise<void> {
     setError(null)
@@ -31,8 +59,56 @@ export function Entrada({ mesa, info }: { mesa: MesaCelular; info: InfoSala }) {
     setOcupado(false)
     if (!r.ok) setError(r.motivo)
   }
+  const falta = !nombre.trim() ? 'Escribe tu nombre' : tomada ? `${tomada.nombre} ya tiene esa ficha` : tomado ? `${tomado.nombre} ya usa ese color` : null
+  const c = colorDe(color)
+  return (
+    <form class="pantalla entrada" style={{ '--c': c.hex, '--t': c.tinta }} onSubmit={e => { e.preventDefault(); if (!falta && !ocupado) void entrar() }}>
+      <section class="vitrina">
+        <header><Logo /><span>Mesa <b>{info.sala}</b></span></header>
+        <FichaVisor ficha={ficha} color={color} acabado={acabado} />
+        <div class="vitrina-pie">
+          <p><b>{fichaDe(ficha).nombre}</b>{fichaDe(ficha).lema}</p>
+          <div class="acabados" role="radiogroup" aria-label="Acabado">{ACABADOS.map(a => (
+            <button key={a.id} type="button" role="radio" aria-checked={acabado === a.id} aria-label={a.nombre} class={a.id} onClick={() => setAcabado(a.id)}><i /></button>
+          ))}</div>
+        </div>
+      </section>
+      <div class="carrusel" role="radiogroup" aria-label="Fichas" data-desliza>
+        {FICHAS.map(x => {
+          const d = dueno('ficha', x.id)
+          return (
+            <button key={x.id} type="button" role="radio" aria-checked={ficha === x.id} aria-label={d ? `${x.nombre}, la tiene ${d.nombre}` : x.nombre} disabled={!!d} class="ficha-opcion"
+              onClick={e => { setFicha(x.id); e.currentTarget.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }) }}>
+              <Retrato ficha={x.id} acabado="pintado" color={color} />
+              {d && <small>{d.nombre}</small>}
+            </button>
+          )
+        })}
+      </div>
+      <div class="muestras" role="radiogroup" aria-label="Tu color">
+        {COLORES.map(x => {
+          const d = dueno('color', x.id)
+          return <button key={x.id} type="button" role="radio" aria-checked={color === x.id} class="muestra" style={{ '--c': x.hex }} aria-label={d ? `${x.nombre}, lo usa ${d.nombre}` : x.nombre} disabled={!!d} onClick={() => setColor(x.id)}><i /></button>
+        })}
+      </div>
+      <label class="campo"><span>Tu nombre</span>
+        <input value={nombre} maxLength={14} autoComplete="given-name" autoCapitalize="words" enterkeyhint="go" placeholder="Como te dicen en la mesa" onInput={e => setNombre(e.currentTarget.value)} />
+      </label>
+      {error && <p class="error" role="alert">{error}</p>}
+      <footer>
+        <button class="boton accion principal" type="submit" disabled={!!falta || ocupado}>{ocupado ? 'Entrando' : falta ?? 'Sentarme a jugar'}</button>
+        {info.etapa === 'jugando' && <button class="enlace" type="button" onClick={() => setVolver(true)}>Ya tenía asiento: volver con mi PIN</button>}
+      </footer>
+    </form>
+  )
+}
 
-  async function retomar(): Promise<void> {
+function Retomar({ mesa, info, alVolver }: { mesa: MesaCelular; info: InfoSala; alVolver: () => void }) {
+  const [asiento, setAsiento] = useState<string | null>(null)
+  const [pin, setPin] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [ocupado, setOcupado] = useState(false)
+  async function entrar(): Promise<void> {
     if (!asiento) return
     setError(null)
     setOcupado(true)
@@ -40,110 +116,17 @@ export function Entrada({ mesa, info }: { mesa: MesaCelular; info: InfoSala }) {
     setOcupado(false)
     if (!r.ok) setError(r.motivo)
   }
-
-  if (modo === 'retomar') {
-    return (
-      <section class="pantalla entrada">
-        <header class="cabezal">
-          <button class="volver" type="button" onClick={() => setModo('nuevo')}>Volver</button>
-          <h1>Volver a mi asiento</h1>
-        </header>
-        <p class="ayuda">Elige tu nombre en la mesa y escribe el PIN que ves en tus ajustes.</p>
-        <ul class="lista-asientos">
-          {info.asientos.map(a => (
-            <li key={a.id}>
-              <button type="button" class={`asiento ${asiento === a.id ? 'elegido' : ''}`} aria-pressed={asiento === a.id} onClick={() => setAsiento(a.id)}>
-                <Retrato ficha={a.ficha} acabado={a.acabado} color={a.color} tam={48} />
-                <span>{a.nombre}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-        <label class="campo">
-          <span>PIN</span>
-          <input inputMode="numeric" autoComplete="one-time-code" maxLength={4} value={pin} onInput={e => setPin((e.target as HTMLInputElement).value.replace(/\D/g, ''))} />
-        </label>
-        {error && <p class="error" role="alert">{error}</p>}
-        <button class="boton sol grande" type="button" disabled={!asiento || pin.length !== 4 || ocupado} onClick={() => void retomar()}>Volver a entrar</button>
-      </section>
-    )
-  }
-
-  const colorHex = colorDe(color).hex
   return (
-    <section class="pantalla entrada entrada-unica">
-      <header class="cabezal-entrada"><h1>Elige tu ficha</h1><span>Mesa <b>{info.sala}</b></span></header>
-
-      <div class="nicho-ficha" style={{ '--c': colorHex }}>
-        <FichaVisor ficha={ficha} color={color} acabado={acabado} />
-        <p class="lema"><b>{fichaDe(ficha).nombre}</b>{fichaDe(ficha).lema}</p>
-      </div>
-
-      <div class="carrusel" role="radiogroup" aria-label="Fichas">
-        {FICHAS.map(x => {
-          const d = dueno('ficha', x.id)
-          return (
-            <button
-              key={x.id}
-              type="button"
-              role="radio"
-              aria-checked={ficha === x.id}
-              aria-label={d ? `${x.nombre}, la tiene ${d.nombre}` : x.nombre}
-              disabled={!!d}
-              class={`ficha-opcion ${ficha === x.id ? 'elegida' : ''}`}
-              onClick={() => setFicha(x.id)}
-            >
-              <Retrato ficha={x.id} acabado="pintado" color={color} tam={60} />
-              <span class="nombre-ficha">{d ? d.nombre : x.nombre}</span>
-            </button>
-          )
-        })}
-      </div>
-
-      <div class="fila-metal" role="radiogroup" aria-label="Acabado">
-        {ACABADOS.map(a => (
-          <button key={a.id} type="button" role="radio" aria-checked={acabado === a.id} class={`metal ${a.id} ${acabado === a.id ? 'elegido' : ''}`} onClick={() => setAcabado(a.id)}>
-            <span class="muestra-metal" aria-hidden="true" />
-            <span>{a.nombre}</span>
-          </button>
-        ))}
-      </div>
-
-      <div class="muestras" role="radiogroup" aria-label="Color del aro">
-        {COLORES.map(c => {
-          const d = dueno('color', c.id)
-          return (
-            <button
-              key={c.id}
-              type="button"
-              role="radio"
-              aria-checked={color === c.id}
-              class={`muestra ${color === c.id ? 'elegida' : ''}`}
-              style={{ '--c': c.hex }}
-              aria-label={d ? `${c.nombre}, lo usa ${d.nombre}` : c.nombre}
-              disabled={!!d}
-              onClick={() => setColor(c.id)}
-            />
-          )
-        })}
-      </div>
-
-      <label class="tu-nombre">
-        <span>Tu nombre</span>
-        <input value={nombre} maxLength={14} autoComplete="off" autoCapitalize="words" placeholder="Ej. Rosa" onInput={e => setNombre((e.target as HTMLInputElement).value)} />
+    <form class="pantalla retomar" onSubmit={e => { e.preventDefault(); void entrar() }}>
+      <header><button class="redondo" type="button" aria-label="Volver" onClick={alVolver}><Icono nombre="atras" /></button><h1>Vuelve a tu asiento</h1></header>
+      <ul>{info.asientos.map(a => (
+        <li key={a.id}><button type="button" style={tono(a)} aria-pressed={asiento === a.id} onClick={() => setAsiento(a.id)}><Disco a={a} tam={56} /><b>{a.nombre}</b></button></li>
+      ))}</ul>
+      <label class="campo"><span>Tu PIN, está en los ajustes o en la pantalla grande</span>
+        <input class="pin" inputMode="numeric" autoComplete="one-time-code" maxLength={4} value={pin} onInput={e => setPin(e.currentTarget.value.replace(/\D/g, ''))} />
       </label>
-
-      {(tomadaFicha || tomadoColor) && (
-        <p class="error" role="status">
-          {tomadaFicha ? `Esa ficha la tiene ${tomadaFicha.nombre}.` : `Ese color lo usa ${tomadoColor?.nombre}.`}
-        </p>
-      )}
       {error && <p class="error" role="alert">{error}</p>}
-      <button class="boton verde grande entrar-btn" type="button" disabled={!listo} onClick={() => void entrar()}>
-        <Icono nombre="flecha" tam={26} />
-        <span>Entrar a la mesa</span>
-      </button>
-      {info.etapa === 'jugando' && <button class="enlace" type="button" onClick={() => setModo('retomar')}>Ya tengo asiento: volver con PIN</button>}
-    </section>
+      <footer><button class="boton accion principal" type="submit" disabled={!asiento || pin.length !== 4 || ocupado}>{!asiento ? 'Elige tu nombre' : 'Volver a jugar'}</button></footer>
+    </form>
   )
 }

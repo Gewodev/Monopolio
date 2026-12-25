@@ -1,55 +1,50 @@
-import { useEffect, useState } from 'preact/hooks'
-import { cima, totalDeuda, type Evento, type Vista } from '@soles/motor'
-import type { EstadoConexion, InfoSala, MesaCelular } from '../comun/contrato.ts'
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
+import { cima, type Accion, type Evento, type Vista } from '@soles/motor'
+import type { EstadoConexion, Gesto, InfoSala, MesaCelular } from '../comun/contrato.ts'
 import { ajustes } from '../comun/ajustes.ts'
-import { colorDe } from '../comun/catalogo.ts'
-import { sonar, vibrar, type Sonido } from '../comun/sonido.ts'
-import { crearMesaDemo } from './demo.ts'
-import { crearMesaCelular } from '../comun/red.ts'
-import { Entrada } from './Entrada.tsx'
-import { vigilarFotos } from './fotos.ts'
-import { Cabecera } from './Cabecera.tsx'
-import { Momento, BarraMomento, type Reciente } from './Momento.tsx'
-import { Dinero } from './Dinero.tsx'
-import { Propiedades } from './Propiedades.tsx'
-import { Tratos } from './Tratos.tsx'
-import { Gente } from './Gente.tsx'
-import { Ajustes } from './Ajustes.tsx'
-import { Icono, type NombreIcono } from './iconos.tsx'
-import { Retrato } from './retrato.tsx'
-import { avisoDe, type Aviso } from './avisos.ts'
-import { Anfitrion } from '../comun/Anfitrion.tsx'
-import { cargarModelo } from '../comun/modelos.ts'
+import { Anfitrion, type Pose } from '../comun/Anfitrion.tsx'
 import { Logo } from '../comun/Logo.tsx'
-import type { Pose } from '../comun/Anfitrion.tsx'
+import { sonar, vibrar, type Sonido } from '../comun/sonido.ts'
+import { cargarModelo } from '../comun/modelos.ts'
+import { crearMesaCelular } from '../comun/red.ts'
+import { crearMesaDemo } from './demo.ts'
+import { Ajustes } from './Ajustes.tsx'
+import { Archivador } from './Archivador.tsx'
+import { avisoDe, type Aviso } from './avisos.ts'
+import { Cabecera } from './Cabecera.tsx'
+import { BORRADOR, Cambiar, type Borrador } from './Cambiar.tsx'
+import { CartaAbierta } from './CartaAbierta.tsx'
+import { Billetera } from './Dinero.tsx'
+import { Entrada, CodigoSala } from './Entrada.tsx'
+import { Construir, EscenaDe, textoEscena } from './Escenas.tsx'
+import { vigilarFotos } from './fotos.ts'
+import { Gente } from './Gente.tsx'
+import { Icono, type NombreIcono } from './iconos.tsx'
+import { Mapa } from './Mapa.tsx'
+import { pasosDe, VerPaso, type Paso } from './Paso.tsx'
+import { Disco, Reloj, tono } from './piezas.tsx'
+import { claveEscena, contar, haciendo, nombreDe, opcion, turnosHasta, type Pestana } from './util.ts'
 import { Vuelos, type Vuelo } from './Vuelos.tsx'
-import { nombreDe, type Pestana } from './util.ts'
 import './jugador.css'
+import './escenas.css'
 
-// Demo solo en desarrollo: `/jugar?demo=compra` (ver demo.ts). En producción la sala llega en `?s=ABCD`.
 vigilarFotos()
 
+// Demo solo en desarrollo: `/jugar?demo=compra` (ver demo.ts). En producción la sala llega en `?s=ABCD`.
 const escenario = import.meta.env.DEV ? new URLSearchParams(location.search).get('demo') : null
 const sala = new URLSearchParams(location.search).get('s')?.trim().toUpperCase() || null
 
 const PESTANAS: { id: Pestana; texto: string; icono: NombreIcono }[] = [
-  { id: 'turno', texto: 'Jugar', icono: 'turno' },
-  { id: 'dinero', texto: 'Dinero', icono: 'dinero' },
-  { id: 'propiedades', texto: 'Terrenos', icono: 'propiedad' },
-  { id: 'tratos', texto: 'Tratos', icono: 'tratos' },
-  { id: 'gente', texto: 'Mesa', icono: 'gente' },
+  { id: 'cartas', texto: 'Mis cartas', icono: 'cartas' },
+  { id: 'cambiar', texto: 'Cambiar', icono: 'tratos' },
+  { id: 'tablero', texto: 'Tablero', icono: 'tablero' },
+  { id: 'jugadores', texto: 'Jugadores', icono: 'gente' },
 ]
 
-const SONIDO_DE: Partial<Record<Evento['tipo'], Sonido>> = { dinero: 'moneda', dados: 'dados', deuda: 'alerta', eliminado: 'alerta', tratoCerrado: 'exito', subastaCierra: 'exito' }
+const SONIDO_DE: Partial<Record<Evento['tipo'], Sonido>> = { dados: 'dados', deuda: 'alerta', eliminado: 'alerta', tratoCerrado: 'exito', subastaCierra: 'exito' }
 
 export default function Jugador() {
   const [mesa] = useState<MesaCelular | null>(() => (escenario !== null ? crearMesaDemo(escenario) : sala ? crearMesaCelular(sala) : null))
-  const [pestana, setPestana] = useState<Pestana>('turno')
-  const [ajustesAbiertos, setAjustesAbiertos] = useState(false)
-  const [avisos, setAvisos] = useState<Aviso[]>([])
-  const [recientes, setRecientes] = useState<Reciente[]>([])
-  const [vuelos, setVuelos] = useState<Vuelo[]>([])
-  const [delta, setDelta] = useState<{ id: number; monto: number } | null>(null)
   const pref = ajustes.value
 
   useEffect(() => {
@@ -57,214 +52,219 @@ export default function Jugador() {
     html.classList.toggle('sin-movimiento', pref.movimiento)
     html.classList.toggle('texto-grande', pref.textoGrande)
   }, [pref.movimiento, pref.textoGrande])
-
-  useEffect(() => {
-    if (!mesa) return
-    const quitar = mesa.alPasar((eventos, vista) => {
-      const yo = mesa.yo.value
-      if (!yo) return
-      const nombre = (id: string) => nombreDe(vista, id, yo)
-      for (const ev of eventos) {
-        const sonido = SONIDO_DE[ev.tipo]
-        if (sonido) sonar(sonido)
-        if (ev.tipo === 'dinero' && (ev.a === yo || ev.de === yo)) {
-          vibrar(ev.a === yo ? 30 : 15)
-          const monto = ev.a === yo ? ev.monto : -ev.monto
-          setDelta({ id: Date.now(), monto })
-        }
-        if (ev.tipo === 'dinero' && (ev.a === yo || ev.de === yo)) {
-          const id = Date.now() + Math.random()
-          const monto = ev.a === yo ? ev.monto : -ev.monto
-          const texto = avisoDe(ev, yo, nombre)?.texto ?? ''
-          setVuelos(prev => [...prev, { id, monto, texto }].slice(-3))
-          setTimeout(() => setVuelos(prev => prev.filter(x => x.id !== id)), 2000)
-        }
-        const aviso = avisoDe(ev, yo, nombre)
-        if (aviso) {
-          setAvisos([aviso])
-          setRecientes(prev => [...prev, { id: aviso.id, texto: aviso.texto, tono: aviso.tono }].slice(-6))
-          setTimeout(() => setAvisos(prev => prev.filter(x => x.id !== aviso.id)), 2600)
-        }
-      }
-    })
-    return () => {
-      quitar()
-      mesa.cerrar()
-    }
-  }, [mesa])
+  useEffect(() => () => mesa?.cerrar(), [mesa])
 
   if (!mesa) return <CodigoSala />
 
   const conexion: EstadoConexion | 'sinTablero' | 'salaNoExiste' | 'lleno' | 'fuera' = mesa.conexion.value
-  const info = mesa.info.value
-  const vista = mesa.vista.value
-  const yo = mesa.yo.value
+  const info = mesa.info.value, vista = mesa.vista.value, yo = mesa.yo.value
 
-  if (conexion === 'sinTablero' || conexion === 'salaNoExiste' || conexion === 'lleno' || conexion === 'fuera') {
-    const textos = {
-      sinTablero: ['El tablero no responde', 'Revisa que la tablet siga abierta y en la misma red.'],
-      salaNoExiste: ['Esa sala no existe', 'Escanea de nuevo el código de la tablet.'],
-      lleno: ['La mesa está llena', 'Ya hay 8 personas en la sala.'],
-      fuera: ['Saliste de la mesa', 'Entra de nuevo con tu PIN cuando quieras.'],
-    }[conexion]
-    return <Pantalla pose="pobre"><h1>{textos[0]}</h1><p>{textos[1]}</p></Pantalla>
+  if (conexion === 'salaNoExiste') return <CodigoSala error="Esa mesa no existe. Revisa el código en la pantalla grande." />
+  if (conexion === 'sinTablero' || conexion === 'lleno' || conexion === 'fuera') {
+    const [rotulo, texto] = {
+      sinTablero: ['El tablero no responde', 'Revisa que la pantalla grande siga abierta. Entrarás solo cuando vuelva.'],
+      lleno: ['La mesa está llena', 'Ya hay 8 personas en la partida.'],
+      fuera: ['Saliste de la mesa', 'Puedes volver a tu asiento con tu PIN.'],
+    }[conexion] as [string, string]
+    return <Pantalla pose="pobre"><h1>{rotulo}</h1><p>{texto}</p>{conexion !== 'lleno' && <button class="boton accion" type="button" onClick={() => location.reload()}>Volver a entrar</button>}</Pantalla>
   }
-  if (!info) return <Pantalla pose="pututu"><h1>Conectando con el tablero…</h1></Pantalla>
-
-  const reconectando = conexion !== 'lista'
-  const cuerpo = !yo || !info ? (
-    <Entrada mesa={mesa} info={info} />
-  ) : !vista ? (
-    <SalaEspera info={info} pin={mesa.pin.value} yoId={yo} />
-  ) : (
-    <Juego
-      mesa={mesa}
-      vista={vista}
-      pestana={pestana}
-      setPestana={setPestana}
-      yo={yo}
-      info={info}
-      delta={delta}
-      avisos={avisos}
-      recientes={recientes}
-      onAjustes={() => setAjustesAbiertos(true)}
-    />
-  )
+  if (!info) return <Pantalla pose="pututu"><h1>Buscando la mesa {sala}</h1><span class="cargando" role="status" aria-label="Conectando" /></Pantalla>
 
   return (
     <div class="app">
-      {reconectando && <p class="banda-conexion" role="status">Reconectando con el tablero…</p>}
-      {cuerpo}
-      <Vuelos items={vuelos} />
-      {ajustesAbiertos && (
-        <Ajustes
-          mesa={mesa}
-          asiento={info.asientos.find(a => a.id === yo)}
-          pin={mesa.pin.value}
-          asientos={info.asientos}
-          onCerrar={() => setAjustesAbiertos(false)}
-        />
-      )}
+      {conexion !== 'lista' && <p class="banda-conexion" role="status">Reconectando con el tablero</p>}
+      {!yo ? <Entrada mesa={mesa} info={info} /> : !vista ? <SalaEspera info={info} pin={mesa.pin.value} yoId={yo} /> : <Juego mesa={mesa} vista={vista} yo={yo} info={info} />}
     </div>
   )
 }
 
 function Pantalla({ children, pose = 'saluda' }: { children: preact.ComponentChildren; pose?: Pose }) {
-  return <main class="pantalla centrada"><Logo /><Anfitrion pose={pose} />{children}</main>
+  return <main class="pantalla centrada"><Logo /><Anfitrion pose={pose} quien="pareja" />{children}</main>
 }
 
 function SalaEspera({ info, pin, yoId }: { info: InfoSala; pin: string | null; yoId: string }) {
   const yo = info.asientos.find(a => a.id === yoId)
+  const otros = info.asientos.filter(a => a.id !== yoId)
   // Los dados se bajan mientras se espera, para que en el primer turno ya estén en la mano.
   useEffect(() => {
     const t = setTimeout(() => { void import('./Dados3D.tsx').catch(() => {}); void cargarModelo('/piezas/dado.glb').catch(() => {}) }, 700)
     return () => clearTimeout(t)
   }, [])
   return (
-    <main class="pantalla sala-espera">
-      <Logo />
-      {yo && <section class="mi-ficha" style={{ '--c': colorDe(yo.color).hex, '--t': colorDe(yo.color).tinta }}><Retrato ficha={yo.ficha} acabado={yo.acabado} color={yo.color} nombre={yo.nombre} tam={148} /><div><h1>{yo.nombre}</h1><p>Ya estás en la mesa <b>{info.sala}</b></p></div></section>}
-      <ul>
-        {info.asientos.filter(a => a.id !== yoId).map(a => <li key={a.id} class={a.conectado ? '' : 'lejos'}><Retrato ficha={a.ficha} acabado={a.acabado} color={a.color} nombre={a.nombre} tam={64} /><b>{a.nombre}</b></li>)}
-      </ul>
-      {info.asientos.length < 5 && <div class="espera-chuto"><div><Anfitrion pose={info.asientos.length === 1 ? 'pututu' : 'baile'} /><p>{info.asientos.length === 1 ? 'Eres la primera persona en llegar. ¡Llama a los demás!' : 'Ya casi. Falta que toquen «Empezar» en el tablero.'}</p></div></div>}
-      <footer><p>La partida empieza desde el tablero. Si se te cierra esto, vuelves con tu PIN <b>{pin ?? '----'}</b></p></footer>
+    <main class="pantalla sala-espera" style={tono(yo)}>
+      <section class="mi-lugar">
+        <Logo />
+        <Disco a={yo} tam={132} />
+        <h1>{yo?.nombre}</h1>
+        <p>Ya tienes asiento en la mesa {info.sala}</p>
+      </section>
+      <section class="sillas">
+        <h2>{otros.length ? `En la mesa contigo` : 'Eres la primera persona en llegar'}</h2>
+        <ul>
+          {otros.map(a => <li key={a.id} class={a.conectado ? '' : 'lejos'}><Disco a={a} tam={60} /><b>{a.nombre}</b></li>)}
+          {Array.from({ length: Math.max(0, (otros.length < 4 ? 4 : 7) - otros.length) }, (_, i) => <li key={`v${i}`} class="libre"><i /><span>Libre</span></li>)}
+        </ul>
+        <div class="sala-anfitrion"><Anfitrion pose={otros.length ? 'baile' : 'pututu'} quien="pareja" /></div>
+      </section>
+      <footer><p>{otros.length ? 'La partida empieza en la pantalla grande.' : 'Llama a los demás: hacen falta dos para jugar.'}</p><p>Tu PIN para volver: <b>{pin ?? '----'}</b></p></footer>
     </main>
   )
 }
 
-interface JuegoProps {
-  mesa: MesaCelular
-  vista: Vista
-  pestana: Pestana
-  setPestana: (p: Pestana) => void
-  yo: string
-  info: InfoSala
-  delta: { id: number; monto: number } | null
-  avisos: Aviso[]
-  recientes: Reciente[]
-  onAjustes: () => void
+/** Hay sitio para el panel y, al lado, el tablero o la carta abierta. */
+const ANCHO = matchMedia('(min-width: 700px) and (min-height: 521px)')
+function useAncho(): boolean {
+  const [si, setSi] = useState(ANCHO.matches)
+  useEffect(() => {
+    const mirar = () => setSi(ANCHO.matches)
+    ANCHO.addEventListener('change', mirar)
+    return () => ANCHO.removeEventListener('change', mirar)
+  }, [])
+  return si
 }
 
-function Juego({ mesa, vista, pestana, setPestana, yo, info, delta, avisos, recientes, onAjustes }: JuegoProps) {
-  const f = cima(vista)
-  const [contra, setContra] = useState<number | null>(null)
+/** Todo lo que pasa en la partida: panel, pestañas y, encima, la pantalla de lo que toca decidir. */
+function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo: string; info: InfoSala }) {
+  const [pestana, setPestana] = useState<Pestana>('cartas')
+  const [cerrada, setCerrada] = useState<string | null>(null)
+  const [carta, setCarta] = useState<{ id: number; entre: number[] } | null>(null)
+  const [obra, setObra] = useState<string | null>(null)
+  const [capa, setCapa] = useState<'ajustes' | 'billetera' | null>(null)
+  const [borrador, setBorrador] = useState<Borrador>(BORRADOR)
+  const [aviso, setAviso] = useState<Aviso | null>(null)
+  const [recientes, setRecientes] = useState<Aviso[]>([])
+  const [vuelos, setVuelos] = useState<Vuelo[]>([])
+  const [pasos, setPasos] = useState<Paso[]>([])
+  const [delta, setDelta] = useState<{ id: number; monto: number } | null>(null)
+  const [nuevas, setNuevas] = useState<number[]>([])
+  const reloj = useRef<ReturnType<typeof setTimeout>>(undefined)
+
+  const ancho = useAncho()
+
+  const enCola = useRef<Vuelo[]>([])
+  const volar = (v: Vuelo) => {
+    setVuelos(prev => [...prev, v].slice(-2))
+    setTimeout(() => setVuelos(prev => prev.filter(x => x.id !== v.id)), 1700)
+  }
+  useEffect(() => {
+    if (pasos.length || !enCola.current.length) return
+    enCola.current.splice(0).forEach(volar)
+  }, [pasos.length])
+
+  const avisar = (a: Aviso) => {
+    setAviso(a)
+    clearTimeout(reloj.current)
+    reloj.current = setTimeout(() => setAviso(null), 3000)
+  }
+
+  useEffect(() => mesa.alPasar((eventos, v) => {
+    const nombre = (id: string) => nombreDe(v, id, yo)
+    const entran = pasosDe(eventos, v, yo)
+    if (entran.length) setPasos(prev => [...prev, ...entran].slice(-4))
+    const cartas = eventos.flatMap(e => (e.tipo === 'propiedad' && e.a === yo ? [e.casilla] : []))
+    if (cartas.length) {
+      setNuevas(cartas)
+      setPestana('cartas')
+      sonar('billete')
+      setTimeout(() => setNuevas([]), 1800)
+    }
+    for (const ev of eventos) {
+      const sonido = SONIDO_DE[ev.tipo]
+      if (sonido) sonar(sonido)
+      if (ev.tipo === 'turno' && ev.jugador === yo) { vibrar(60); sonar('exito') }
+      if (ev.tipo === 'dinero' && (ev.a === yo || ev.de === yo)) {
+        const monto = ev.a === yo ? ev.monto : -ev.monto
+        const id = Date.now() + Math.random()
+        setDelta({ id, monto })
+        // El alquiler ya tiene su propia pantalla con billetes.
+        if (!entran.some(p => p.tipo !== 'carta' && p.monto === ev.monto)) {
+          sonar('moneda')
+          // Si salió una carta, el dinero se mueve cuando ya se leyó.
+          if (entran.length) enCola.current.push({ id, monto })
+          else volar({ id, monto })
+        }
+      }
+      const a = avisoDe(ev, yo, nombre)
+      if (a) {
+        setRecientes(prev => [...prev, a].slice(-8))
+        avisar(a)
+      }
+    }
+  }), [mesa, yo])
+
+  const opciones = mesa.opciones.value, esperando = mesa.esperando.value, animando = mesa.animando.value, enviando = mesa.enviando.value
   const jugador = vista.jugadores.find(j => j.id === yo)
   const asiento = info.asientos.find(a => a.id === yo)
-  const debe = f.tipo === 'deuda' && f.deudor === yo ? totalDeuda(f) : null
-  const opciones = mesa.opciones.value
-  const esperando = mesa.esperando.value
+  const cuenta = useMemo(() => contar(vista, yo), [vista, yo])
+  const jugar = (a: Accion, gesto?: Gesto) => {
+    void mesa.jugar(a, gesto).then(r => { if (!r.ok) { sonar('alerta'); avisar({ id: Date.now(), texto: r.error ?? 'No se pudo. Prueba de nuevo.', tono: 'mal' }) } })
+  }
+  const abrir = (id: number, entre: number[]) => setCarta({ id, entre })
+  const f = cima(vista)
+  const clave = claveEscena(vista, yo, esperando)
+  // Mientras el tablero cuenta una jugada, solo sigue abierta la pantalla de quien lanzó y la subasta.
+  const vigente = clave !== null && (animando === null || f.tipo === 'subasta' || (f.tipo === 'tirar' && animando === yo))
+  const escenaAbierta = vigente && cerrada !== clave && borrador.contra === null
+  const paso = pasos[0]
+  // El dinero de un cobro que todavía no se vio entra en la cuenta cuando se toca «Cobrar».
+  const visto = (jugador?.efectivo ?? 0) - pasos.reduce((s, p) => s + (p.tipo === 'cobras' ? p.monto : 0), 0)
+  const quien = esperando.find(id => id !== yo) ?? vista.jugadores[vista.turno]?.id ?? yo
+  const miTurno = esperando.includes(yo)
+  const estado = !jugador?.activo ? 'Fuera de la partida' : miTurno ? 'Es tu turno' : jugador.comisaria !== null ? 'En la Comisaría' : 'Esperas tu turno'
+  const tapado = escenaAbierta || !!paso || !!carta || !!obra || capa !== null
 
   return (
-    <main class="juego">
-      <Cabecera
-        asiento={asiento}
-        nombre={jugador?.nombre ?? ''}
-        efectivo={jugador?.efectivo ?? 0}
-        debe={debe}
-        delta={delta}
-        onAjustes={onAjustes}
-        onDeuda={() => setPestana('turno')}
-      />
-      {avisos.length > 0 && (
-        <ul class="avisos" aria-live="polite">
-          {avisos.map(a => <li key={a.id} class={`aviso ${a.tono}`}>{a.texto}</li>)}
-        </ul>
-      )}
-      <div class={`contenido en-${pestana}`} role="region" aria-label={PESTANAS.find(p => p.id === pestana)?.texto}>
-        {pestana === 'turno' && (
-          <Momento
-            mesa={mesa}
-            vista={vista}
-            opciones={opciones}
-            esperando={esperando}
-            yo={yo}
-            asientos={info.asientos}
-            animando={mesa.animando.value}
-            enviando={mesa.enviando.value}
-            irA={setPestana}
-            recientes={recientes}
-            alContraofertar={(id) => { setContra(id); setPestana('tratos') }}
-          />
-        )}
-        {pestana === 'dinero' && <Dinero efectivo={jugador?.efectivo ?? 0} />}
-        {pestana === 'propiedades' && <Propiedades mesa={mesa} vista={vista} opciones={opciones} yo={yo} asientos={info.asientos} />}
-        {pestana === 'tratos' && <Tratos mesa={mesa} vista={vista} opciones={opciones} yo={yo} contra={contra} setContra={setContra} />}
-        {pestana === 'gente' && <Gente vista={vista} yo={yo} asientos={info.asientos} esperando={esperando} />}
+    <main class={`juego${ancho ? ' ancho' : ''}`} style={tono(asiento)}>
+      <div class="panel" inert={tapado && (!ancho || !!paso)}>
+        <Cabecera asiento={asiento} nombre={jugador?.nombre ?? ''} estado={estado} efectivo={visto} cuenta={cuenta} delta={paso ? null : delta} onAjustes={() => setCapa('ajustes')} onBilletera={() => setCapa('billetera')} />
+        <div class={`contenido en-${pestana}`} role="region" aria-label={PESTANAS.find(p => p.id === pestana)?.texto}>
+          {pestana === 'cartas' && <Archivador vista={vista} opciones={opciones} yo={yo} asientos={info.asientos} nuevas={nuevas} abrir={abrir} construir={setObra}
+            pedir={(a, casilla) => { setBorrador({ ...BORRADOR, con: a, recibo: { dinero: 0, casillas: [casilla], salvoconductos: 0 } }); setPestana('cambiar') }} />}
+          {pestana === 'cambiar' && <Cambiar mesa={mesa} vista={vista} opciones={opciones} yo={yo} asientos={info.asientos} borrador={borrador} setBorrador={setBorrador} jugar={jugar} />}
+          {pestana === 'tablero' && <Mapa vista={vista} yo={yo} asientos={info.asientos} recientes={recientes} abrir={abrir} />}
+          {pestana === 'jugadores' && <Gente vista={vista} yo={yo} asientos={info.asientos} esperando={esperando} opciones={opciones} abrir={abrir} cambiarCon={id => { setBorrador({ ...BORRADOR, con: id }); setPestana('cambiar') }} />}
+        </div>
+        <div class="pie">
+          {!(pestana === 'cambiar' && borrador.con) && <Accionar />}
+          <nav class="pestanas" aria-label="Secciones">
+            {PESTANAS.map(p => (
+              <button key={p.id} type="button" class={pestana === p.id ? 'activa' : ''} aria-current={pestana === p.id ? 'page' : undefined} onClick={() => setPestana(p.id)}>
+                <Icono nombre={p.icono} /><span>{p.texto}</span>
+              </button>
+            ))}
+          </nav>
+        </div>
       </div>
-      <div class="pie">
-        {pestana !== 'tratos' && <BarraMomento mesa={mesa} vista={vista} opciones={opciones} esperando={esperando} yo={yo} enviando={mesa.enviando.value} animando={mesa.animando.value} />}
-        <nav class="pestanas" aria-label="Secciones">
-          {PESTANAS.map(p => (
-            <button key={p.id} type="button" class={pestana === p.id ? 'activa' : ''} aria-current={pestana === p.id ? 'page' : undefined} onClick={() => setPestana(p.id)}>
-              <Icono nombre={p.icono} />
-              <span>{p.texto}</span>
-            </button>
-          ))}
-        </nav>
-      </div>
+
+      {ancho && <aside class="lado" aria-label="Tablero"><Mapa vista={vista} yo={yo} asientos={info.asientos} recientes={recientes} abrir={abrir} /></aside>}
+      {escenaAbierta && <EscenaDe key={clave} mesa={mesa} vista={vista} opciones={opciones} yo={yo} asientos={info.asientos} jugar={jugar} abrir={abrir} alVolver={() => setCerrada(clave)}
+        contraofertar={id => {
+          if (f.tipo !== 'trato') return
+          setBorrador({ con: f.de, doy: f.recibo, recibo: f.doy, contra: id })
+          setPestana('cambiar')
+        }} />}
+      {obra && <Construir clave={obra} mesa={mesa} vista={vista} opciones={opciones} yo={yo} jugar={jugar} alVolver={() => setObra(null)} />}
+      {capa === 'billetera' && <Billetera efectivo={visto} alCerrar={() => setCapa(null)} />}
+      {capa === 'ajustes' && <Ajustes mesa={mesa} asiento={asiento} pin={mesa.pin.value} asientos={info.asientos} onCerrar={() => setCapa(null)} />}
+      {carta && <CartaAbierta {...carta} vista={vista} opciones={opciones} yo={yo} asientos={info.asientos} ocupado={enviando} jugar={jugar} cambiar={id => setCarta({ ...carta, id })} alCerrar={() => setCarta(null)} />}
+      {paso && <VerPaso key={paso.id} paso={paso} asientos={info.asientos} efectivo={visto} alSeguir={() => setPasos(prev => prev.slice(1))} />}
+      <Vuelos items={vuelos} />
+      <p class={`aviso${aviso && !paso ? ` ${aviso.tono}` : ' nada'}`} role="status" aria-live="polite">{paso ? '' : aviso?.texto}</p>
+      {info.pausada && <div class="pausa" role="alert"><Anfitrion pose="piensa" quien="ella" /><h2>Partida en pausa</h2><p>Sigue cuando la reanuden en la pantalla grande.</p></div>}
     </main>
   )
-}
 
-/** Sin código en la dirección: el jugador escribe el de la tablet. */
-function CodigoSala() {
-  const [codigo, setCodigo] = useState('')
-  return (
-    <Pantalla>
-      <h1>Entra a la mesa</h1>
-      <p>Escribe el código de cuatro letras o números que ves en la tablet.</p>
-      <form class="bloque" onSubmit={e => {
-        e.preventDefault()
-        const limpio = codigo.trim().toUpperCase()
-        if (limpio.length === 4) location.search = `?s=${encodeURIComponent(limpio)}`
-      }}>
-        <label class="campo">
-          <span>Código de sala</span>
-          <input value={codigo} maxLength={4} autoCapitalize="characters" autoComplete="off" onInput={e => setCodigo((e.target as HTMLInputElement).value.replace(/[^a-zA-Z0-9]/g, ''))} />
-        </label>
-        <button class="boton sol grande" type="submit" disabled={codigo.length !== 4}>Entrar</button>
-      </form>
-    </Pantalla>
-  )
+  /** Lo único que toca hacer ahora, o a quién se espera. */
+  function Accionar() {
+    const vuelve = vigente && !escenaAbierta ? textoEscena(vista, yo) : null
+    if (vuelve) return <button class="boton accion principal" type="button" onClick={() => { setBorrador(BORRADOR); setCerrada(null) }}><Icono nombre={vuelve.icono} tam={28} />{vuelve.texto}<Reloj mesa={mesa} /></button>
+    if (animando === null && opcion(opciones, 'terminarTurno')) return <button class="boton accion principal" type="button" disabled={enviando} onClick={() => jugar({ tipo: 'terminarTurno' })}>Terminar mi turno<Reloj mesa={mesa} /></button>
+    const faltan = jugador?.activo ? turnosHasta(vista, yo) : 0
+    return (
+      <p class="espera" role="status">
+        <Disco a={info.asientos.find(a => a.id === (animando ?? quien))} tam={40} />
+        <span><b>{animando !== null ? 'Mira el tablero' : `${nombreDe(vista, quien, yo)} ${haciendo(f, vista)}`}</b>{faltan > 0 && <small>{faltan === 1 ? 'Vas después' : `Faltan ${faltan} turnos para el tuyo`}</small>}</span>
+      </p>
+    )
+  }
 }

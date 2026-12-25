@@ -1,6 +1,8 @@
 import { useState } from 'preact/hooks'
-import { soles } from '../comun/catalogo.ts'
+import { Billete, Moneda } from '../comun/Cartas.tsx'
 import { Anfitrion } from '../comun/Anfitrion.tsx'
+import { soles } from '../comun/catalogo.ts'
+import { Escena } from './piezas.tsx'
 
 const BILLETES = [200, 100, 50, 20, 10] as const
 const MONEDAS = [5, 2, 1] as const
@@ -19,38 +21,31 @@ export function desglosar(total: number): Map<number, number> {
   return cuentas
 }
 
-export const Billete = ({ valor }: { valor: number }) => <img class="billete" src={`/impreso/billete-${valor}.webp`} alt="" draggable={false} />
-export const Moneda = ({ valor }: { valor: number }) => <img class="moneda" src={`/impreso/moneda-${valor}.webp`} alt="" draggable={false} />
-
-/** Fajo con grosor: cada billete es una lámina desplazada en profundidad; al tocarlo se abre en abanico. */
+/** Un fajo por valor: al tocarlo se abre en abanico para contarlo. */
 function Fajo({ valor, n, abierto, alTocar }: { valor: number; n: number; abierto: boolean; alTocar: () => void }) {
-  const capas = Math.min(n, abierto ? 7 : 9)
+  const capas = Math.min(n, 6)
   return (
     <button type="button" class={`fajo${abierto ? ' abierto' : ''}`} aria-expanded={abierto} aria-label={`${n} ${n === 1 ? 'billete' : 'billetes'} de ${valor}: ${soles(n * valor)}`} onClick={alTocar}>
-      <span class="fajo-pila" style={{ '--n': capas }}>{Array.from({ length: capas }, (_, i) => <span key={i} style={{ '--i': i, '--m': i - (capas - 1) / 2 }}><Billete valor={valor} /></span>)}</span>
-      <span class="fajo-cuenta"><b>× {n}</b><span>{soles(n * valor)}</span></span>
+      <span class="fajo-pila">{Array.from({ length: capas }, (_, i) => <span key={i} style={{ '--i': i, '--m': i - (capas - 1) / 2 }}><Billete valor={valor} /></span>)}</span>
+      <span class="fajo-cuenta"><small>{n} × {valor}</small><b>{soles(n * valor)}</b></span>
     </button>
   )
 }
 
-/** Billetera abierta: fajos ordenados de mayor a menor y el sencillo en el monedero. */
-export function Dinero({ efectivo }: { efectivo: number }) {
+/** La billetera abierta: fajos de mayor a menor y el sencillo al final. */
+export function Billetera({ efectivo, alCerrar }: { efectivo: number; alCerrar: () => void }) {
   const [abierto, setAbierto] = useState<number | null>(null)
   const cuentas = desglosar(efectivo)
-  const hay = BILLETES.filter(v => cuentas.get(v))
   const sueltas = MONEDAS.filter(v => cuentas.get(v))
-  if (efectivo <= 0) return <div class="pestana dinero sin-plata"><Anfitrion pose="pobre" /><h2>Sin un sol</h2><p>Vende casas o hipoteca un terreno para tener efectivo.</p></div>
   return (
-    <div class="pestana dinero">
-      <header class="billetera-total"><span>Tu efectivo</span><b>{soles(efectivo)}</b></header>
-      <div class="billetera">
-        {hay.map(v => <Fajo key={v} valor={v} n={cuentas.get(v)!} abierto={abierto === v} alTocar={() => setAbierto(abierto === v ? null : v)} />)}
-        {sueltas.length > 0 && (
-          <div class="monedero" aria-label="Monedas">
-            {sueltas.map(v => <span key={v} class="pila">{Array.from({ length: Math.min(6, cuentas.get(v)!) }, (_, i) => <span key={i} style={{ '--i': i }}><Moneda valor={v} /></span>)}<b>× {cuentas.get(v)}</b></span>)}
-          </div>
-        )}
-      </div>
-    </div>
+    <Escena titulo="Tu billetera" clase="billetera" alVolver={alCerrar} saldo={soles(efectivo)}>
+      {efectivo <= 0 ? <div class="aparte"><Anfitrion pose="pobre" quien="el" /><h2>Sin un sol</h2><p>Vende casas o hipoteca una carta para tener efectivo.</p></div> : <>
+        {BILLETES.filter(v => cuentas.get(v)).map(v => <Fajo key={v} valor={v} n={cuentas.get(v)!} abierto={abierto === v} alTocar={() => setAbierto(abierto === v ? null : v)} />)}
+        {sueltas.length > 0 && <div class="monedero" aria-label={`Monedas: ${soles(sueltas.reduce((s, v) => s + v * cuentas.get(v)!, 0))}`}>
+          {sueltas.flatMap(v => Array.from({ length: Math.min(4, cuentas.get(v)!) }, (_, i) => <span key={`${v}-${i}`} class="suelta"><Moneda valor={v} /></span>))}
+          <span class="fajo-cuenta"><small>Monedas</small><b>{soles(sueltas.reduce((s, v) => s + v * cuentas.get(v)!, 0))}</b></span>
+        </div>}
+      </>}
+    </Escena>
   )
 }

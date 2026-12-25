@@ -4,11 +4,27 @@ import {
   Quaternion, Scene, SRGBColorSpace, Vector3, WebGLRenderer,
 } from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import type { Gesto } from '../comun/contrato.ts'
 import { ajustes } from '../comun/ajustes.ts'
 import { lapso } from '../comun/lapso.ts'
 import { cargarModelo } from '../comun/modelos.ts'
 import { sonar, vibrar } from '../comun/sonido.ts'
 import { empuje } from './empuje.ts'
+
+/** Lo que cuenta del dedo son sus últimos 80 ms. Por debajo de 0.35 px/ms los dados vuelven a la mano. */
+const VENTANA = 80
+const MINIMA = 0.35
+const MAXIMA = 2.6
+
+/** Fuerza 0–1 y ángulo −40..40 (positivo hacia la derecha) de un lanzamiento hacia arriba, o `null` si no llegó a serlo. */
+export function gestoDe(rastro: readonly [number, number, number][], ahora: number): Gesto | null {
+  const fin = rastro.at(-1), ini = rastro.find(r => ahora - r[0] <= VENTANA + 20)
+  if (!fin || !ini || ini === fin) return null
+  const dt = Math.max(8, fin[0] - ini[0]), vx = (fin[1] - ini[1]) / dt, vy = (ini[2] - fin[2]) / dt
+  if (vy < MINIMA) return null
+  const recorta = (n: number, a: number, b: number) => Math.min(b, Math.max(a, n))
+  return { fuerza: recorta((Math.hypot(vx, vy) - MINIMA) / (MAXIMA - MINIMA), 0, 1), angulo: recorta((Math.atan2(vx, vy) * 180) / Math.PI, -40, 40) }
+}
 
 interface Dado { grupo: Group; sombra: Mesh; p: Vector3; v: Vector3; w: Vector3; casa: Vector3 }
 
@@ -16,9 +32,9 @@ interface Dado { grupo: Group; sombra: Mesh; p: Vector3; v: Vector3; w: Vector3;
  * Dos dados en la mano. Se arrastran con el dedo, ruedan según el movimiento y, al soltarlos hacia arriba,
  * salen volando por el borde: en ese instante se pide la tirada y el tablero los recibe.
  */
-export function Dados3D({ activo, alLanzar }: { activo: boolean; alLanzar: () => void }) {
+export function Dados3D({ activo, alLanzar }: { activo: boolean; alLanzar: (gesto?: Gesto) => void }) {
   const caja = useRef<HTMLDivElement>(null)
-  const vivo = useRef({ activo, alLanzar, volar: (_vx: number, _vy: number) => {}, volver: () => {} })
+  const vivo = useRef({ activo, alLanzar, volar: (_vx: number, _vy: number, _g?: Gesto) => {}, volver: () => {} })
   vivo.current.activo = activo
   vivo.current.alLanzar = alLanzar
 
@@ -54,7 +70,7 @@ export function Dados3D({ activo, alLanzar }: { activo: boolean; alLanzar: () =>
     manchaTx.colorSpace = SRGBColorSpace
 
     const dados: Dado[] = []
-    let raf = 0, muerto = false, t0 = performance.now(), fuera = false, mano: { id: number; p: Vector3; ultimo: Vector3; t: number; v: Vector3 } | null = null
+    let raf = 0, muerto = false, t0 = performance.now(), fuera = false, mano: { id: number; p: Vector3; ultimo: Vector3; t: number; v: Vector3; rastro: [number, number, number][]; choque: number } | null = null
     let alto = 4, ancho = 3
     const eje = new Vector3(), dq = new Quaternion()
 
@@ -75,7 +91,7 @@ export function Dados3D({ activo, alLanzar }: { activo: boolean; alLanzar: () =>
       const r = host.getBoundingClientRect()
       return new Vector3(((e.clientX - r.left) / r.width - 0.5) * ancho, 0.75, ((e.clientY - r.top) / r.height - 0.5) * alto * 1.06)
     }
-    const volar = (vx: number, vz: number) => {
+    const volar = (vx: number, vz: number, gesto?: Gesto) => {
       if (fuera) return
       fuera = true
       mano = null
@@ -87,7 +103,7 @@ export function Dados3D({ activo, alLanzar }: { activo: boolean; alLanzar: () =>
       sonar('dados')
       vibrar(35)
       host.classList.add('lanzados')
-      vivo.current.alLanzar()
+      vivo.current.alLanzar(gesto)
       pedir()
     }
     const volver = () => {
@@ -157,7 +173,7 @@ export function Dados3D({ activo, alLanzar }: { activo: boolean; alLanzar: () =>
     const bajar = (e: PointerEvent) => {
       if (!vivo.current.activo || fuera) return
       const p = enMesa(e)
-      mano = { id: e.pointerId, p, ultimo: p.clone(), t: performance.now(), v: new Vector3() }
+      mano = { id: e.pointerId, p, ultimo: p.clone(), t: performance.now(), v: new Vector3(), rastro: [[performance.now(), e.clientX, e.clientY]], choque: 0 }
       host.setPointerCapture(e.pointerId)
       host.classList.add('en-mano')
       vibrar(10)
@@ -166,7 +182,17 @@ export function Dados3D({ activo, alLanzar }: { activo: boolean; alLanzar: () =>
     const mover = (e: PointerEvent) => {
       if (!mano || mano.id !== e.pointerId) return
       const p = enMesa(e), t = performance.now(), dt = Math.max(6, t - mano.t) / 1000
+      mano.rastro.push([t, e.clientX, e.clientY])
+      while (mano.rastro.length > 2 && t - mano.rastro[0]![0] > VENTANA) mano.rastro.shift()
+      const antes = mano.v.clone()
       mano.v.lerp(p.clone().sub(mano.ultimo).divideScalar(dt), 0.55)
+      // Al sacudirlos de un lado a otro, los dados chocan entre sí.
+      if (antes.dot(mano.v) < -12 && t - mano.choque > 110) {
+        mano.choque = t
+        sonar('toque')
+        vibrar(12)
+        dados.forEach((x, i) => { x.v.x += i ? 5 : -5; x.w.y += i ? 9 : -9 })
+      }
       mano.ultimo.copy(p)
       mano.p.copy(p)
       mano.t = t
@@ -174,10 +200,10 @@ export function Dados3D({ activo, alLanzar }: { activo: boolean; alLanzar: () =>
     }
     const soltar = (e: PointerEvent) => {
       if (!mano || mano.id !== e.pointerId) return
-      const { v, p, t } = mano
+      const { v, rastro } = mano
       host.classList.remove('en-mano')
-      const quieto = performance.now() - t > 110
-      if ((!quieto && v.z < -3.2) || p.z < -alto * 0.32) volar(v.x, v.z)
+      const gesto = e.type === 'pointerup' ? gestoDe(rastro, performance.now()) : null
+      if (gesto) volar(v.x, v.z, gesto)
       else mano = null
       pedir()
     }
