@@ -31,5 +31,5 @@ if quiere("cartas"):
             continue
         p.convert("RGB").save(CARTAS / f"{clave}.webp", quality=84, method=5)
         if clave.startswith("billete"):
-            p.convert("RGB").resize((400, 200), Image.LANCZOS).save(CARTAS / f"{clave}-mini.webp", quality=84, method=5)
+            p.convert("RGB").resize((640, 320), Image.LANCZOS).save(CARTAS / f"{clave}-mini.webp", quality=84, method=5)
 print(sum(f.stat().st_size for f in PUB.parent.glob("*/*.webp")) // 1024, "KB en", len(list(PUB.parent.glob("*/*.webp"))), "archivos")
