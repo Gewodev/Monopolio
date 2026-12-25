@@ -89,6 +89,11 @@ export default function Tablero() {
     return () => removeEventListener('beforeunload', alSalir)
   }, [])
 
+  // Mientras se negocia, brillan en el tablero los terrenos del trato
+  const fases = m.animando.value ? [] : m.estado.value?.fases ?? []
+  const enTrato = fases.flatMap(f => (f.tipo === 'trato' ? [...f.doy.casillas, ...f.recibo.casillas] : [])).join()
+  useEffect(() => { escena?.resaltar(enTrato ? enTrato.split(',').map(Number) : []) }, [escena, enTrato])
+
   const estado = m.estado.value
   const fin = estado && !m.animando.value ? cima(estado) : null
 

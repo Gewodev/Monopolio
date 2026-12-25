@@ -320,12 +320,12 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
       m.anillo.scale.set(p, p, 1)
       ;(m.anillo.material as MeshBasicMaterial).opacity = 0.75 + 0.2 * Math.sin(ahora / 260)
     }
-    if (resaltados.size > 0) m.resaltarCasillas([...resaltados], 0.25 + 0.2 * Math.sin(ahora / 300))
+    if (resaltados.size > 0) m.resaltarCasillas([...resaltados], calma.matches ? 0.7 : 0.6 + 0.45 * Math.sin(ahora / 340))
 
-    const activo = tiempo.activas || sucio || m.confeti.viva || m.polvo.viva || resaltados.size > 0 || mirarMovido
+    const activo = tiempo.activas || sucio || m.confeti.viva || m.polvo.viva || mirarMovido
     // Sin nada que moverse no se dibuja; solo el anillo de turno, limitado a 30 cuadros por segundo
     if (!activo) {
-      if ((!m.anillo.visible && !m.expuesta) || ahora - ultimoRender < 33) return
+      if ((!m.anillo.visible && !m.expuesta && resaltados.size === 0) || ahora - ultimoRender < 33) return
     }
     if (tiempo.activas || sucio || m.confeti.viva || m.polvo.viva || exhibidos || (m.expuesta && mirarMovido)) renderer.shadowMap.needsUpdate = true
     renderer.render(scene, camara)
