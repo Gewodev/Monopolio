@@ -1,7 +1,8 @@
-import logo from '../arte/logo-relieve.svg'
+import lado from '../arte/logo-lado.svg'
+import portada from '../arte/logo-portada.svg'
 import { JUEGO } from './marca.ts'
 
-/** Logotipo en relieve. El tamaño se da con `--logo`, el alto de sus letras. La fuente es arte/logo/logo.py. */
-export function Logo({ clase = '' }: { clase?: string }) {
-  return <img class={`logo logo-relieve ${clase}`} src={logo} alt={JUEGO} />
+/** Isologo. `portada`: la llama camina sobre el nombre. `lado`: en una línea, para cabeceras. Se dibuja con arte/logo/logo.mjs. */
+export function Logo({ forma = 'portada' }: { forma?: 'portada' | 'lado' }) {
+  return <img class={`logo logo-${forma}`} src={forma === 'lado' ? lado : portada} alt={JUEGO} />
 }

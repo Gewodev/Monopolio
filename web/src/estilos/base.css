@@ -50,8 +50,8 @@ img, svg, canvas { display: block; }
 @media (hover: hover) { .boton:hover:not(:disabled) { filter: brightness(1.07); } }
 .enlace { min-height: 44px; padding: 0 var(--e2); border: 0; background: none; color: inherit; font-weight: 650; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
 
-/* Logotipo: --logo es el alto de sus letras */
-.logo-relieve { width: calc(var(--logo, 4rem) * 5.3); max-width: 100%; height: auto; }
+/* Isologo: --logo manda en su tamaño */
+.logo-portada, .logo-lado { width: calc(var(--logo, 4rem) * 5.3); max-width: 100%; height: auto; }
 
 /* Figura recortada, de pie sobre un aro del color de su dueño. Sin fondo: se integra a cualquier superficie. */
 .retrato { position: relative; display: grid; place-items: center; isolation: isolate; color: var(--t); }

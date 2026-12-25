@@ -87,7 +87,7 @@ export function Entrada({ mesa, info }: { mesa: MesaCelular; info: InfoSala }) {
   return (
     <form class="pantalla entrada" style={{ '--c': c.hex, '--t': c.tinta }} onSubmit={e => { e.preventDefault(); if (!falta && !ocupado) void entrar() }}>
       <section class="vitrina">
-        <header><Logo /><span>Mesa <b>{info.sala}</b></span></header>
+        <header><Logo forma="lado" /><span>Mesa <b>{info.sala}</b></span></header>
         <FichaVisor ficha={ficha} color={color} acabado={acabado} />
         <div class="vitrina-pie">
           <p><b>{fichaDe(ficha).nombre}</b>{fichaDe(ficha).lema}</p>
