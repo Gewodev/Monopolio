@@ -4,6 +4,8 @@ import type { DelCelular } from '../../comun/contrato.ts'
 
 const acabado = z.enum(['pintado', 'oro', 'plata'])
 
+const gesto = z.strictObject({ fuerza: z.number().min(0).max(1), angulo: z.number().min(-40).max(40) })
+
 /** Todo lo que puede llegar de un celular. Lo que no encaja se descarta sin tocar la partida. */
 const esquemaDelCelular = z.discriminatedUnion('t', [
   z.strictObject({ t: z.literal('hola'), clave: z.string().max(128).optional() }),
@@ -23,7 +25,7 @@ const esquemaDelCelular = z.discriminatedUnion('t', [
   }),
   z.strictObject({ t: z.literal('retomar'), asiento: z.string().max(32), pin: z.string().max(8) }),
   z.strictObject({ t: z.literal('salir') }),
-  z.strictObject({ t: z.literal('jugada'), s: esquemaSolicitud.omit({ jugador: true }) }),
+  z.strictObject({ t: z.literal('jugada'), s: esquemaSolicitud.omit({ jugador: true }), gesto: gesto.optional() }),
 ])
 
 /** Devuelve el mensaje ya validado, o `null` si no es algo que el tablero entienda. */
