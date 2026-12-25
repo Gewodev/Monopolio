@@ -1,4 +1,4 @@
-import { signal } from '@preact/signals'
+import { computed, signal } from '@preact/signals'
 import { crearPartida, economia, propiedad, type Estado, type Evento, type Trato } from '@soles/motor'
 import { ACABADOS, COLORES, FICHAS } from '../comun/catalogo.ts'
 import type { Animador, Asiento, InfoSala } from '../comun/contrato.ts'
@@ -55,7 +55,7 @@ export function crearMesaDemo(params: URLSearchParams): MesaTableroRecuperable {
   const nada = () => undefined
   const mesa = {
     conexion: signal('lista' as const), info, estado, enlaces: signal(['http://192.168.1.5:8080/jugar?s=KTRM']), pines: signal(Object.fromEntries(asientos.map((a, i) => [a.id, String(1357 + i * 911)]))),
-    ausentes: signal([]), limites: signal({ decision: escena.startsWith('trato') ? Date.now() + 60_000 : null, partida: null }), animando, mostrado, porContar, contado: (id: number) => { porContar.value = porContar.value.filter(t => t.id !== id) }, guardada: signal(null),
+    ausentes: signal([]), limites: signal({ decision: escena.startsWith('trato') ? Date.now() + 60_000 : null, partida: null }), animando, mostrado, turno: computed(() => mostrado.value?.jugadores[mostrado.value.turno]?.id ?? null), porContar, contado: (id: number) => { porContar.value = porContar.value.filter(t => t.id !== id) }, guardada: signal(null),
     get escena() { return animador }, usarAnimador(a: Animador) { animador = a }, configurar: (c: object) => { info.value = { ...info.value, config: { ...info.value.config, ...c } } },
     sacarDeSala: nada, empezar: () => null, pausar: nada, jugarPor: nada, retirar: nada, liberar: nada, otraPartida: nada, cerrar: nada, retomarGuardada: nada, descartarGuardada: nada,
     /** Anima `eventos` y deja la mesa como la ponga `cambiar`. */

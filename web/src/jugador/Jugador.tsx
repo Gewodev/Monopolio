@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { cima, faseDe, type Accion, type Vista } from '@soles/motor'
-import type { EstadoConexion, Gesto, InfoSala, MesaCelular } from '../comun/contrato.ts'
+import type { Asiento, EstadoConexion, Gesto, InfoSala, MesaCelular } from '../comun/contrato.ts'
 import { ajustes } from '../comun/ajustes.ts'
 import { Anfitrion, type Pose } from '../comun/Anfitrion.tsx'
 import { Logo } from '../comun/Logo.tsx'
 import { iniciarSonido, sonar, vibrar } from '../comun/sonido.ts'
 import { sonidosDe } from './sonidos.ts'
-import { cargarModelo } from '../comun/modelos.ts'
 import { crearMesaCelular } from '../comun/red.ts'
 import { perfilRecordado, ultimaMesa } from '../comun/memoria.ts'
 import { crearMesaDemo } from './demo.ts'
@@ -31,7 +30,7 @@ import { Llegada } from './Llegada.tsx'
 import { VerPaso } from './Paso.tsx'
 import { conPantalla, pasosDe, queSigue, type Paso } from './pasos.ts'
 import { Disco, Reloj, tono, useEchado } from './piezas.tsx'
-import { claveEscena, contar, haciendo, nombreDe, opcion, turnosHasta, type Pestana } from './util.ts'
+import { claveEscena, contar, haciendo, miEstado, nombreDe, opcion, turnosHasta, type Pestana } from './util.ts'
 import { Vuelos, type Vuelo } from './Vuelos.tsx'
 import { RecordarCodigo, CodigoRegreso } from './CodigoRegreso.tsx'
 import { Reconectando } from './Reconectando.tsx'
@@ -98,7 +97,17 @@ export default function Jugador() {
       lleno: ['La mesa está llena', 'Ya hay 8 personas en la partida.'],
       fuera: ['Saliste de la mesa', mesa.motivoFuera.value ?? 'Tu lugar te espera: vuelve cuando quieras.'],
     }[conexion] as [string, string]
-    return <Pantalla pose="pobre"><h1>{rotulo}</h1><p>{texto}</p>{conexion !== 'lleno' && <button class="boton accion" type="button" onClick={() => mesa.reintentar()}>{conexion === 'fuera' ? 'Volver a entrar' : 'Buscar ahora'}</button>}<a class="boton contorno" href="/jugar?otra">Entrar a otra mesa</a></Pantalla>
+    // Mientras la pantalla grande no esté, se sigue buscando: hay que ver que no hace falta hacer nada.
+    return (
+      <Pantalla pose={conexion === 'sinTablero' ? 'piensa' : 'pobre'}>
+        {conexion !== 'lleno' && <MiAsiento guardado={conexion === 'sinTablero' && !!yo} buscando={conexion === 'sinTablero'} />}
+        <h1>{rotulo}</h1><p>{texto}</p>
+        <div class="espera-botones">
+          {conexion !== 'lleno' && <button class="boton accion principal" type="button" onClick={() => mesa.reintentar()}>{conexion === 'fuera' ? 'Volver a entrar' : 'Buscar ahora'}</button>}
+          <a class="boton contorno" href="/jugar?otra">Entrar a otra mesa</a>
+        </div>
+      </Pantalla>
+    )
   }
   if (!info) return <Pantalla pose="pututu"><h1>Buscando la mesa {sala}</h1><span class="cargando" role="status" aria-label="Conectando" /></Pantalla>
 
@@ -111,7 +120,20 @@ export default function Jugador() {
 }
 
 function Pantalla({ children, pose = 'saluda' }: { children: preact.ComponentChildren; pose?: Pose }) {
-  return <main class="pantalla centrada"><Logo /><Anfitrion pose={pose} quien="pareja" />{children}</main>
+  return <main class="pantalla centrada codigo-sala"><Logo /><Anfitrion pose={pose} quien="pareja" /><div class="codigo-pie">{children}</div></main>
+}
+
+/** Mi ficha, mi nombre y la mesa: se reconoce de un vistazo que es la partida de uno. */
+function MiAsiento({ guardado, buscando }: { guardado: boolean; buscando: boolean }) {
+  const p = perfilRecordado()
+  const quien: Asiento | null = p.nombre && p.ficha && p.color ? { id: 'yo', nombre: p.nombre, ficha: p.ficha, color: p.color, acabado: p.acabado === 'oro' || p.acabado === 'plata' ? p.acabado : 'pintado', conectado: true } : null
+  return (
+    <div class="mi-asiento">
+      {quien && <Disco a={quien} tam={52} />}
+      <p>{quien && <b>{quien.nombre}</b>}<span>Mesa {sala}{guardado ? ', lugar guardado' : ''}</span></p>
+      {buscando && <span class="cargando" role="status" aria-label="Buscando la mesa" />}
+    </div>
+  )
 }
 
 /** Manda el enlace de la mesa por WhatsApp o lo que tenga el celular; si no hay menú de compartir, lo copia. */
@@ -132,7 +154,7 @@ function SalaEspera({ info, pin, yoId }: { info: InfoSala; pin: string | null; y
   const otros = info.asientos.filter(a => a.id !== yoId)
   // Los dados se bajan mientras se espera, para que en el primer turno ya estén en la mano.
   useEffect(() => {
-    const t = setTimeout(() => { void import('./Dados3D.tsx').catch(() => {}); void cargarModelo('/piezas/dado.glb').catch(() => {}) }, 700)
+    const t = setTimeout(() => { void import('./Dados3D.tsx').then(m => m.prepararDados()).catch(() => {}) }, 700)
     return () => clearTimeout(t)
   }, [])
   return (
@@ -191,6 +213,11 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
   const [hecho, setHecho] = useState<string | null>(null)
   /** Turno que ya se anunció a pantalla llena. */
   const [anunciado, setAnunciado] = useState(-1)
+  // Quien entra con la partida empezada no pasó por la sala: sus dados se preparan aquí, en un momento libre.
+  useEffect(() => {
+    const t = setTimeout(() => { void import('./Dados3D.tsx').then(m => m.prepararDados()).catch(() => {}) }, 1500)
+    return () => clearTimeout(t)
+  }, [])
   const reloj = useRef<ReturnType<typeof setTimeout>>(undefined)
 
   const ancho = useAncho(), echado = useEchado()
@@ -217,6 +244,8 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
   useEffect(() => mesa.alPasar((eventos, v) => {
     const nombre = (id: string) => nombreDe(v, id, yo)
     const entran = pasosDe(eventos, v, yo)
+    // Terminó el turno: el cartel de dónde caí ya no viene al caso.
+    if (eventos.some(e => e.tipo === 'turno')) setPasos(prev => prev.filter(p => p.tipo !== 'llega'))
     if (entran.length) setPasos(prev => [...prev, ...entran].slice(-4))
     const cartas = eventos.flatMap(e => (e.tipo === 'propiedad' && e.a === yo ? [e.casilla] : []))
     if (cartas.length) {
@@ -260,7 +289,9 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
   const asiento = info.asientos.find(a => a.id === yo)
   const cuenta = useMemo(() => contar(vista, yo), [vista, yo])
   const jugar = (a: Accion, gesto?: Gesto): Promise<boolean> => mesa.jugar(a, gesto).then(r => {
-    if (!r.ok) { sonar('error'); avisar({ id: Date.now(), texto: r.error ?? 'No se pudo. Prueba de nuevo.', tono: 'mal' }) }
+    // Dos dedos a la vez: no es un error suyo, solo cambió el precio.
+    if (!r.ok && a.tipo === 'pujar' && r.error?.startsWith('La puja mínima')) avisar({ id: Date.now(), texto: 'Ofrecieron antes que tú. Elige otro monto.', tono: 'neutro' })
+    else if (!r.ok) { sonar('error'); avisar({ id: Date.now(), texto: r.error ?? 'No se pudo. Prueba de nuevo.', tono: 'mal' }) }
     else if ('trato' in a) setContestado(a.trato)
     return r.ok
   })
@@ -290,13 +321,15 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
   const visto = (jugador?.efectivo ?? 0) - pasos.reduce((s, p) => s + (p.tipo === 'cobras' && p.id !== movido ? p.monto : 0), 0)
   const quien = esperando.find(id => id !== yo) ?? vista.jugadores[vista.turno]?.id ?? yo
   const miTurno = esperando.includes(yo)
-  const estado = f.tipo === 'fin' ? 'Partida terminada' : !jugador?.activo ? 'Fuera de la partida' : miTurno ? (vista.jugadores[vista.turno]?.id === yo ? 'Es tu turno' : 'Te toca responder') : jugador.comisaria !== null ? 'En la Comisaría' : 'Esperas tu turno'
+  const estado = miEstado(vista, yo, esperando)
   const enJuego = !!jugador?.activo && f.tipo !== 'fin'
   const esMio = enJuego && vista.jugadores[vista.turno]?.id === yo
   const empieza = escenaAbierta && f.tipo === 'tirar' && vista.dobles === 0 && !primero && anunciado !== vista.numeroTurno
-  const avisoVisto = primero || (escenaAbierta && aviso?.deFondo) ? null : aviso
   // Quien quebró ya no tiene cartas ni con qué negociar
   const fuera = !jugador?.activo && (pestana === 'cartas' || pestana === 'cambiar')
+  // La barra de abajo ya cuenta lo que hacen los demás: el cartel solo hace falta si algo la tapa.
+  const sinBarra = tratando || !!carta || !!obra || capa !== null
+  const avisoVisto = primero || (aviso?.deFondo && (escenaAbierta || !sinBarra)) ? null : aviso
   const tapado = escenaAbierta || pagando || !!carta || !!obra || tratando || capa !== null
 
   return (
@@ -364,7 +397,7 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
     const faltan = enJuego && !miTurno && !esMio ? turnosHasta(vista, yo) : 0
     const delTurno = vista.jugadores[vista.turno]?.id ?? yo
     const accion = quien === delTurno ? haciendo(f, vista) : `${nombreDe(vista, quien, yo)} ${haciendo(f, vista)}`
-    const detalle = f.tipo === 'fin' ? undefined : miTurno ? 'Te toca decidir' : hecho ?? (animando !== null ? 'Mira el tablero' : accion.charAt(0).toUpperCase() + accion.slice(1))
+    const detalle = f.tipo === 'fin' ? undefined : animando !== null && delTurno === yo ? 'Mira el tablero' : miTurno ? 'Te toca decidir' : hecho ?? (animando !== null ? 'Mira el tablero' : accion.charAt(0).toUpperCase() + accion.slice(1))
     return <QuienJuega asiento={info.asientos.find(a => a.id === delTurno)} faltan={faltan} detalle={detalle}
       rotulo={f.tipo === 'fin' ? 'La partida terminó' : delTurno === yo ? 'Tu turno' : `Turno de ${nombreDe(vista, delTurno, yo)}`} />
   }

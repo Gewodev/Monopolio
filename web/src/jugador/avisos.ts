@@ -44,7 +44,7 @@ export function avisoDe(ev: Evento, yo: string, nombre: (id: string) => string, 
     case 'propiedad': {
       if (!ev.a) return null
       const nombreCasilla = casillas[ev.casilla]?.nombre ?? ''
-      return { id, texto: ev.a === yo ? `Compraste ${nombreCasilla}` : `${nombre(ev.a)} compró ${nombreCasilla}`, tono: ev.a === yo ? 'bien' : 'neutro' }
+      return { id, texto: ev.a === yo ? `Compraste ${nombreCasilla}` : `${nombre(ev.a)} compró ${nombreCasilla}`, tono: ev.a === yo ? 'bien' : 'neutro', ...(ev.a === yo ? {} : { deFondo: true }) }
     }
     case 'construccion': {
       const dueno = vista?.titulos[ev.casilla]?.dueno
@@ -59,6 +59,8 @@ export function avisoDe(ev: Evento, yo: string, nombre: (id: string) => string, 
     case 'subastaCierra':
       return { id, texto: ev.ganador ? `${ev.ganador === yo ? 'Te llevaste' : `${quien(ev.ganador)} se llevó`} la subasta por ${soles(ev.monto)}` : 'Nadie compró en la subasta', tono: 'neutro' }
     case 'tarjeta': {
+      // El texto de la carta le habla a quien la sacó: en otro celular parecería una orden propia.
+      if (ev.jugador !== yo) return { id, texto: `${quien(ev.jugador)} sacó una carta de ${ev.mazo === 'feria' ? 'Feria' : 'Chasqui'}`, tono: 'neutro', deFondo: true }
       const t = tarjetas.get(ev.tarjeta)
       return t ? { id, texto: t.texto, tono: 'neutro' } : null
     }

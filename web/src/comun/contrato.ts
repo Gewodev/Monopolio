@@ -103,6 +103,8 @@ export interface MesaTablero {
   readonly animando: ReadonlySignal<boolean>
   /** El estado hasta donde llegó la animación: lo que ya puede contarse en pantalla sin adelantar el resultado. */
   readonly mostrado: ReadonlySignal<Estado | null>
+  /** De quién es el turno según lo que ya ven los celulares: así las dos pantallas lo dicen a la vez. */
+  readonly turno: ReadonlySignal<string | null>
   /** Tratos aceptados mientras jugaba otro. Llegan al terminar ese turno, para contarlos en pantalla. */
   readonly porContar: ReadonlySignal<Trato[]>
   /** Ese trato ya se contó. */

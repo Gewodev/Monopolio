@@ -107,6 +107,17 @@ export function haciendo(f: Fase, vista: Vista): string {
   }
 }
 
+/** Cómo estoy yo, en la cabecera. Nunca contradice de quién es el turno. */
+export function miEstado(vista: Vista, yo: string, esperando: readonly string[]): string {
+  const f = faseDe(vista, yo), j = vista.jugadores.find(x => x.id === yo), mio = vista.jugadores[vista.turno]?.id === yo
+  if (f.tipo === 'fin') return 'Partida terminada'
+  if (!j?.activo) return 'Fuera de la partida'
+  if (f.tipo === 'subasta' && f.enPie.includes(yo)) return f.lider === yo ? 'Vas ganando' : 'En subasta'
+  if (esperando.includes(yo)) return mio ? 'Es tu turno' : 'Responde'
+  if (mio) return 'Tu turno, en espera'
+  return j.comisaria !== null ? 'En la Comisaría' : 'Esperas tu turno'
+}
+
 /** Cuántos turnos faltan para el mío. */
 export function turnosHasta(vista: Vista, yo: string): number {
   const n = vista.jugadores.length
