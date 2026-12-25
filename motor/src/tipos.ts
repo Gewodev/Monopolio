@@ -43,6 +43,8 @@ export interface Config {
   limiteMinutos: number | null
   /** Lo mide el tablero; al cumplirse juega `accionPorDefecto`. */
   segundosPorDecision: number | null
+  /** Reloj del remate: al vencer se retiran quienes no van ganando. Lo mide el tablero; `null` es sin reloj. */
+  segundosSubasta: number | null
 }
 
 export interface Jugador {
@@ -68,6 +70,8 @@ export interface Titulo {
   hipotecada: boolean
   /** 0 a 4 casas; 5 es hotel. */
   nivel: number
+  /** Llegó hipotecada y ya se pagó su 10 %: levantarla antes de que termine el turno de su dueño no lo cobra otra vez. */
+  interesPagado?: true
 }
 
 export interface Lote { dinero: number; casillas: number[]; salvoconductos: number }
