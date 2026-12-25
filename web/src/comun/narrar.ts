@@ -12,14 +12,16 @@ export function decirLote(l: Lote): string {
   return cosas.length ? unir(cosas) : 'nada'
 }
 
-/** La historia de un cambio aceptado, en pasos: la primera oferta, cómo cambió y quién aceptó. */
+const vacio = (l: Lote) => l.dinero <= 0 && !l.casillas.length && !l.salvoconductos
+
+/** La historia de un cambio aceptado, contada como en la mesa: qué ofreció uno, qué contestó el otro y con qué se quedó cada quien. */
 export function narrar(t: Trato, nombre: (id: string) => string): string[] {
   const ofertas = [...(t.previas ?? []), t], primera = ofertas[0]!
-  const medio = ofertas.length > 3 ? [`Hubo ${ofertas.length - 1} contraofertas hasta llegar a un acuerdo.`]
-    : ofertas.slice(1).map(o => `${nombre(o.de)} respondió: ${decirLote(o.doy)} por ${decirLote(o.recibo)}.`)
-  return [
-    `${nombre(primera.de)} le ofreció ${decirLote(primera.doy)} a ${nombre(primera.para)} por ${decirLote(primera.recibo)}.`,
-    ...medio,
-    `${nombre(t.para)} aceptó.`,
-  ]
+  const abre = vacio(primera.recibo) ? `Te regalo ${decirLote(primera.doy)}` : vacio(primera.doy) ? `¿Me das ${decirLote(primera.recibo)}?` : `Te doy ${decirLote(primera.doy)} por ${decirLote(primera.recibo)}`
+  const contesta = (o: Trato) => vacio(o.recibo) ? `Te doy ${decirLote(o.doy)} y no me des nada` : vacio(o.doy) ? `Mejor dame ${decirLote(o.recibo)}` : `Dame ${decirLote(o.recibo)}, y te doy ${decirLote(o.doy)}`
+  const medio = ofertas.length > 3 ? [`Regatearon un buen rato: hubo ${ofertas.length - 1} contraofertas.`]
+    : ofertas.slice(1).map((o, i) => `${nombre(o.de)} ${i ? 'insistió' : 'lo pensó y contestó'}: «${contesta(o)}».`)
+  const acepta = vacio(t.doy) ? `${nombre(t.para)} aceptó` : `${nombre(t.para)} aceptó y se lleva ${decirLote(t.doy)}`
+  const otro = vacio(t.recibo) ? '' : `. ${nombre(t.de)} se queda con ${decirLote(t.recibo)}`
+  return [`${nombre(primera.de)} le dijo a ${nombre(primera.para)}: «${abre}».`, ...medio, `${acepta}${otro}.`]
 }
