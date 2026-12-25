@@ -58,7 +58,7 @@ export default function Tablero() {
       else if (k < 1) escena.reservar(0.72, 0.97, 0.1)
       else if (k <= 1.5) escena.reservar(0.7, 0.98)
       // A los lados van los marcadores: 24 px libres hasta el tablero
-      else { const lado = document.querySelector<HTMLElement>('.placas')?.offsetWidth ?? innerWidth * 0.185; escena.reservar(0.93, 1 - (2 * (lado + Math.min(48, innerWidth * 0.024) + 24)) / innerWidth) }
+      else { const lado = document.querySelector<HTMLElement>('.placas')?.offsetWidth ?? innerWidth * 0.185; escena.reservar(0.84, 1.06 - (2 * (lado + Math.min(48, innerWidth * 0.024) + 24)) / innerWidth, 0.035) }
     }
     ajustar()
     addEventListener('resize', ajustar)

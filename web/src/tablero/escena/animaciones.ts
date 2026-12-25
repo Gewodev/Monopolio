@@ -541,6 +541,26 @@ async function manejar(m: Mundo, ev: Evento, asientos: Asiento[], despues: Estad
   switch (ev.tipo) {
     case 'orden': {
       tomar(m, { punto: new Vector3(0, 0.3, 0.3), zoom: 0.62, theta: 0.72, phi: cercano(0, m.toma.phi) })
+      // Apertura: la lámpara se enciende, la cámara sube desde el ras de la mesa y las fichas caen una por una en la Salida
+      const fs = asientos.map(a => ficha(m, a.id)).filter(f => !!f)
+      if (fs.every(f => f.casilla === 0)) {
+        const suelo = fs[0]?.pivote.position.y ?? Y_SUPERFICIE
+        fs.forEach(f => { f.pivote.position.y = suelo + 9 })
+        m.anillo.visible = false
+        tomar(m, { punto: enCasilla(0, 0, 0, 0.5), zoom: 0.3, theta: 1.2, phi: cercano(0.7, m.toma.phi), rapidez: 30, luz: 0.12 })
+        await m.tiempo.espera(200)
+        tomar(m, { punto: enCasilla(0, -0.4, 0, 0.4), zoom: 0.44, theta: 0.98, phi: 0.35, rapidez: 700 })
+        await Promise.all(fs.map((f, i) => m.tiempo.espera(260 + i * 170).then(async () => {
+          let toco = false
+          await m.tiempo.anima(560, k => {
+            f.pivote.position.y = suelo + 4 * (1 - ease.rebote(k))
+            if (!toco && k > 0.36) { toco = true; m.sonido.reproducir('golpe', 0.8); polvo(m, f.pivote.position.clone().setY(suelo), 6) }
+          })
+        })))
+        await m.tiempo.espera(300)
+        tomar(m, { punto: new Vector3(0, 0.3, 0.3), zoom: 0.62, theta: 0.72, phi: cercano(0, m.toma.phi), rapidez: 420 })
+        await m.tiempo.espera(350)
+      }
       const muchos = asientos.length > 4 // con mesa llena el sorteo se apura para no aburrir
       for (const ronda of ev.rondas) for (const r of ronda) {
         const c = await lanzar(m, r.dados, r.jugador, muchos ? 3.6 : 2.5)
@@ -809,7 +829,10 @@ async function manejar(m: Mundo, ev: Evento, asientos: Asiento[], despues: Estad
       const colores = [SOL, ROJO, '#ee3a86', '#12a7a6', '#2f6be0', '#2fa24a'].map(c => new Color(c))
       for (let i = 0; i < 220; i++) m.confeti.emitir(new Vector3((Math.random() - 0.5) * 2, 1.2, 0), new Vector3((Math.random() - 0.5) * 4.4, 2.2 + Math.random() * 2.8, (Math.random() - 0.5) * 4), 3 + Math.random() * 2, 1, colores[i % colores.length]!)
       const f = ficha(m, ev.clasificacion[0] ?? '')
-      for (let n = 0; n < 3 && f; n++) await brincar(m, f, f.pivote.position.clone(), 0, 1.25, 620, 0.7, 1)
+      // La cámara da una vuelta completa alrededor del podio mientras quien ganó festeja
+      const phi0 = m.toma.phi
+      void m.tiempo.anima(4600, k => { m.toma.phi = phi0 + Math.PI * 2 * ease.suave(k) })
+      for (let n = 0; n < 4 && f; n++) { await brincar(m, f, f.pivote.position.clone(), 0, 1.25, 620, 0.7, 1); await m.tiempo.espera(360) }
       await m.tiempo.espera(700)
       return
     }

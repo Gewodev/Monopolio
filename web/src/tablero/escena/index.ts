@@ -1,6 +1,6 @@
 import {
   Color, DirectionalLight, HemisphereLight, type MeshBasicMaterial, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, Plane, Raycaster,
-  Scene, Vector2, Vector3, WebGLRenderer,
+  Scene, type Sprite, Vector2, Vector3, WebGLRenderer,
 } from 'three'
 import { casillas, type Estado, type Evento } from '@soles/motor'
 import { colorDe } from '../../comun/catalogo.ts'
@@ -10,9 +10,10 @@ import type { Anuncio, Trozo } from './anuncios.ts'
 import { crearEntorno } from './entorno.ts'
 import { ponerEstado } from './estado.ts'
 import { exponer, poseCompra, tomaCompra, tomaDeFase, tomaGeneral } from './camara.ts'
-import { construirMundo, enCasilla, ubicar, Y_SUPERFICIE, type Mundo } from './mundo.ts'
+import { construirMundo, enCasilla, etiquetaSprite, ubicar, Y_MAPA, Y_SUPERFICIE, type Mundo } from './mundo.ts'
 import { crearSonido, type OpcionesSonido, type Sonido } from './sonido.ts'
-import { Tiempo, lerp } from './tiempo.ts'
+import { texturaEtiqueta } from './recursos.ts'
+import { ease, Tiempo, lerp } from './tiempo.ts'
 
 export type Calidad = 'auto' | 'alta' | 'media' | 'baja'
 
@@ -247,6 +248,7 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
     t.phi += (dt / 1000) * t.orbita
     const k = 1 - Math.exp(-(dt * Math.max(1, tiempo.velocidad)) / t.rapidez)
     const objetivo = t.sigue ? t.sigue() : t.punto
+    if (exhibidos) for (const f of m.fichas.mapa.values()) f.pivote.rotation.y = phi
     const quieta = paseo.hasta < ahora
     if (quieta) { paseo.phi = lerp(paseo.phi, 0, k); paseo.theta = lerp(paseo.theta, 0, k) }
     const antes = camara.position.clone()
@@ -366,25 +368,43 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
   renderer.domElement.addEventListener('pointercancel', () => (dedo = null))
 
   let exhibidos: Asiento[] | null = null
+  const rotulos = new Map<string, Sprite>()
   function mostrarExhibidos(m: Mundo, estaba: boolean): void {
     if (!exhibidos) {
+      for (const r of rotulos.values()) r.removeFromParent()
+      rotulos.clear()
       if (estaba) tomaGeneral(m, 500)
       return
     }
     const ids = exhibidos.map(a => a.id)
-    for (const id of [...m.fichas.mapa.keys()]) if (!ids.includes(id)) m.fichas.quitar(id)
-    for (const a of exhibidos) {
-      const f = m.fichas.asegurar(a.id, a.ficha, colorDe(a.color).hex, a.acabado)
+    for (const id of [...m.fichas.mapa.keys()]) if (!ids.includes(id)) { m.fichas.quitar(id); rotulos.get(id)?.removeFromParent(); rotulos.delete(id) }
+    exhibidos.forEach((a, k) => {
+      const nueva = !m.fichas.mapa.has(a.id)
+      const c = colorDe(a.color), f = m.fichas.asegurar(a.id, a.ficha, c.hex, a.acabado)
       f.casilla = 0
       f.visible = f.pivote.visible = true
-    }
-    for (const [id, p] of m.fichas.repartir(0, ids)) {
-      const f = m.fichas.mapa.get(id)!
-      f.pivote.position.copy(p.p)
-      f.pivote.rotation.y = p.giro
-      f.cuerpo.scale.setScalar(p.escala)
-    }
-    Object.assign(m.toma, { punto: new Vector3(0, 0, 0), zoom: 0.8, theta: 0.86, dx: camara.aspect > 1 ? 0.1 : 0, dy: 0, sigue: null, rapidez: 700, luz: 1, orbita: 0.06 })
+      // En ronda sobre el mapa; quien llega cae con un golpe seco y su nombre encima
+      const n = exhibidos!.length, ang = (k / n) * Math.PI * 2 + 0.4, r = n < 2 ? 0 : 1.5 + n * 0.12
+      const suelo = Y_MAPA + 0.01, x = Math.sin(ang) * r, z = Math.cos(ang) * r
+      f.pivote.position.set(x, f.pivote.position.y || suelo, z)
+      f.cuerpo.scale.setScalar(1.55)
+      rotulos.get(a.id)?.removeFromParent()
+      const rotulo = etiquetaSprite(texturaEtiqueta(a.nombre, c.hex, c.tinta, m.tex), 1.5, 0.52)
+      rotulo.position.y = 1.95
+      f.pivote.add(rotulo)
+      rotulos.set(a.id, rotulo)
+      if (!nueva) { f.pivote.position.y = suelo; return }
+      rotulo.visible = false
+      let toco = false
+      void tiempo.anima(620, q => {
+        f.pivote.position.y = suelo + 5 * (1 - ease.rebote(q))
+        if (toco || q < 0.36) return
+        toco = true
+        sonido.reproducir('golpe', 1)
+        for (let i = 0; i < 14; i++) m.polvo.emitir(new Vector3(x, 0.25, z), new Vector3((Math.random() - 0.5) * 2.4, 0.5 + Math.random(), (Math.random() - 0.5) * 2.4), 0.7, 1.3)
+      }).then(() => { rotulo.visible = true })
+    })
+    Object.assign(m.toma, { punto: new Vector3(0, 0, 0), zoom: camara.aspect > 1 ? 0.62 : 0.8, theta: 0.98, dx: camara.aspect > 1 ? 0.15 : 0, dy: camara.aspect > 1 ? -0.03 : 0.1, sigue: null, rapidez: 700, luz: 1, orbita: 0.06 })
   }
 
   let cola: Promise<void> = Promise.resolve()

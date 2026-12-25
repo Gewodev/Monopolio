@@ -5,7 +5,7 @@
 .capa-sala { position: absolute; inset: 0; z-index: 5; }
 
 /* ───────── Jugadores: bloque de su color con la ficha entera, datos al medio y bienes en la franja de abajo. Quien juega pasa a papel. */
-.placas { position: absolute; top: 50%; z-index: 2; translate: 0 -50%; width: clamp(196px, 18.4vw, 24.6rem); display: grid; gap: clamp(10px, 2.3dvh, 1.5rem); transition: transform 560ms var(--salir), opacity 320ms; }
+.placas { position: absolute; top: 50%; z-index: 2; translate: 0 -50%; width: clamp(180px, 17.6vw, 24.6rem); display: grid; gap: clamp(14px, 2.6dvh, 1.5rem); transition: transform 560ms var(--salir), opacity 320ms; }
 .placas.izq { left: var(--seguro); } .placas.der { right: var(--seguro); --lado: 1; }
 .mesa.cerca .placas.izq { transform: translateX(-125%); opacity: 0; } .mesa.cerca .placas.der { transform: translateX(125%); opacity: 0; }
 .placa { --fondo: var(--noche-3); --franja: var(--noche-2); --letra-p: var(--claro); --suave: var(--claro-2); --monto: var(--dinero); position: relative; height: min(clamp(98px, 17.2dvh, 9.6rem), calc(74dvh / var(--n, 4))); display: grid; grid-template: 'f d' minmax(0, 1fr) 'f b' auto / 28% minmax(0, 1fr); border-radius: var(--r-m); background: var(--fondo); color: var(--letra-p); box-shadow: 0 16px 28px -14px rgb(0 0 0 / 0.8); transition: transform 420ms var(--salir), background-color 260ms, color 260ms; animation: entra-placa 620ms var(--salir) backwards; }
@@ -61,7 +61,7 @@
 
 /* ───────── A quién se espera y qué puede hacer */
 .aviso { position: absolute; z-index: 3; left: 50%; bottom: max(3.4dvh, env(safe-area-inset-bottom)); translate: -50% 0; max-width: min(92vw, 62rem); display: flex; align-items: center; gap: clamp(14px, 1.7vw, 1.75rem); padding: 12px 26px 12px 18px; border-radius: var(--r-l); background: rgb(22 19 32 / 0.94); color: var(--claro); font-size: clamp(1.05rem, 1.55vw, 1.55rem); font-weight: 700; line-height: 1.3; box-shadow: 0 20px 44px -16px rgb(0 0 0 / 0.85); animation: sube-aviso 380ms var(--salir); }
-.aviso > * { flex: none; } .aviso > p { flex: 0 1 auto; } .aviso .disco { --disco: clamp(48px, 5vw, 5rem); }
+.aviso > * { flex: none; } .aviso > p { flex: 0 1 auto; } .aviso.decidirCompra > p { white-space: nowrap; } .aviso .disco { --disco: clamp(48px, 5vw, 5rem); }
 @keyframes sube-aviso { from { transform: translateY(36px); opacity: 0; } }
 .aviso-chuto { flex: 0 0 clamp(72px, 8.4vw, 8rem); margin: calc(clamp(72px, 8.4vw, 8rem) * -0.4) 0 -12px -6px; }
 .opciones-mesa { display: flex; } .opciones-mesa li { display: grid; padding: 0 clamp(14px, 1.7vw, 1.75rem); border-left: 2px solid var(--linea); white-space: nowrap; } .opciones-mesa li:last-child { padding-right: 0; }
