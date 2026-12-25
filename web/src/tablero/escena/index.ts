@@ -69,6 +69,8 @@ const CALIDADES = {
   baja: { pixel: 1, sombra: 512 },
 } as const
 type Nivel = keyof typeof CALIDADES
+/** Fuerza de la lámpara, del relleno y de los reflejos con la mesa a plena luz. */
+const LUZ = { sol: 2.85, relleno: 0.62, entorno: 0.7 }
 const LAMPARA = new Color('#ffe9cb'), AZUL = new Color('#3f6bff'), ROJA = new Color('#ff3b3b')
 
 /** Crea la escena 3D del tablero dentro de `contenedor`. Las órdenes que llegan antes de estar lista se guardan. */
@@ -86,11 +88,11 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
   const scene = new Scene()
   scene.background = new Color('#0d0a12')
   scene.environment = crearEntorno(renderer)
-  scene.environmentIntensity = 0.62
+  scene.environmentIntensity = LUZ.entorno
 
   // Mesa de noche: una lámpara cálida arriba a la izquierda y un relleno frío
-  const relleno = new HemisphereLight('#dfe6ff', '#8d7461', 0.55)
-  const sol = new DirectionalLight('#ffe9cb', 2.3)
+  const relleno = new HemisphereLight('#dfe6ff', '#8d7461', LUZ.relleno)
+  const sol = new DirectionalLight('#ffe9cb', LUZ.sol)
   sol.position.set(-6.5, 11, 3.5)
   sol.target.position.set(0, 0, 0)
   sol.castShadow = true
@@ -274,9 +276,9 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
     dy = lerp(dy, t.dy, k)
     if (Math.abs(luz - t.luz) > 0.004 || m.sirena > 0 || sirena) {
       luz = lerp(luz, t.luz, k)
-      sol.intensity = 2.3 * luz
-      relleno.intensity = 0.55 * luz
-      scene.environmentIntensity = 0.62 * luz
+      sol.intensity = LUZ.sol * luz
+      relleno.intensity = LUZ.relleno * luz
+      scene.environmentIntensity = LUZ.entorno * luz
       sirena = m.sirena > 0
       sol.color.copy(LAMPARA).lerp(calma.matches || Math.sin(ahora / 190) > 0 ? AZUL : ROJA, m.sirena)
       sucio = true
