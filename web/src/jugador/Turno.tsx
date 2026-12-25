@@ -1,0 +1,37 @@
+import type { ComponentChildren } from 'preact'
+import { useEffect, useState } from 'preact/hooks'
+import type { Asiento } from '../comun/contrato.ts'
+import { ajustes } from '../comun/ajustes.ts'
+import { Disco, tono } from './piezas.tsx'
+
+/** Mi turno empieza a pantalla llena: se nota aunque el celular estuviera sobre la mesa. */
+export function EmpiezaTurno({ asiento, alTerminar }: { asiento: Asiento | undefined; alTerminar: () => void }) {
+  const [sale, setSale] = useState(false)
+  useEffect(() => {
+    const a = setTimeout(() => setSale(true), 1300), b = setTimeout(alTerminar, 1300 + (ajustes.value.movimiento ? 0 : 240))
+    return () => { clearTimeout(a); clearTimeout(b) }
+  }, [])
+  return (
+    <button type="button" class={`empieza${sale ? ' sale' : ''}`} style={tono(asiento)} onClick={alTerminar}>
+      <Disco a={asiento} tam={176} />
+      <strong role="status">¡Te toca!</strong>
+      <span>Lanza los dados</span>
+    </button>
+  )
+}
+
+/** De quién es el turno, qué hizo o qué está haciendo y cuánto falta para el mío. */
+export function QuienJuega({ asiento, rotulo, detalle, faltan }: { asiento: Asiento | undefined; rotulo: string; detalle?: string | undefined; faltan: number }) {
+  return (
+    <div class="quien-juega" style={tono(asiento)}>
+      <Disco a={asiento} tam={46} />
+      <p role="status"><b>{rotulo}</b>{detalle && <small key={detalle}>{detalle}</small>}</p>
+      {faltan > 0 && <span class={`falta${faltan === 1 ? ' sigues' : ''}`}>{faltan === 1 ? <b>Sigues tú</b> : <><b>{faltan}</b>turnos para ti</>}</span>}
+    </div>
+  )
+}
+
+/** Mi turno sigue abierto: qué me queda por hacer, justo encima del botón que lo resuelve. */
+export function MiTurno({ texto, children }: { texto: string; children: ComponentChildren }) {
+  return <div class="mi-turno"><p role="status"><b>Tu turno</b>{texto}</p>{children}</div>
+}

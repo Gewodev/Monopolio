@@ -3,7 +3,8 @@ import type { Acabado, Asiento, MesaCelular } from '../comun/contrato.ts'
 import { ACABADOS, COLORES } from '../comun/catalogo.ts'
 import { ajustes, cambiarAjustes, puedeVibrar } from '../comun/ajustes.ts'
 import { BotonGuia } from '../guia/BotonGuia.tsx'
-import { Disco, Escena } from './piezas.tsx'
+import { CodigoRegreso } from './CodigoRegreso.tsx'
+import { Escena } from './piezas.tsx'
 
 interface Props {
   mesa: MesaCelular
@@ -28,7 +29,7 @@ export function Ajustes({ mesa, asiento, pin, asientos, onCerrar }: Props) {
 
   return (
     <Escena titulo="Ajustes" clase="ajustes" alVolver={onCerrar}>
-      <div class="ajustes-pin"><Disco a={asiento} tam={64} /><p>Tu PIN para volver a entrar<b>{pin ?? '----'}</b></p></div>
+      <CodigoRegreso sala={mesa.info.value?.sala ?? ''} pin={pin} />
       <BotonGuia config={mesa.info.value?.config} toca={!!asiento && mesa.esperando.value.includes(asiento.id)} clase="boton accion" />
       <form class="campo" onSubmit={e => { e.preventDefault(); if (nombre.trim()) void guardar({ nombre: nombre.trim() }) }}>
         <label for="aj-nombre">Tu nombre</label>
@@ -53,7 +54,7 @@ export function Ajustes({ mesa, asiento, pin, asientos, onCerrar }: Props) {
       {error && <p class="error" role="alert">{error}</p>}
       {!salir ? <button class="boton contorno peligro" type="button" onClick={() => setSalir(true)}>Salir de la partida</button> : (
         <div class="confirmar" role="alertdialog" aria-label="Confirmar salida">
-          <p>Saldrás de la mesa. Para volver necesitas tu PIN <b>{pin}</b>.</p>
+          <p>Saldrás de la mesa. Para volver necesitas tu código <b>{pin}</b>.</p>
           <div class="par"><button class="boton oscuro" type="button" onClick={() => setSalir(false)}>Seguir jugando</button><button class="boton contorno peligro" type="button" onClick={() => mesa.salir()}>Sí, salir</button></div>
         </div>
       )}

@@ -32,8 +32,12 @@ import { conPantalla, pasosDe, type Paso } from './pasos.ts'
 import { Disco, Reloj, tono, useEchado } from './piezas.tsx'
 import { claveEscena, contar, haciendo, nombreDe, opcion, turnosHasta, type Pestana } from './util.ts'
 import { Vuelos, type Vuelo } from './Vuelos.tsx'
+import { RecordarCodigo, CodigoRegreso } from './CodigoRegreso.tsx'
+import { Reconectando } from './Reconectando.tsx'
+import { EmpiezaTurno, MiTurno, QuienJuega } from './Turno.tsx'
 import './jugador.css'
 import './escenas.css'
+import './turno.css'
 import './negocios.css'
 
 vigilarFotos()
@@ -81,7 +85,7 @@ export default function Jugador() {
 
   return (
     <div class="app">
-      {conexion !== 'lista' && <p class="banda-conexion" role="status">Reconectando con el tablero</p>}
+      {conexion !== 'lista' && <Reconectando mesa={mesa} sala={info.sala} />}
       {!yo ? <Entrada mesa={mesa} info={info} /> : !vista ? <SalaEspera info={info} pin={mesa.pin.value} yoId={yo} /> : <Juego mesa={mesa} vista={vista} yo={yo} info={info} />}
     </div>
   )
@@ -128,7 +132,7 @@ function SalaEspera({ info, pin, yoId }: { info: InfoSala; pin: string | null; y
         </ul>
         <div class="sala-anfitrion"><Anfitrion pose={otros.length ? 'baile' : 'pututu'} quien="pareja" /></div>
       </section>
-      <footer><div class="par"><Invitar sala={info.sala} /><BotonGuia config={info.config} texto="Guía" /></div><p>{otros.length ? 'La partida empieza en la pantalla grande.' : 'Llama a los demás: hacen falta dos para jugar.'}</p><p>Tu PIN para volver: <b>{pin ?? '----'}</b></p></footer>
+      <footer><div class="par"><Invitar sala={info.sala} /><BotonGuia config={info.config} texto="Guía" /></div><p>{otros.length ? 'La partida empieza en la pantalla grande.' : 'Llama a los demás: hacen falta dos para jugar.'}</p><CodigoRegreso sala={info.sala} pin={pin} /></footer>
     </main>
   )
 }
@@ -164,6 +168,10 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
   const [delta, setDelta] = useState<{ id: number; monto: number } | null>(null)
   const [nuevas, setNuevas] = useState<number[]>([])
   const [movido, setMovido] = useState(0)
+  /** Lo último que se vio en el turno de otra persona: que compró, que puso una casa. */
+  const [hecho, setHecho] = useState<string | null>(null)
+  /** Turno que ya se anunció a pantalla llena. */
+  const [anunciado, setAnunciado] = useState(-1)
   const reloj = useRef<ReturnType<typeof setTimeout>>(undefined)
 
   const ancho = useAncho(), echado = useEchado()
@@ -217,7 +225,9 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
       if (ev.tipo === 'tratoCerrado' && ev.como !== 'aceptado' && eventos.some(x => x.tipo === 'tratoPropuesto')) continue
       const cierre = cierreDe(ev, v, yo)
       if (cierre) setCierres(prev => [...prev, cierre].slice(-3))
-      const a = avisoDe(ev, yo, nombre)
+      const a = avisoDe(ev, yo, nombre, v)
+      if (ev.tipo === 'turno') setHecho(null)
+      else if (a && a.tono !== 'mal') setHecho(a.texto)
       if (a) {
         setRecientes(prev => [...prev, a].slice(-8))
         // La carta que se guarda sola, o el cartel de cierre, ya lo cuentan.
@@ -260,17 +270,21 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
   const quien = esperando.find(id => id !== yo) ?? vista.jugadores[vista.turno]?.id ?? yo
   const miTurno = esperando.includes(yo)
   const estado = f.tipo === 'fin' ? 'Partida terminada' : !jugador?.activo ? 'Fuera de la partida' : miTurno ? (vista.jugadores[vista.turno]?.id === yo ? 'Es tu turno' : 'Te toca responder') : jugador.comisaria !== null ? 'En la Comisaría' : 'Esperas tu turno'
+  const enJuego = !!jugador?.activo && f.tipo !== 'fin'
+  const esMio = enJuego && vista.jugadores[vista.turno]?.id === yo
+  const empieza = escenaAbierta && f.tipo === 'tirar' && vista.dobles === 0 && !primero && anunciado !== vista.numeroTurno
   const avisoVisto = primero || (escenaAbierta && aviso?.deFondo) ? null : aviso
   // Quien quebró ya no tiene cartas ni con qué negociar
   const fuera = !jugador?.activo && (pestana === 'cartas' || pestana === 'cambiar')
   const tapado = escenaAbierta || !!paso || !!carta || !!obra || tratando || capa !== null
 
   return (
-    <main class={`juego${ancho ? ' ancho' : ''}`} style={tono(asiento)}>
+    <main class={`juego${ancho ? ' ancho' : ''}${esMio && animando === null ? ' mio' : ''}`} style={tono(asiento)}>
       <div class="panel" inert={tapado && (!ancho || !!paso)}>
-        <Cabecera asiento={asiento} nombre={jugador?.nombre ?? ''} estado={estado} efectivo={visto} cuenta={cuenta} delta={paso ? null : delta} onAjustes={() => setCapa('ajustes')} onBilletera={() => setCapa('billetera')} />
+        <Cabecera asiento={asiento} nombre={jugador?.nombre ?? ''} estado={estado} toca={enJuego && miTurno} efectivo={visto} cuenta={cuenta} delta={paso ? null : delta} onAjustes={() => setCapa('ajustes')} onBilletera={() => setCapa('billetera')} />
         <div class={`contenido en-${pestana}`} role="region" aria-label={PESTANAS.find(p => p.id === pestana)?.texto}>
           {fuera && <div class="aparte"><Anfitrion pose="saluda" quien="pareja" /><h2>Quedaste fuera</h2><p>Entregaste tu dinero y tus cartas. {f.tipo === 'fin' ? 'La partida ya terminó.' : 'Mira cómo sigue la partida en Tablero y en Jugadores.'}</p></div>}
+          {enJuego && pestana === 'cartas' && <RecordarCodigo sala={info.sala} pin={mesa.pin.value} />}
           {!fuera && pestana === 'cartas' && <Archivador vista={vista} opciones={opciones} yo={yo} asientos={info.asientos} nuevas={nuevas} abrir={abrir} construir={setObra}
             pedir={(a, casilla) => { setBorrador({ ...BORRADOR, con: a, abierto: true, recibo: { dinero: 0, casillas: [casilla], salvoconductos: 0 } }); setPestana('cambiar') }} />}
           {!fuera && pestana === 'cambiar' && <Cambiar vista={vista} opciones={opciones} yo={yo} asientos={info.asientos} borrador={borrador} setBorrador={setBorrador} />}
@@ -297,6 +311,7 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
           setBorrador({ con: f.de, doy: f.recibo, recibo: f.doy, contra: id, abierto: true })
           setPestana('cambiar')
         }} />}
+      {empieza && <EmpiezaTurno key={vista.numeroTurno} asiento={asiento} alTerminar={() => setAnunciado(vista.numeroTurno)} />}
       {tratando && <ArmarTrato key={borrador.con} mesa={mesa} vista={vista} opciones={opciones} yo={yo} asientos={info.asientos} borrador={borrador} setBorrador={setBorrador} jugar={jugar} />}
       {obra && <Construir clave={obra} mesa={mesa} vista={vista} opciones={opciones} yo={yo} jugar={jugar} alVolver={() => setObra(null)} />}
       {capa === 'billetera' && <Billetera efectivo={visto} alCerrar={() => setCapa(null)} />}
@@ -315,14 +330,20 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
   /** Lo único que toca hacer ahora, o a quién se espera. */
   function Accionar() {
     const vuelve = vigente && !escenaAbierta && nuevas.length === 0 ? textoEscena(vista, yo) : null
-    if (vuelve) return <button class="boton accion principal" type="button" onClick={() => { setBorrador(BORRADOR); setCerrada(null) }}><Icono nombre={vuelve.icono} tam={28} />{vuelve.texto}<Reloj mesa={mesa} /></button>
-    if (animando === null && opcion(opciones, 'terminarTurno')) return <button class="boton accion principal" type="button" disabled={enviando} onClick={() => jugar({ tipo: 'terminarTurno' })}>Terminar mi turno<Reloj mesa={mesa} /></button>
-    const faltan = jugador?.activo && !miTurno && f.tipo !== 'fin' ? turnosHasta(vista, yo) : 0
-    return (
-      <p class="espera" role="status">
-        <Disco a={info.asientos.find(a => a.id === (animando ?? (miTurno ? yo : quien)))} tam={40} />
-        <span><b>{animando !== null ? 'Mira el tablero' : f.tipo === 'fin' ? 'La partida terminó' : miTurno ? 'Te toca decidir' : `${nombreDe(vista, quien, yo)} ${haciendo(f, vista)}`}</b>{faltan > 0 && <small>{faltan === 1 ? 'Vas después' : `Faltan ${faltan} turnos para el tuyo`}</small>}</span>
-      </p>
+    if (vuelve) {
+      const boton = <button class="boton accion principal" type="button" onClick={() => { setBorrador(BORRADOR); setCerrada(null) }}><Icono nombre={vuelve.icono} tam={28} />{vuelve.texto}<Reloj mesa={mesa} /></button>
+      return esMio && f.tipo === 'tirar' ? <MiTurno texto={vista.dobles ? 'Sacaste dobles: lanzas otra vez.' : 'Todavía no lanzas los dados.'}>{boton}</MiTurno> : boton
+    }
+    if (animando === null && opcion(opciones, 'terminarTurno')) return (
+      <MiTurno texto="Ya lanzaste. Construye o cambia si quieres; al acabar, termínalo.">
+        <button class="boton accion principal" type="button" disabled={enviando} onClick={() => jugar({ tipo: 'terminarTurno' })}>Terminar mi turno<Reloj mesa={mesa} /></button>
+      </MiTurno>
     )
+    const faltan = enJuego && !miTurno && !esMio ? turnosHasta(vista, yo) : 0
+    const delTurno = vista.jugadores[vista.turno]?.id ?? yo
+    const accion = quien === delTurno ? haciendo(f, vista) : `${nombreDe(vista, quien, yo)} ${haciendo(f, vista)}`
+    const detalle = f.tipo === 'fin' ? undefined : miTurno ? 'Te toca decidir' : hecho ?? (animando !== null ? 'Mira el tablero' : accion.charAt(0).toUpperCase() + accion.slice(1))
+    return <QuienJuega asiento={info.asientos.find(a => a.id === delTurno)} faltan={faltan} detalle={detalle}
+      rotulo={f.tipo === 'fin' ? 'La partida terminó' : delTurno === yo ? 'Tu turno' : `Turno de ${nombreDe(vista, delTurno, yo)}`} />
   }
 }
