@@ -71,7 +71,7 @@ export function TituloVolteable({ id, reves = false, resalta, alTocar }: { id: n
   const cuerpo = useRef<HTMLSpanElement>(null)
   const voltear = () => {
     setGiro(g => g + 1)
-    sonar('toque')
+    sonar('voltear')
     vibrar(8)
     // Se despega de la mesa mientras gira.
     if (!ajustes.value.movimiento) cuerpo.current?.animate([{ scale: '1' }, { scale: '1.07', offset: 0.45 }, { scale: '1' }], { duration: 420, easing: 'ease-in-out' })
@@ -108,8 +108,10 @@ export function Reloj({ mesa }: { mesa: MesaCelular }) {
     const t = setInterval(medir, 250)
     return () => clearInterval(t)
   }, [vence])
-  if (vence === null) return null
   const s = Math.ceil(quedan / 1000)
+  // Los últimos segundos se oyen
+  useEffect(() => { if (vence !== null && s > 0 && s <= 5) sonar('tic', { volumen: 1.1 - s * 0.12 }) }, [s, vence])
+  if (vence === null) return null
   return <span class={`reloj${s <= 10 ? ' apura' : ''}`} role="timer" aria-label={`Quedan ${s} segundos`}><Icono nombre="reloj" tam={18} />{s}</span>
 }
 

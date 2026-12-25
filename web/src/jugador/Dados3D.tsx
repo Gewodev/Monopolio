@@ -86,7 +86,7 @@ export function Dados3D({ activo, alLanzar }: { activo: boolean; alLanzar: (gest
         x.v.set(vx * 0.6 + (i ? 0.7 : -0.7), 3.2, fuerza * (i ? 1 : 1.12))
         x.w.set(-17 - Math.random() * 6, (Math.random() - 0.5) * 12, (Math.random() - 0.5) * 16)
       })
-      sonar('dados')
+      sonar('lanzar')
       vibrar(35)
       host.classList.add('lanzados')
       vivo.current.alLanzar(gesto)
@@ -176,7 +176,7 @@ export function Dados3D({ activo, alLanzar }: { activo: boolean; alLanzar: (gest
       // Al sacudirlos de un lado a otro, los dados chocan entre sí.
       if (antes.dot(mano.v) < -12 && t - mano.choque > 110) {
         mano.choque = t
-        sonar('toque')
+        sonar('chocar', { volumen: Math.min(1, 0.45 + mano.v.length() * 0.04) })
         vibrar(12)
         dados.forEach((x, i) => { x.v.x += i ? 5 : -5; x.w.y += i ? 9 : -9 })
       }

@@ -34,7 +34,7 @@ export function CartaAbierta({ id, entre, vista, opciones, yo, asientos, ocupado
   const pasar = (d: number) => {
     const sig = entre[i + d]
     if (sig === undefined) return
-    sonar('toque')
+    sonar('carta')
     vibrar(8)
     mano.current?.style.setProperty('--desde', `${d * 60}%`)
     cambiar(sig)
