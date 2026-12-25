@@ -25,6 +25,14 @@ export interface InfoSala {
   pausada: boolean
 }
 
+/** Cómo soltó los dados el celular. Solo cambia la trayectoria en el tablero, nunca el resultado. */
+export interface Gesto {
+  /** De 0 a 1. */
+  fuerza: number
+  /** Grados de -40 a 40; positivo es hacia la derecha. */
+  angulo: number
+}
+
 /** Lo que manda un celular. El tablero nunca confía en ello: sabe quién es por la conexión. */
 export type DelCelular =
   | { t: 'hola'; clave?: string }
@@ -32,7 +40,7 @@ export type DelCelular =
   | ({ t: 'perfil' } & Partial<Perfil>)
   | { t: 'retomar'; asiento: string; pin: string }
   | { t: 'salir' }
-  | { t: 'jugada'; s: Omit<Solicitud, 'jugador'> }
+  | { t: 'jugada'; s: Omit<Solicitud, 'jugador'>; gesto?: Gesto }
 
 /** Lo que recibe un celular. Los cuatro últimos los manda el relevo, no el tablero. */
 export type AlCelular =
@@ -59,6 +67,8 @@ export type AlCelular =
 
 /** Lo que el anfitrión necesita de la escena 3D. */
 export interface Animador {
+  /** Cómo lanzó los dados un jugador; llega justo antes de animar esa tirada. */
+  gesto?(jugador: string, gesto: Gesto): void
   /** Pone la escena en este estado sin animar (al cargar o tras un error). */
   poner(estado: Estado, asientos: Asiento[]): void
   /** Anima lo ocurrido y termina cuando el tablero ya muestra `despues`. Nunca debe rechazar. */
@@ -120,7 +130,7 @@ export interface MesaCelular {
   entrar(p: Perfil): Promise<{ ok: true } | { ok: false; motivo: string; campo?: string }>
   perfil(p: Partial<Perfil>): Promise<{ ok: true } | { ok: false; motivo: string; campo?: string }>
   retomar(asiento: string, pin: string): Promise<{ ok: true } | { ok: false; motivo: string; campo?: string }>
-  jugar(a: Accion): Promise<{ ok: boolean; error?: string }>
+  jugar(a: Accion, gesto?: Gesto): Promise<{ ok: boolean; error?: string }>
   salir(): void
   cerrar(): void
 }
