@@ -6,10 +6,20 @@ import type { Asiento } from '../comun/contrato.ts'
 import { FlechasCambio } from '../comun/FlechasCambio.tsx'
 import { Monton } from '../comun/Monton.tsx'
 import { decirLote, narrar } from '../comun/narrar.ts'
+import { Retrato } from '../comun/Retrato.tsx'
+import { musica, sonar } from '../comun/sonido.ts'
 import { Disco } from './Placas.tsx'
 import './trato.css'
 
 const tinte = (a: Asiento) => { const c = colorDe(a.color); return { '--c': c.hex, '--t': c.tinta } }
+
+/** La ficha entera sobre el color de su dueño, como en los marcadores. */
+const Cara = ({ asiento: a }: { asiento: Asiento }) => <span class="tq-cara" style={tinte(a)}><Retrato ficha={a.ficha} acabado={a.acabado} color={a.color} nombre={a.nombre} /></span>
+
+/** Lo que dura una vuelta de la música, como `COMPAS_TRATO` en arte/sonido/hacer_sonidos.py. */
+const COMPAS = 4.8
+/** Un fondo de tensión mientras se negocia. Se apaga solo al lanzar los dados o al cerrarse, porque la escena se va. */
+const useTension = (suena: boolean) => useEffect(() => (suena ? musica('negocia', COMPAS) : undefined), [suena])
 
 function Lado({ quien, papel, lote, estado, lado }: { quien: Asiento; papel: string; lote: Lote; estado: Estado; lado: 'izq' | 'der' }) {
   // Si el cambio ya se cerró, la carta de «Salir libre» la tiene el otro
@@ -17,7 +27,7 @@ function Lado({ quien, papel, lote, estado, lado }: { quien: Asiento; papel: str
   return (
     <section class={`tq-lado ${lado}`} style={tinte(quien)}>
       <Monton lote={lote} salvo={salvo} />
-      <p class="tq-quien"><Disco asiento={quien} /><b>{quien.nombre}</b><small>{papel}</small></p>
+      <p class="tq-quien"><Cara asiento={quien} /><span><b>{quien.nombre}</b><small>{papel}</small></span></p>
     </section>
   )
 }
@@ -51,6 +61,7 @@ export function Intercambio({ trato, izquierda = trato.previas?.[0]?.de ?? trato
 
 /** Un cambio en el que participa quien tiene el turno, a la espera de respuesta. */
 export function EscenaTrato({ trato, asientos, estado, quedan }: { trato: Trato; estado: Estado; asientos: Asiento[]; quedan: number | null }) {
+  useTension(true)
   const vuelta = (trato.previas?.length ?? 0) > 0
   return <Intercambio trato={trato} estado={estado} asientos={asientos} papeles={[vuelta ? 'Contraoferta' : 'Propone', 'Decide']}
     titulo={<><span>{asientos.find(a => a.id === trato.para)?.nombre} decide si acepta</span>{quedan !== null && <span class={`cuenta${quedan <= 10 ? ' apura' : ''}`} aria-label={`Quedan ${quedan} segundos`}>{quedan}</span>}</>} />
@@ -76,12 +87,15 @@ export function Suceso({ trato, estado, asientos, apartado, alTerminar }: { trat
   const [etiqueta, setEtiqueta] = useState(false)
   const ultimo = frases.length - 1
   useEffect(() => { if (apartado) setEtiqueta(true) }, [apartado])
+  useTension(!etiqueta && paso >= 0 && paso < ultimo)
+  useEffect(() => { if (!etiqueta && (paso < 0 || paso === ultimo)) sonar(paso < 0 ? 'tension' : 'trato') }, [paso])
   useEffect(() => {
     const t = setTimeout(() => (etiqueta || paso === ultimo ? alTerminar() : setPaso(paso + 1)), etiqueta ? T_ETIQUETA : paso < 0 ? T_ALTO : paso === ultimo ? T_CRUCE : T_FRASE)
     return () => clearTimeout(t)
   }, [paso, etiqueta])
   if (etiqueta) return <TratoAparte trato={trato} asientos={asientos} texto={`${nombre(trato.de)} cambió ${decirLote(trato.doy)} por ${decirLote(trato.recibo)} de ${nombre(trato.para)}`} />
-  if (paso < 0) return <div class="tq-alto" role="status"><p><b>¡Alto!</b><span>Ocurrió algo mientras jugaban</span></p></div>
+  const [uno, otro] = [trato.previas?.[0]?.de ?? trato.de, trato.previas?.[0]?.para ?? trato.para].map(id => asientos.find(a => a.id === id))
+  if (paso < 0) return <div class="tq-alto" role="status">{uno && <Cara asiento={uno} />}{otro && <Cara asiento={otro} />}<p><b>¡Alto!</b><span>Ocurrió algo mientras jugaban</span></p></div>
   // Mientras se cuenta una oferta anterior, en la mesa está esa oferta
   const ofertas = [...(trato.previas ?? []), trato]
   const visible = frases.length === ofertas.length + 1 ? ofertas[Math.min(paso, ofertas.length - 1)]! : paso === 0 ? ofertas[0]! : trato

@@ -4,5 +4,5 @@
 .mp > span > span { position: absolute; left: 50%; top: 50%; width: calc(var(--w, 1) * var(--m)); translate: calc(-50% + var(--x) * var(--m)) calc(-50% + var(--y) * var(--m)); rotate: var(--r); animation: mp-cae 340ms calc(var(--i) * 45ms) cubic-bezier(.2, .9, .3, 1) backwards; }
 @keyframes mp-cae { from { opacity: 0; transform: translateY(calc(-.25 * var(--m))) scale(1.18) rotate(8deg); } }
 .mp-carta, .mp-salvo, .mp-billete { filter: drop-shadow(0 calc(.03 * var(--m)) calc(.05 * var(--m)) rgb(0 0 0 / .5)); } .mp-billete { --w: 1.5; } .mp-salvo { --w: 1.45; } .monton .billete-img { box-shadow: none; }
-.monton .mp-monto, .monton .mp-mas { width: max-content; padding: .22em .6em .26em; border-radius: .4em; background: var(--dinero); color: var(--tinta); font: 800 max(1rem, calc(.24 * var(--m)))/1 var(--titulo); letter-spacing: -.02em; white-space: nowrap; box-shadow: 0 .15em .4em rgb(0 0 0 / .45); } .monton .mp-mas { background: var(--papel); font-size: max(.875rem, calc(.17 * var(--m))); }
+.monton .mp-monto { width: max-content; padding: .22em .6em .26em; border-radius: .4em; background: var(--dinero); color: var(--tinta); font: 800 max(1rem, calc(.24 * var(--m)))/1 var(--titulo); letter-spacing: -.02em; white-space: nowrap; box-shadow: 0 .15em .4em rgb(0 0 0 / .45); }
 @media (prefers-reduced-motion: reduce) { .mp > span > span { animation: none; } }

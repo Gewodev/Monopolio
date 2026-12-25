@@ -129,6 +129,32 @@ export function sonar(pedido: Sonido | keyof typeof ANTES, { volumen: v = 1, ton
   s.start(ctx.currentTime + retardo, marca + inicio, dura)
 }
 
+/** Repite una música corta cada `compas` segundos, sin corte entre vueltas, hasta llamar a lo que devuelve: se apaga en un momento. */
+export function musica(nombre: Sonido, compas: number): () => void {
+  let vuelta = 0, sigue = 0, grupo: GainNode | null = null
+  const poner = () => {
+    const lista = mapa.get(nombre)
+    if (!ctx || !entrada || !sonidos || !lista || ctx.state !== 'running' || volumen() === 0) return void (sigue = 0)
+    if (!grupo) { grupo = ctx.createGain(); grupo.connect(entrada) }
+    if (sigue && sigue > ctx.currentTime + 0.5) return
+    const cuando = Math.max(sigue, ctx.currentTime + 0.05), [inicio, dura] = lista[vuelta++ % lista.length]!
+    const s = ctx.createBufferSource()
+    s.buffer = sonidos
+    s.connect(grupo)
+    s.start(cuando, marca + inicio, dura)
+    sigue = cuando + compas
+  }
+  poner()
+  const id = setInterval(poner, 200)
+  return () => {
+    clearInterval(id)
+    const g = grupo
+    if (!g || !ctx) return
+    g.gain.setTargetAtTime(0, ctx.currentTime, 0.09)
+    setTimeout(() => g.disconnect(), 600)
+  }
+}
+
 /** Lo que dura un sonido en este aparato, en segundos. */
 export const duracion = (nombre: Sonido): number => mapa.get(nombre)?.[0]?.[1] ?? 0
 

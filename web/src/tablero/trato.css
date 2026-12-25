@@ -1,12 +1,13 @@
 /* El intercambio en la pantalla grande: representa, no detalla (para eso están los celulares). `--u` es la medida de toda la escena.
    Es la misma mesa al esperar respuesta, al cerrarse y al contarlo después: solo cambian la frase y si los montones cruzan. */
 .tq, .tq-alto { position: absolute; inset: 0; z-index: 2; color: var(--claro); pointer-events: none; animation: tq-aparece 260ms ease-out; } @keyframes tq-aparece { from { opacity: 0; } }
-.tq { --u: min(1vw, 1.78dvh); display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; column-gap: calc(2 * var(--u)); padding: 2.2dvh max(2vw, env(safe-area-inset-right)) max(2.2dvh, env(safe-area-inset-bottom)) max(2vw, env(safe-area-inset-left)); background: rgb(13 10 18 / .68); }
-.tq > .flechas { width: calc(14 * var(--u)); margin-bottom: calc(5 * var(--u)); filter: drop-shadow(0 calc(.4 * var(--u)) calc(.5 * var(--u)) rgb(0 0 0 / .5)); }
+.tq { --u: min(1vw, 1.78dvh); display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; column-gap: calc(1.2 * var(--u)); padding: 2.2dvh max(2vw, env(safe-area-inset-right)) max(2.2dvh, env(safe-area-inset-bottom)) max(2vw, env(safe-area-inset-left)); background: rgb(13 10 18 / .68); }
+.tq > .flechas { width: calc(10 * var(--u)); margin-bottom: calc(8 * var(--u)); filter: drop-shadow(0 calc(.4 * var(--u)) calc(.5 * var(--u)) rgb(0 0 0 / .5)); }
 
 /* Cada lado: el montón grande y, debajo, quién lo pone, en el recuadro de siempre y en chico */
-.tq-lado { display: grid; justify-items: center; gap: calc(2 * var(--u)); } .tq-lado.izq { justify-self: end; } .tq-lado.der { justify-self: start; } .tq-lado .monton { --m: calc(15.6 * var(--u)); } .tq-lado .sin-cartas { height: calc(2.05 * var(--m)); }
-.tq-quien { display: flex; align-items: center; gap: .5em; padding: .3em .9em .3em .35em; border-radius: var(--r-m); background: rgb(22 19 32 / .94); font-size: max(.875rem, calc(1.35 * var(--u))); line-height: 1.2; } .tq-quien .disco { --disco: 2.1em; } .tq-quien b { font-weight: 800; } .tq-quien small { font-size: .85em; font-weight: 600; color: var(--claro-2); }
+.tq-lado { display: grid; justify-items: center; gap: calc(2 * var(--u)); } .tq-lado.izq { justify-self: end; } .tq-lado.der { justify-self: start; } .tq-lado .monton { --m: min(19.4 * var(--u), 41 * var(--u) / var(--ancho)); } .tq-lado .sin-cartas { height: calc(2.05 * var(--m)); }
+.tq-quien { display: grid; grid-template-columns: calc(6 * var(--u)) auto; min-width: calc(17 * var(--u)); min-height: calc(5.6 * var(--u)); border-radius: var(--r-m); background: var(--noche-3); box-shadow: 0 16px 28px -14px rgb(0 0 0 / .8); } .tq-quien > span:last-child { display: grid; align-content: center; padding: 4px 16px 5px 12px; line-height: 1.2; } .tq-quien b { font: 800 max(.95rem, calc(1.6 * var(--u)))/1.2 var(--titulo); font-stretch: 108%; white-space: nowrap; } .tq-quien small { font-size: max(.8rem, calc(1.2 * var(--u))); font-weight: 600; color: var(--claro-2); }
+.tq-cara { position: relative; display: block; border-radius: var(--r-m) 0 0 var(--r-m); background: var(--c); } .tq-cara .retrato { position: absolute; inset: 0; } .tq-cara .retrato::before { display: none; } .tq-cara .retrato img { width: 108%; bottom: 0; }
 /* La frase va en el mismo recuadro y lugar que los avisos del juego */
 .tq-caja { grid-column: 1 / -1; justify-self: center; display: flex; align-items: center; gap: .7em; min-height: 3em; max-width: 92vw; padding: 9px 26px; border-radius: var(--r-l); background: rgb(22 19 32 / .94); font: 700 clamp(1.05rem, 1.55vw, 1.55rem)/1.3 var(--texto); letter-spacing: 0; text-align: center; text-wrap: balance; } .tq-caja .cuenta { flex: none; margin-right: -14px; }
 .tq-frase { animation: tq-sube 380ms var(--salir); } @keyframes tq-sube { from { transform: translateY(.5em); opacity: 0; } }
@@ -20,10 +21,11 @@
 @keyframes tq-curva-vuelta { 0%, 100% { transform: none; animation-timing-function: cubic-bezier(.4, 0, .6, 1); } 42% { transform: translate(calc(var(--ax) * -1), calc(var(--ay) * -1)) scale(.94) rotate(-5deg); animation-timing-function: cubic-bezier(.4, 0, .3, 1); } }
 .tq.cruza .flechas { animation: tq-se-va 260ms 350ms ease-in both; } @keyframes tq-se-va { to { opacity: 0; transform: scale(.7); } } .tq.cruza .tq-quien { animation: tq-golpe 380ms 1500ms var(--salir) backwards; } @keyframes tq-golpe { 40% { transform: scale(1.1); } }
 
-/* ¡Alto!: una franja cruza la mesa y se abre al relato */
-.tq-alto { display: grid; place-items: center; background: rgb(13 10 18 / .8); } .tq-alto p { display: grid; justify-items: center; gap: 1.6dvh; width: 100%; padding: 4.4dvh 24px 4.8dvh; background: var(--dinero); color: var(--tinta); text-align: center; animation: tq-franja 420ms cubic-bezier(.7, 0, .2, 1); }
-.tq-alto b { font: 900 clamp(4.5rem, min(17vw, 25dvh), 17rem)/.82 var(--titulo); font-stretch: 125%; letter-spacing: -.045em; animation: tq-planta 460ms 160ms cubic-bezier(.2, 1.3, .4, 1) backwards; } @keyframes tq-planta { from { transform: scale(1.5); opacity: 0; } }
-.tq-alto span { font: 700 clamp(1.125rem, min(3.6vw, 5dvh), 3.25rem)/1.15 var(--titulo); font-stretch: 112%; letter-spacing: -.02em; animation: tq-sube 420ms 420ms var(--salir) backwards; }
+/* ¡Alto!: una franja en diagonal corta la mesa, entran los dos que negociaron y se abre al relato */
+.tq-alto { display: grid; place-items: center; background: rgb(13 10 18 / .84); overflow: hidden; } .tq-alto p { position: relative; display: grid; justify-items: center; gap: 1.8dvh; width: 100%; padding: 5.5dvh 24px 6dvh; color: var(--tinta); text-align: center; } .tq-alto p::before { content: ''; position: absolute; z-index: -1; inset: 0 -5%; background: var(--dinero); box-shadow: 0 -1.4dvh 0 var(--accion), 0 1.4dvh 0 var(--accion); rotate: -3deg; animation: tq-franja 380ms cubic-bezier(.7, 0, .2, 1); }
+.tq-alto b { font: 900 clamp(4.25rem, min(15vw, 27dvh), 18rem)/.82 var(--titulo); font-stretch: 125%; letter-spacing: -.05em; rotate: -3deg; animation: tq-planta 420ms 180ms cubic-bezier(.2, 1.3, .4, 1) backwards; } @keyframes tq-planta { from { transform: scale(1.7); opacity: 0; } }
+.tq-alto p span { rotate: -3deg; padding: .3em .9em .38em; border-radius: .35em; background: var(--tinta); color: var(--claro); font: 700 clamp(1.05rem, min(2.8vw, 4.4dvh), 2.75rem)/1.15 var(--titulo); font-stretch: 112%; letter-spacing: -.01em; animation: tq-sube 420ms 460ms var(--salir) backwards; }
+.tq-alto > .tq-cara { --lado: min(19vw, 38dvh); position: absolute; z-index: 1; top: 50%; width: var(--lado); aspect-ratio: 1; margin-top: calc(var(--lado) * -.56); border-radius: 0; background: none; filter: drop-shadow(0 1dvh 1.4dvh rgb(0 0 0 / .45)); animation: tq-llega 460ms 260ms cubic-bezier(.2, .9, .25, 1) backwards; } .tq-alto > .tq-cara:first-child { left: 3vw; --desde: -30vw; } .tq-alto > .tq-cara:nth-child(2) { right: 3vw; --desde: 30vw; } @keyframes tq-llega { from { transform: translateX(var(--desde)); opacity: 0; } }
 @keyframes tq-franja { from { clip-path: inset(0 50%); } to { clip-path: inset(0); } }
 
 /* Con la mesa de cambio abierta, los marcadores y el código se apartan; si además hay un aviso, va arriba */
@@ -31,6 +33,8 @@
 
 /* Vertical: un montón arriba y otro abajo; las flechas suben y bajan */
 @media (orientation: portrait) {
+  .tq-lado .monton { --m: min(17.6 * var(--u), 38 * var(--u) / var(--ancho)); }
+  .tq-alto > .tq-cara { --lado: 38vw; top: 24%; } .tq-alto > .tq-cara:nth-child(2) { top: 78%; }
   .tq, .mesa:has(.aviso) .tq { --u: min(2.3vw, .94dvh); --ax: calc(12 * var(--u)); --ay: 0px; grid-template: minmax(0, 1fr) auto minmax(0, 1fr) auto / minmax(0, 1fr); justify-items: center; padding-top: 72px; } .tq-lado.izq, .tq-lado.der { justify-self: center; } .tq > .flechas { margin: 0; rotate: 90deg; }
 }
 @media (prefers-reduced-motion: reduce) { .tq.cruza .mp > span { animation: none; } }
