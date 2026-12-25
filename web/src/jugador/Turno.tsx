@@ -33,5 +33,5 @@ export function QuienJuega({ asiento, rotulo, detalle, faltan }: { asiento: Asie
 
 /** Mi turno sigue abierto: qué me queda por hacer, justo encima del botón que lo resuelve. */
 export function MiTurno({ texto, children }: { texto: string; children: ComponentChildren }) {
-  return <div class="mi-turno"><p role="status"><b>Tu turno</b>{texto}</p>{children}</div>
+  return <div class="mi-turno"><p role="status"><b>Tu turno</b><span>{texto}</span></p>{children}</div>
 }

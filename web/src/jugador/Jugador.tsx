@@ -335,7 +335,7 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
       return esMio && f.tipo === 'tirar' ? <MiTurno texto={vista.dobles ? 'Sacaste dobles: lanzas otra vez.' : 'Todavía no lanzas los dados.'}>{boton}</MiTurno> : boton
     }
     if (animando === null && opcion(opciones, 'terminarTurno')) return (
-      <MiTurno texto="Ya lanzaste. Construye o cambia si quieres; al acabar, termínalo.">
+      <MiTurno texto="Ya lanzaste. Construye, cambia o termina.">
         <button class="boton accion principal" type="button" disabled={enviando} onClick={() => jugar({ tipo: 'terminarTurno' })}>Terminar mi turno<Reloj mesa={mesa} /></button>
       </MiTurno>
     )

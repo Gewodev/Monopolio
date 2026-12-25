@@ -169,9 +169,11 @@ export function Construir({ clave, mesa, vista, opciones, yo, jugar, alVolver }:
   const gastado = alEntrar - efectivo
   return (
     <Escena titulo={`Construir en ${s.nombre}`} clase="construir" alVolver={alVolver} mesa={mesa} saldo={soles(efectivo)} estilo={{ '--g': s.color, '--gt': s.tinta }}
-      pie={<button class="boton accion principal" type="button" onClick={alVolver}>{gastado > 0 ? `Listo, gastaste ${soles(gastado)}` : gastado < 0 ? `Listo, recibiste ${soles(-gastado)}` : 'Volver a mi turno'}</button>}>
-      <p class="obra-como">Toca <b>+</b> para poner una casa y <b>−</b> para venderla. Se construye parejo: ningún terreno puede llevar dos casas más que otro.</p>
-      <dl class="banco"><div><dt>Cada casa</dt><dd>{soles(costo)}</dd></div><div><dt>Casas en el banco</dt><dd>{vista.casasBanco}</dd></div><div><dt>Hoteles en el banco</dt><dd>{vista.hotelesBanco}</dd></div></dl>
+      pie={<button class="boton accion principal" type="button" onClick={alVolver}>{gastado > 0 ? `Listo, gastaste ${soles(gastado)}` : gastado < 0 ? `Listo, recibiste ${soles(-gastado)}` : 'Volver a mi turno'}</button>}
+      alLado={<>
+        <p class="obra-como">Toca <b>+</b> para poner una casa y <b>−</b> para venderla. Se construye parejo: ningún terreno puede llevar dos casas más que otro.</p>
+        <dl class="banco"><div><dt>Cada casa</dt><dd>{soles(costo)}</dd></div><div><dt>Casas en el banco</dt><dd>{vista.casasBanco}</dd></div><div><dt>Hoteles en el banco</dt><dd>{vista.hotelesBanco}</dd></div></dl>
+      </>}>
       <ul class="terrenos">{s.ids.map(id => {
         const p = propiedad(id), t = titulo(vista, id)
         const mas = opcionEn(opciones, 'construir', id), menos = opcionEn(opciones, 'venderConstruccion', id)
