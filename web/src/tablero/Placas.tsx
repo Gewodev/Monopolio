@@ -51,15 +51,16 @@ function Cambio({ valor }: { valor: number }) {
 }
 
 /** Qué está haciendo cada quien, en pocas palabras. */
-function fraseDe(e: Estado, j: Jugador, asiento: Asiento | undefined): { texto: string; alerta?: boolean } {
+function fraseDe(e: Estado, j: Jugador, asiento: Asiento | undefined, turno: boolean, animando: boolean): { texto: string; alerta?: boolean } {
   if (!j.activo) return { texto: 'Fuera de la partida' }
   if (asiento?.conectado === false) return { texto: 'Sin conexión', alerta: true }
-  const f = faseDe(e, j.id), turno = e.jugadores[e.turno]?.id === j.id
+  const f = faseDe(e, j.id)
+  if (turno && e.jugadores[e.turno]?.id !== j.id) return { texto: 'Lanza los dados' } // acaba de recibir el turno
   if (f.tipo === 'subasta') return { texto: f.lider === j.id ? 'Va ganando' : f.enPie.includes(j.id) ? 'En la subasta' : 'Se retiró' }
   if (f.tipo === 'deuda' && f.deudor === j.id) return { texto: `Debe ${soles(f.partes.reduce((s, p) => s + p.monto, 0))}`, alerta: true }
   if (f.tipo === 'trato' && (f.de === j.id || f.para === j.id)) return { texto: f.para === j.id ? 'Responde el trato' : 'Propuso un trato' }
   if (j.comisaria !== null) return { texto: turno ? `Comisaría, intento ${Math.min(MAX_INTENTOS_COMISARIA, j.comisaria + 1)} de ${MAX_INTENTOS_COMISARIA}` : 'En la Comisaría' }
-  if (turno) return { texto: f.tipo === 'tirar' ? (e.dobles ? 'Lanza otra vez' : 'Lanza los dados') : f.tipo === 'decidirCompra' ? 'Decide si compra' : 'Está jugando' }
+  if (turno) return { texto: f.tipo === 'tirar' && !animando ? (e.dobles ? 'Lanza otra vez' : 'Lanza los dados') : f.tipo === 'decidirCompra' ? 'Decide si compra' : 'Está jugando' }
   return { texto: `En ${casillas[j.casilla]!.nombre}` }
 }
 
@@ -84,8 +85,8 @@ export function Placas({ mesa, estado }: { mesa: MesaTablero; estado: Estado }) 
             const c = colorDe(a?.color ?? '')
             const suyas = propiedadesDe(e, j.id).length
             const obras = niveles(j.id)
-            const frase = fraseDe(e, j, a)
-            const turno = e.jugadores[e.turno]?.id === j.id
+            const turno = (mesa.turno.value ?? e.jugadores[e.turno]?.id) === j.id
+            const frase = fraseDe(e, j, a, turno, mesa.animando.value)
             return (
               <li key={j.id} class={`placa${turno ? ' turno' : ''}${espera.includes(j.id) ? ' espera' : ''}${j.activo ? '' : ' fuera'}${j.comisaria !== null ? ' preso' : ''}${a?.conectado === false ? ' lejos' : ''}${frase.alerta ? ' alerta' : ''}${!turno && (!j.activo || e.jugadores.length > 6) ? ' breve' : ''}`} style={{ '--c': c.hex, '--t': c.tinta }}>
                 <span class="placa-ficha"><Retrato ficha={j.ficha} acabado={a?.acabado ?? 'pintado'} color={a?.color ?? ''} nombre={a?.nombre ?? j.nombre} /></span>

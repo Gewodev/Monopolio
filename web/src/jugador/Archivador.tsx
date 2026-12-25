@@ -42,7 +42,7 @@ export function Archivador({ vista, opciones, yo, asientos, nuevas, abrir, const
         return (
           <section key={s.clave} class={`serie${completa ? ' completa' : ''}${completa && s.mias.some(id => nuevas.includes(id)) ? ' recien' : ''}`} style={{ '--g': s.color }}>
             <header>
-              <h2>{s.nombre}<span>{completa ? 'grupo completo' : `${s.mias.length} de ${s.ids.length}`}</span></h2>
+              <h2>{s.nombre}<span>{completa ? 'completo' : `${s.mias.length} de ${s.ids.length}`}</span></h2>
               {obra ? <button type="button" class="obrar" onClick={() => construir(s.clave)}><Casa alto={18} />Construir</button>
                 : dueno ? <button type="button" onClick={() => pedir(dueno, deOtro!)}>Buscar {lugar(deOtro!)}</button>
                 : libres.length > 0 && libres.length < 3 ? <small>{libres.length === 1 ? 'Falta' : 'Faltan'} {unir(libres.map(lugar))}</small> : null}

@@ -4,9 +4,12 @@ import type { Asiento } from '../comun/contrato.ts'
 import { ajustes } from '../comun/ajustes.ts'
 import { Disco, tono } from './piezas.tsx'
 
+/** Lo justo para leerlo: después, los dados ya están en la mano. */
+const DURA = 1000
+
 /** Mi turno empieza a pantalla llena: se nota aunque el celular estuviera sobre la mesa. */
 export function EmpiezaTurno({ asiento, faltan, alTerminar }: { asiento: Asiento | undefined; /** Turnos que quedan en la partida contando este; 0 si todavía no es la última ronda. */ faltan: number; alTerminar: () => void }) {
-  const dura = faltan ? 2100 : 1300
+  const dura = faltan ? 1900 : DURA
   const [sale, setSale] = useState(false)
   useEffect(() => {
     const a = setTimeout(() => setSale(true), dura), b = setTimeout(alTerminar, dura + (ajustes.value.movimiento ? 0 : 240))

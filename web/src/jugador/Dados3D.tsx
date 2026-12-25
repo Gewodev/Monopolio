@@ -14,6 +14,69 @@ import { gestoDe, VENTANA } from './gesto.ts'
 
 interface Dado { grupo: Group; sombra: Mesh; p: Vector3; v: Vector3; w: Vector3; casa: Vector3 }
 
+interface Taller { renderer: WebGLRenderer; escena: Scene; camara: PerspectiveCamera; dados: Dado[]; listos: Promise<void> }
+let guardado: Taller | null = null
+
+/**
+ * Los dados se montan una vez y se guardan entre turnos: abrir el dibujo 3D y cargar sus materiales
+ * congela un celular modesto justo cuando se avisa «¡Te toca!».
+ */
+function tallerDeDados(): Taller | null {
+  if (guardado) return guardado
+  let renderer: WebGLRenderer
+  try { renderer = new WebGLRenderer({ antialias: true, alpha: true }) } catch { return null }
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
+  renderer.toneMapping = NeutralToneMapping
+  const escena = new Scene()
+  const pm = new PMREMGenerator(renderer)
+  escena.environment = pm.fromScene(new RoomEnvironment(), 0.03).texture
+  escena.environmentIntensity = 0.75
+  pm.dispose()
+  const luz = new DirectionalLight('#fff4e2', 1.7)
+  luz.position.set(-2, 5, 3)
+  escena.add(luz)
+  const camara = new PerspectiveCamera(30, 1, 0.1, 50)
+  camara.position.set(0, 7.2, 3.1)
+  camara.lookAt(0, 0, 0)
+
+  const lienzo = document.createElement('canvas')
+  lienzo.width = lienzo.height = 128
+  const g = lienzo.getContext('2d')!
+  const d = g.createRadialGradient(64, 64, 8, 64, 64, 62)
+  d.addColorStop(0, 'rgba(6,12,30,.62)')
+  d.addColorStop(1, 'rgba(6,12,30,0)')
+  g.fillStyle = d
+  g.fillRect(0, 0, 128, 128)
+  const mancha = new CanvasTexture(lienzo)
+  mancha.colorSpace = SRGBColorSpace
+
+  const dados: Dado[] = []
+  const listos = cargarModelo('/piezas/dado.glb').then(async m => {
+    for (const i of [0, 1]) {
+      const grupo = new Group()
+      const copia = m.clone(true)
+      copia.scale.setScalar(2.15)
+      grupo.add(copia)
+      const sombra = new Mesh(new PlaneGeometry(2.1, 2.1), new MeshBasicMaterial({ map: mancha, transparent: true, depthWrite: false }))
+      sombra.rotation.x = -Math.PI / 2
+      dados.push({ grupo, sombra, p: new Vector3(), v: new Vector3(), w: new Vector3(), casa: new Vector3(i ? 0.78 : -0.78, 0.1, i ? 0.24 : -0.2) })
+      escena.add(grupo, sombra)
+    }
+    await renderer.compileAsync(escena, camara)
+    renderer.render(escena, camara)
+  })
+  const taller: Taller = { renderer, escena, camara, dados, listos }
+  const olvidar = () => { if (guardado === taller) guardado = null }
+  // El sistema puede quitarle la tarjeta gráfica a la página, o la descarga fallar: el turno que sigue arma otro.
+  renderer.domElement.addEventListener('webglcontextlost', olvidar)
+  listos.catch(olvidar)
+  guardado = taller
+  return taller
+}
+
+/** Deja los dados listos mientras juegan los demás. */
+export function prepararDados(): void { tallerDeDados() }
+
 /**
  * Dos dados en la mano. Se arrastran con el dedo, ruedan según el movimiento y, al soltarlos hacia arriba,
  * salen volando por el borde: en ese instante se pide la tirada y el tablero los recibe.
@@ -27,36 +90,12 @@ export function Dados3D({ activo, alLanzar }: { activo: boolean; alLanzar: (gest
   useEffect(() => {
     const host = caja.current
     if (!host) return
-    let renderer: WebGLRenderer
-    try { renderer = new WebGLRenderer({ antialias: true, alpha: true }) } catch { return }
-    let nitidez = Math.min(devicePixelRatio, 2), lentos = 0
-    renderer.setPixelRatio(nitidez)
-    renderer.toneMapping = NeutralToneMapping
+    const taller = tallerDeDados()
+    if (!taller) return
+    const { renderer, escena, camara } = taller
+    let nitidez = renderer.getPixelRatio(), lentos = 0
     host.appendChild(renderer.domElement)
-    const escena = new Scene()
-    const pm = new PMREMGenerator(renderer)
-    escena.environment = pm.fromScene(new RoomEnvironment(), 0.03).texture
-    escena.environmentIntensity = 0.75
-    pm.dispose()
-    const luz = new DirectionalLight('#fff4e2', 1.7)
-    luz.position.set(-2, 5, 3)
-    escena.add(luz)
-    const camara = new PerspectiveCamera(30, 1, 0.1, 50)
-    camara.position.set(0, 7.2, 3.1)
-    camara.lookAt(0, 0, 0)
-
-    const lienzo = document.createElement('canvas')
-    lienzo.width = lienzo.height = 128
-    const g = lienzo.getContext('2d')!
-    const d = g.createRadialGradient(64, 64, 8, 64, 64, 62)
-    d.addColorStop(0, 'rgba(6,12,30,.62)')
-    d.addColorStop(1, 'rgba(6,12,30,0)')
-    g.fillStyle = d
-    g.fillRect(0, 0, 128, 128)
-    const manchaTx = new CanvasTexture(lienzo)
-    manchaTx.colorSpace = SRGBColorSpace
-
-    const dados: Dado[] = []
+    let dados: Dado[] = []
     let raf = 0, muerto = false, t0 = performance.now(), fuera = false, mano: { id: number; p: Vector3; ultimo: Vector3; t: number; v: Vector3; rastro: [number, number, number][]; choque: number } | null = null
     let alto = 4, ancho = 3
     const eje = new Vector3(), dq = new Quaternion()
@@ -147,21 +186,17 @@ export function Dados3D({ activo, alLanzar }: { activo: boolean; alLanzar: (gest
     }
     const pedir = () => { if (!raf && !muerto) { if (performance.now() - t0 > 100) t0 = performance.now(); raf = requestAnimationFrame(paso) } }
 
-    void cargarModelo('/piezas/dado.glb').then(m => {
+    taller.dados.forEach(x => { x.grupo.visible = x.sombra.visible = false })
+    void taller.listos.then(() => {
       if (muerto) return
-      for (const i of [0, 1]) {
-        const grupo = new Group()
-        const copia = m.clone(true)
-        copia.scale.setScalar(2.15)
-        grupo.add(copia)
-        grupo.rotation.set(0.5 - i * 0.9, 0.6 + i, 0.3 * i)
-        const sombra = new Mesh(new PlaneGeometry(2.1, 2.1), new MeshBasicMaterial({ map: manchaTx, transparent: true, depthWrite: false }))
-        sombra.rotation.x = -Math.PI / 2
-        const casa = new Vector3(i ? 0.78 : -0.78, 0.1, i ? 0.24 : -0.2)
-        const x: Dado = { grupo, sombra, p: casa.clone().setZ(3.4), v: new Vector3(), w: new Vector3(-6, 2, 1), casa }
-        dados.push(x)
-        escena.add(grupo, sombra)
-      }
+      dados = taller.dados
+      dados.forEach((x, i) => {
+        x.grupo.visible = x.sombra.visible = true
+        x.grupo.rotation.set(0.5 - i * 0.9, 0.6 + i, 0.3 * i)
+        x.p.copy(x.casa).setZ(3.4)
+        x.v.set(0, 0, 0)
+        x.w.set(-6, 2, 1)
+      })
       pedir()
     }).catch(() => undefined)
 
@@ -214,11 +249,8 @@ export function Dados3D({ activo, alLanzar }: { activo: boolean; alLanzar: (gest
       muerto = true
       cancelAnimationFrame(raf)
       ro.disconnect()
-      escena.environment?.dispose()
-      manchaTx.dispose()
-      renderer.dispose()
-      renderer.forceContextLoss()
-      renderer.domElement.remove()
+      // Si otro lanzamiento ya tomó los dados, el dibujo es suyo.
+      if (renderer.domElement.parentElement === host) renderer.domElement.remove()
     }
   }, [])
 
