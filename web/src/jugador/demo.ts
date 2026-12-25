@@ -253,6 +253,7 @@ export function crearMesaDemo(escenario: string): MesaCelular {
   return {
     conexion: signal<'lista' | 'caida'>(sel === 'corte' ? 'caida' : 'lista'),
     motivoFuera: signal<string | null>(null),
+    espera: signal(null),
     info,
     yo,
     pin,

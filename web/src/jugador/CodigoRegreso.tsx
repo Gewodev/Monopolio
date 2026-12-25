@@ -15,7 +15,7 @@ export function CodigoRegreso({ sala, asiento, pin, alCopiar, alCerrar }: { sala
   const guardar = () => void copiar(`PERUPOLY. Mi código para volver: ${sala} ${pin}\n${enlaceDeRegreso(sala, asiento, pin)}`).then(bien => setEstado(bien ? 'copiado' : 'fallo'))
   return (
     <section class="regreso" aria-label="Tu código para volver">
-      <p>{estado === 'fallo' ? <span>No se pudo copiar. Anota: mesa <strong>{sala}</strong> y tu PIN</span> : <span>Para volver: mesa <strong>{sala}</strong> y tu PIN</span>}{alCerrar && <button type="button" aria-label="Cerrar" onClick={alCerrar}><Icono nombre="cerrar" tam={18} /></button>}</p>
+      <p>{estado === 'fallo' ? <span>No se pudo copiar. Anota: mesa <strong>{sala}</strong> y tu PIN</span> : <span>{alCerrar ? 'Mesa ' : 'Para volver: mesa '}<strong>{sala}</strong> y tu PIN{alCerrar ? ' secreto' : ''}</span>}{alCerrar && <button type="button" aria-label="Cerrar" onClick={alCerrar}><Icono nombre="cerrar" tam={18} /></button>}</p>
       <div>
         <b aria-label={pin.split('').join(' ')}>{pin.split('').map((n, i) => <i key={i} aria-hidden="true">{n}</i>)}</b>
         <button type="button" class="boton oscuro" onClick={guardar}><Icono nombre={estado === 'copiado' ? 'listo' : 'copiar'} tam={20} /><span aria-live="polite">{estado === 'copiado' ? 'Copiado' : 'Copiar'}</span></button>

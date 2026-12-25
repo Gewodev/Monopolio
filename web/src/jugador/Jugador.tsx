@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { cima, faseDe, type Accion, type Vista } from '@soles/motor'
-import type { EstadoConexion, Gesto, InfoSala, MesaCelular } from '../comun/contrato.ts'
+import type { Asiento, EstadoConexion, Gesto, InfoSala, MesaCelular } from '../comun/contrato.ts'
 import { ajustes } from '../comun/ajustes.ts'
 import { Anfitrion, type Pose } from '../comun/Anfitrion.tsx'
 import { Logo } from '../comun/Logo.tsx'
 import { iniciarSonido, sonar, vibrar } from '../comun/sonido.ts'
 import { sonidosDe } from './sonidos.ts'
 import { crearMesaCelular } from '../comun/red.ts'
+import { perfilRecordado, ultimaMesa } from '../comun/memoria.ts'
 import { crearMesaDemo } from './demo.ts'
 import { BotonGuia } from '../guia/BotonGuia.tsx'
 import { Ajustes } from './Ajustes.tsx'
@@ -44,7 +45,10 @@ iniciarSonido('celular')
 
 // Demo solo en desarrollo: `/jugar?demo=compra` (ver demo.ts). En producción la sala llega en `?s=ABCD`.
 const escenario = import.meta.env.DEV ? new URLSearchParams(location.search).get('demo') : null
-const sala = new URLSearchParams(location.search).get('s')?.trim().toUpperCase() || null
+// Sin código en la dirección se vuelve a la última mesa, salvo que se pida otra (`?otra`).
+const pedida = new URLSearchParams(location.search)
+const sala = pedida.get('s')?.trim().toUpperCase() || (escenario === null && !pedida.has('otra') ? ultimaMesa() : null)
+if (sala && !pedida.has('s')) history.replaceState(null, '', `/jugar?s=${sala}`)
 
 const PESTANAS: { id: Pestana; texto: string; icono: NombreIcono }[] = [
   { id: 'cartas', texto: 'Mis cartas', icono: 'cartas' },
@@ -80,15 +84,30 @@ export default function Jugador() {
   const conexion: EstadoConexion | 'sinTablero' | 'salaNoExiste' | 'lleno' | 'fuera' = mesa.conexion.value
   const info = mesa.info.value, vista = mesa.vista.value, yo = mesa.yo.value
 
-  if (conexion === 'salaNoExiste') return <CodigoSala error="Esa mesa no existe. Revisa el código en la pantalla grande." />
+  if (conexion === 'salaNoExiste') return <CodigoSala error={`No hay ninguna mesa ${sala ?? ''} abierta. Revisa el código en la pantalla grande.`} />
   // En plena partida el tablero que se cae no borra la pantalla: el juego sigue ahí para cuando vuelva.
   if ((conexion === 'sinTablero' && !vista) || conexion === 'lleno' || conexion === 'fuera') {
+    const nombre = perfilRecordado().nombre
     const [rotulo, texto] = {
-      sinTablero: ['Esperando a la pantalla grande', 'Revisa que siga abierta y, si lo pide, toca Continuar ahí. Entrarás solo.'],
+      sinTablero: !yo ? ['La pantalla grande está cerrada', 'Ábrela otra vez y entrarás solo.'] : {
+        continuar: ['Falta un toque', 'Toca «Continuar» en la pantalla grande y volverás a tu lugar.'],
+        terminada: ['La partida terminó', 'Si juegan otra en la misma mesa, entrarás solo.'],
+        cerrado: ['La pantalla grande está cerrada', `Tu lugar está guardado${nombre ? `, ${nombre}` : ''}. Cuando la abran, volverás solo: no hace falta el código.`],
+      }[mesa.espera.value === 'continuar' || mesa.espera.value === 'terminada' ? mesa.espera.value : 'cerrado'],
       lleno: ['La mesa está llena', 'Ya hay 8 personas en la partida.'],
       fuera: ['Saliste de la mesa', mesa.motivoFuera.value ?? 'Tu lugar te espera: vuelve cuando quieras.'],
     }[conexion] as [string, string]
-    return <Pantalla pose="pobre"><h1>{rotulo}</h1><p>{texto}</p>{conexion !== 'lleno' && <button class="boton accion" type="button" onClick={() => mesa.reintentar()}>Volver a entrar</button>}</Pantalla>
+    // Mientras la pantalla grande no esté, se sigue buscando: hay que ver que no hace falta hacer nada.
+    return (
+      <Pantalla pose={conexion === 'sinTablero' ? 'piensa' : 'pobre'}>
+        {conexion !== 'lleno' && <MiAsiento guardado={conexion === 'sinTablero' && !!yo} buscando={conexion === 'sinTablero'} />}
+        <h1>{rotulo}</h1><p>{texto}</p>
+        <div class="espera-botones">
+          {conexion !== 'lleno' && <button class="boton accion principal" type="button" onClick={() => mesa.reintentar()}>{conexion === 'fuera' ? 'Volver a entrar' : 'Buscar ahora'}</button>}
+          <a class="boton contorno" href="/jugar?otra">Entrar a otra mesa</a>
+        </div>
+      </Pantalla>
+    )
   }
   if (!info) return <Pantalla pose="pututu"><h1>Buscando la mesa {sala}</h1><span class="cargando" role="status" aria-label="Conectando" /></Pantalla>
 
@@ -101,7 +120,20 @@ export default function Jugador() {
 }
 
 function Pantalla({ children, pose = 'saluda' }: { children: preact.ComponentChildren; pose?: Pose }) {
-  return <main class="pantalla centrada"><Logo /><Anfitrion pose={pose} quien="pareja" />{children}</main>
+  return <main class="pantalla centrada codigo-sala"><Logo /><Anfitrion pose={pose} quien="pareja" /><div class="codigo-pie">{children}</div></main>
+}
+
+/** Mi ficha, mi nombre y la mesa: se reconoce de un vistazo que es la partida de uno. */
+function MiAsiento({ guardado, buscando }: { guardado: boolean; buscando: boolean }) {
+  const p = perfilRecordado()
+  const quien: Asiento | null = p.nombre && p.ficha && p.color ? { id: 'yo', nombre: p.nombre, ficha: p.ficha, color: p.color, acabado: p.acabado === 'oro' || p.acabado === 'plata' ? p.acabado : 'pintado', conectado: true } : null
+  return (
+    <div class="mi-asiento">
+      {quien && <Disco a={quien} tam={52} />}
+      <p>{quien && <b>{quien.nombre}</b>}<span>Mesa {sala}{guardado ? ', lugar guardado' : ''}</span></p>
+      {buscando && <span class="cargando" role="status" aria-label="Buscando la mesa" />}
+    </div>
+  )
 }
 
 /** Manda el enlace de la mesa por WhatsApp o lo que tenga el celular; si no hay menú de compartir, lo copia. */
@@ -128,7 +160,7 @@ function SalaEspera({ info, pin, yoId }: { info: InfoSala; pin: string | null; y
   return (
     <main class="pantalla sala-espera" style={tono(yo)}>
       <section class="mi-lugar">
-        <Logo />
+        <Logo forma="lado" />
         <Disco a={yo} tam={132} />
         <h1>{yo?.nombre}</h1>
         <p>Ya tienes asiento en la mesa {info.sala}</p>

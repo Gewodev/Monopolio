@@ -52,4 +52,4 @@ export function cartaHtml(id: string): string {
   return `<div class="dicho"><small>${NOMBRE[m]}</small><h3>${t.titulo}</h3><p>${t.cuento}</p><strong class="${t.orden.length < 16 ? 'corta' : ''}">${junto(t.orden)}</strong></div><figure>${escenaSvg(id, m)}</figure>`
 }
 export const dorsoHtml = (m: NombreMazo): string => `<section><i>${EMBLEMA[m]}</i><b>${NOMBRE[m]}</b></section>`
-export const dorsoTituloHtml = (): string => `<section><span class="logo">${logoHtml('#231e33')}</span>${huancaSvg('saluda', { quien: 'pareja' })}<b>Título de propiedad</b></section>`
+export const dorsoTituloHtml = (): string => `<section><span class="logo">${logoHtml()}</span>${huancaSvg('saluda', { quien: 'pareja' })}<b>Título de propiedad</b></section>`

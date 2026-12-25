@@ -108,7 +108,7 @@ if (quiere('centro')) {
     <img class="a" src="${url(join(SALIDA, 'mapa.png'))}" style="left:${anillo}px;top:${anillo}px;width:${dentro}px;height:${dentro}px">
     <div class="a" style="left:${anillo}px;top:${anillo}px;width:${dentro}px;height:${dentro}px;box-shadow:inset 0 0 0 9px #fff, inset 0 0 60px #06243f88"></div>
     ${mazo('chasqui', 'Chasqui', -2.91)}${mazo('feria', 'Feria', 2.91)}${rosa}
-    <div class="a" style="left:92px;top:1742px">${logo(168)}</div>
+    <div class="a" style="left:84px;top:1718px">${logo(960)}</div>
     <b class="a" style="left:104px;top:1930px;font:650 46px/1 'Figtree Variable';color:#fff">Compra, negocia y construye el Perú</b>
     ${huanca('baile', 80, 1200, 660, { sombra: true, quien: 'pareja' })}`, S, S)
 }
