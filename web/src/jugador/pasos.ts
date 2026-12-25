@@ -1,4 +1,4 @@
-import { BANCO, casillas, economia, esPropiedad, mazoDe, POZO, propiedad, titulo, type Evento, type NombreMazo, type Vista } from '@soles/motor'
+import { alquiler, BANCO, casillas, economia, esPropiedad, mazoDe, POZO, propiedad, titulo, type Evento, type NombreMazo, type Vista } from '@soles/motor'
 import { soles } from '../comun/catalogo.ts'
 import { cobraHoy, filaAlquiler, motivoAlquiler } from './util.ts'
 
@@ -46,7 +46,11 @@ function dePago(tipo: 'cobras' | 'pagas' | 'debes', id: number, otro: string, ca
   if (!esPropiedad(c)) return [{ tipo, id, otro, casilla, monto, motivo: otro === POZO ? 'Te llevas el pozo' : 'Pago obligatorio', nivel: 0 }]
   const suma = (vista.dados?.[0] ?? 0) + (vista.dados?.[1] ?? 0)
   const porDados = c.tipo === 'servicio' && suma > 0 && monto % suma === 0
-  return [{ tipo, id, otro, casilla, monto, motivo: porDados ? `Dados ${suma} × ${monto / suma}` : motivoAlquiler(vista, propiedad(casilla)), nivel: c.tipo === 'predio' ? Math.max(0, filaAlquiler(vista, casilla) - 1) : 0 }]
+  // Una carta que manda al terminal más cercano hace pagar más de lo que dice el título.
+  const base = c.tipo === 'terminal' ? alquiler(vista, casilla, suma) : 0
+  const veces = base > 0 && monto > base ? monto / base : 1
+  const motivo = porDados ? `Dados ${suma} × ${monto / suma}` : `${motivoAlquiler(vista, propiedad(casilla))}${veces === 1 ? '' : veces === 2 ? ', doble por la carta' : `, × ${veces} por la carta`}`
+  return [{ tipo, id, otro, casilla, monto, motivo, nivel: c.tipo === 'predio' ? Math.max(0, filaAlquiler(vista, casilla) - 1) : 0 }]
 }
 
 /** Qué significa haber caído donde no hay nada que pagar ni que decidir. `null` si ya lo cuenta otra pantalla. */

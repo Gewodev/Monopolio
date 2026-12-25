@@ -24,6 +24,10 @@ describe('lo que se cuenta al llegar a un lugar', () => {
     const v = vista(luz, e => { de('b', luz)(e); e.dados = [3, 4] })
     expect(pasosDe([mover(luz), pago(28)], v, 'a')).toMatchObject([{ motivo: 'Dados 7 × 4' }])
   })
+  it('dice por qué una carta hace pagar el doble del pasaje', () => {
+    const tren = propiedades.find(p => p.tipo === 'terminal')!.id
+    expect(pasosDe([mover(tren), pago(50)], vista(tren, de('b', tren)), 'a')).toMatchObject([{ motivo: 'Pasaje con 1 terminal, doble por la carta' }])
+  })
   it('un pago fijo va al banco', () => {
     expect(pasosDe([mover(4), pago(80, BANCO, 'pago')], vista(4), 'a')).toMatchObject([{ tipo: 'pagas', otro: BANCO, casilla: 4 }])
   })

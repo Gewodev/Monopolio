@@ -27,15 +27,15 @@
 .compra-titulo { transition: transform 200ms var(--salir); } .comprando .compra-titulo { transform: translateY(-16px) scale(1.03) rotate(-1.5deg); }
 
 /* Caí donde no se paga ni se decide: informa arriba y deja libres los botones */
-.llega { position: absolute; z-index: 45; left: 10px; right: 10px; top: calc(10px + env(safe-area-inset-top)); display: flex; align-items: center; gap: 12px; padding: 0 12px 0 0; border: 0; border-radius: 18px; background: var(--papel); color: var(--tinta); text-align: left; overflow: hidden; box-shadow: 0 10px 28px rgb(0 0 0 / .45); animation: baja-llega 320ms var(--salir); }
-.llega.con-dueno { border-left: 8px solid var(--c); } @keyframes baja-llega { from { transform: translateY(-120%); } }
-.llega > .foto-lugar { flex: none; align-self: stretch; width: 84px; min-height: 112px; object-fit: cover; }
-.llega-que { flex: 1; min-width: 0; display: grid; gap: 4px; padding: 10px 0; font-size: var(--t-s); line-height: 1.3; font-weight: 600; } .llega-que b { font: 800 1.1875rem/1.1 var(--titulo); }
-.llega-dueno { display: flex; align-items: center; gap: 6px; font-weight: 800; }
-.llega .mini-tablero { width: 72px; height: 72px; }
+.cartel-llega { position: absolute; z-index: 45; left: 10px; right: 10px; top: calc(10px + env(safe-area-inset-top)); display: flex; align-items: center; gap: 12px; padding: 0 12px 0 0; border: 0; border-radius: 18px; background: var(--papel); color: var(--tinta); text-align: left; overflow: hidden; box-shadow: 0 10px 28px rgb(0 0 0 / .45); animation: baja-cartel 320ms var(--salir); }
+.cartel-llega.con-dueno { border-left: 8px solid var(--c); } @keyframes baja-cartel { from { transform: translateY(-120%); } }
+.cartel-llega > .foto-lugar { flex: none; align-self: stretch; width: 84px; min-height: 112px; object-fit: cover; }
+.cartel-llega-que { flex: 1; min-width: 0; display: grid; gap: 4px; padding: 10px 0; font-size: var(--t-s); line-height: 1.3; font-weight: 600; } .cartel-llega-que b { font: 800 1.1875rem/1.1 var(--titulo); }
+.cartel-llega-dueno { display: flex; align-items: center; gap: 6px; font-weight: 800; }
+.cartel-llega .mini-tablero { width: 72px; height: 72px; }
 @media (max-height: 700px) and (orientation: portrait) { .paso-billetes > span:not(.suelta) { width: 16dvh; transform: translate(calc((var(--i) - 1.5) * 18px), calc((var(--i) - 1.5) * 4px - 10px)) rotate(var(--giro)); } }
 @media (orientation: landscape) and (max-height: 520px) {
   .paso-lugar > .mini-tablero { right: auto; left: calc(14px + env(safe-area-inset-left)); }
   .paso-camino { bottom: 12px; } .paso-camino figure { width: 84px; padding: 4px; border-radius: 12px; background: var(--c); } .paso-camino .disco, .paso-caja { --d: 60px !important; } .paso-camino { gap: 6px; } .paso-flecha { width: 40px; height: 40px; } .de-caja .paso-camino figure { background: var(--noche); }
-  .paso-dueno { grid-area: d; justify-self: center; } .paso > h1 { grid-area: h; } .paso > strong { grid-area: m; } .paso > p:not(.paso-dueno) { grid-area: p; } .paso > .paso-billetes { grid-area: b; } .llega { left: auto; width: min(440px, 60%); }
+  .paso-dueno { grid-area: d; justify-self: center; } .paso > h1 { grid-area: h; } .paso > strong { grid-area: m; } .paso > p:not(.paso-dueno) { grid-area: p; } .paso > .paso-billetes { grid-area: b; } .cartel-llega { left: auto; width: min(440px, 60%); }
 }

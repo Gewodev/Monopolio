@@ -26,11 +26,11 @@ export function Llegada({ paso, asientos, yo, alSeguir }: { paso: Extract<Paso, 
   }, [])
   const dueno = asientos.find(a => a.id === paso.dueno)
   return (
-    <button type="button" class={`llega${dueno ? ' con-dueno' : ''}`} style={dueno ? tono(dueno) : undefined} onClick={alSeguir}>
+    <button type="button" class={`cartel-llega${dueno ? ' con-dueno' : ''}`} style={dueno ? tono(dueno) : undefined} onClick={alSeguir}>
       <FotoLugar id={paso.casilla} />
-      <span class="llega-que" role="status">
+      <span class="cartel-que" role="status">
         <b>{lugar(paso.casilla)}</b>
-        {dueno && <span class="llega-dueno"><Disco a={dueno} tam={28} />{paso.dueno === yo ? 'Es tuyo' : `Es de ${dueno.nombre}`}</span>}
+        {dueno && <span class="cartel-dueno"><Disco a={dueno} tam={28} />{paso.dueno === yo ? 'Es tuyo' : `Es de ${dueno.nombre}`}</span>}
         <span>{paso.texto}</span>
       </span>
       <MiniTablero casilla={paso.casilla} />
