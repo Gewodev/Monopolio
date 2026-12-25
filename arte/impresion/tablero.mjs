@@ -57,10 +57,9 @@ function esquina(c) {
     <div class="a" style="inset:0;background:${T.sol}"></div>
     <div class="a" style="left:0;bottom:0;width:${E}px;height:246px;background:${T.rojo}"></div>
     <svg class="a" style="left:28px;bottom:48px" width="180" height="150" viewBox="0 0 180 150"><path d="M4 75L84 4V46H176V104H84V146z" fill="#fff"/></svg>
-    ${titulo('SALIDA', 568, 148, '#fff', 510, 222, 530)}
+    ${titulo('PLAZA', 540, 112, '#fff', 510, 222, 530)}${titulo('DE ARMAS', 646, 104, '#fff', 510, 222, 530)}
     ${huanca('viaja', -10, 30, 412)}
-    ${titulo('Cobra', 118, 88, T.tinta, 300, 440, 320)}${titulo('S/ 200', 208, 116, T.rojo, 310, 440, 324)}
-    <div class="a" style="left:440px;top:338px;width:320px;font:600 48px/1.1 'Figtree Variable';text-align:center">cada vez que pases</div>`
+    ${titulo('Cobra', 170, 104, T.tinta, 310, 440, 320)}${titulo('tu vuelta', 278, 78, T.rojo, 310, 440, 320)}`
   if (c.tipo === 'comisaria') return `
     <div class="a" style="inset:0;background:${T.papel}"></div>
     <div class="a" style="left:0;top:0;width:586px;height:586px;background:#f2761d;border-right:12px solid ${T.tinta};border-bottom:12px solid ${T.tinta};overflow:hidden"></div>

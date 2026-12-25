@@ -79,7 +79,7 @@ Mismo marco interior. **Foto real de 44 × 30** con contorno de tinta donde irí
 - En el tablero, dos pilas con grosor real (12 × 0.3 mm) en diagonal; bajan cuando alguien guarda una.
 
 ## 5. Billetes y monedas
-**Billetes, 100 × 50 mm:** margen de papel 2.5, marco 0.5, franja tejida arriba y abajo, **foto de un lugar del juego grabada en una sola tinta** que se funde hacia el valor, valor grande a la izquierda, valor chico en una esquina, "Banco Perupoly" y el monto en letras "soles de juego".
+**Billetes, 100 × 50 mm:** margen de papel 2.5, marco 0.5, franja tejida arriba y abajo, **foto de un lugar del juego grabada en una sola tinta** que se funde hacia el valor, retrato de los huancas en un medallón central, valor grande a la izquierda, valor chico en una esquina, "Banco Perupoly" y el monto en letras "soles de juego".
 
 | 200 | 100 | 50 | 20 | 10 |
 |---|---|---|---|---|
