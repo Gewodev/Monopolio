@@ -1,22 +1,12 @@
 import {
-  BANCO, bajada, economia, grupoConstruido, grupos, liquidable, nivelesDe, precioVenta, prediosDe, propiedad, propiedadesDe, titulo, totalDeuda,
-  type Accion, type FaseDeuda, type Lote, type Opcion, type Vista,
+  BANCO, bajada, grupos, liquidable, nivelesDe, precioVenta, prediosDe, propiedad, propiedadesDe, titulo, totalDeuda,
+  type Accion, type FaseDeuda, type Opcion, type Vista,
 } from '@soles/motor'
 import { soles } from '../comun/catalogo.ts'
-import { lugar, SERIES, serieDe, type Serie } from './util.ts'
+import { lugar, serieDe, type Serie } from './util.ts'
 
 /** Lo que vale una carta según su precio impreso; hipotecada, lo que falta por recuperar ya no es de quien la tiene. */
 export const valorCarta = (v: Vista, id: number): number => propiedad(id).precio - (titulo(v, id).hipotecada ? propiedad(id).hipoteca : 0)
-
-/** Un lado del trato en soles, para comparar de un vistazo. «Salir libre» vale la fianza que ahorra. */
-export const valorLote = (v: Vista, l: Lote): number =>
-  l.dinero + l.salvoconductos * economia.fianza + l.casillas.reduce((s, c) => s + valorCarta(v, c), 0)
-
-/** El dinero que deja parejo el trato, sin pasar de lo que tiene quien paga. */
-export function igualar(v: Vista, doy: Lote, recibo: Lote, tengo: number, tiene: number): { doy: number; recibo: number } {
-  const falta = valorLote(v, { ...recibo, dinero: 0 }) - valorLote(v, { ...doy, dinero: 0 })
-  return { doy: Math.min(tengo, Math.max(0, falta)), recibo: Math.min(tiene, Math.max(0, -falta)) }
-}
 
 /** Cuántas cartas del grupo de `id` tendría `para` si además de ella recibe `lote` y entrega `cede`. */
 export function avance(v: Vista, id: number, lote: readonly number[], para: string, cede: readonly number[] = []): { serie: Serie; tiene: number; completa: boolean } {
@@ -24,10 +14,6 @@ export function avance(v: Vista, id: number, lote: readonly number[], para: stri
   const tiene = serie.ids.filter(x => x === id || lote.includes(x) || (titulo(v, x).dueno === para && !cede.includes(x))).length
   return { serie, tiene, completa: tiene === serie.ids.length }
 }
-
-/** Los grupos que `para` completa al recibir `lote` y entregar `cede`. */
-export const gruposQueCierra = (v: Vista, lote: readonly number[], para: string, cede: readonly number[] = []): Serie[] =>
-  [...new Map(lote.map(id => avance(v, id, lote, para, cede)).filter(a => a.completa).map(a => [a.serie.clave, a.serie])).values()]
 
 /** Hasta cuatro ofertas de un toque: la mínima y tres saltos redondos. */
 export function ofertas(puja: number, minimo: number, maximo: number): number[] {
@@ -83,20 +69,6 @@ export function costoDe(v: Vista, id: number): string {
   const { dueno, costo } = titulo(v, id)
   if (dueno === null || costo === undefined) return ''
   return costo === null ? 'Llegó en un cambio' : costo === 0 ? 'De una quiebra' : `Costó ${soles(costo)}`
-}
-
-export interface Oportunidad { serie: Serie; de: string; cartas: number[]; faltan: number }
-
-/** Cartas que otro tiene y acercan a `id` a completar un grupo; primero lo que está más cerca. Lo construido no se cambia. */
-export function oportunidades(v: Vista, id: string): Oportunidad[] {
-  return SERIES.flatMap((serie): Oportunidad[] => {
-    const falta = serie.ids.filter(x => titulo(v, x).dueno !== id)
-    if (!falta.length || falta.length === serie.ids.length || serie.ids.some(x => grupoConstruido(v, propiedad(x)))) return []
-    return v.jugadores.filter(j => j.activo && j.id !== id).flatMap(j => {
-      const cartas = falta.filter(x => titulo(v, x).dueno === j.id)
-      return cartas.length ? [{ serie, de: j.id, cartas, faltan: falta.length - cartas.length }] : []
-    })
-  }).sort((a, b) => a.faltan - b.faltan || a.cartas.length - b.cartas.length)
 }
 
 /** Los billetes más grandes que caben en una suma, hasta tres: para dibujarla, no para contarla. */

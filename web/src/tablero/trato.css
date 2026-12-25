@@ -1,58 +1,39 @@
-/* El intercambio en la pantalla grande. `--u` es la medida de toda la escena: cabe igual en una tele, una tablet o un celular.
-   Es la misma mesa al esperar respuesta, al cerrarse y al contarlo después: solo cambian el título y si las cosas cruzan. */
-.tq, .tq-alto { position: absolute; inset: 0; z-index: 2; color: var(--claro); background: rgb(13 10 18 / .9); pointer-events: none; animation: tq-aparece 260ms ease-out; }
-@keyframes tq-aparece { from { opacity: 0; } }
-.tq { --u: min(1vw, 1.72dvh); display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; column-gap: calc(2 * var(--u)); padding: calc(2.6 * var(--u)) max(3vw, env(safe-area-inset-right)) max(2.2dvh, env(safe-area-inset-bottom)) max(3vw, env(safe-area-inset-left)); line-height: 1.2; }
-.mesa .tq strong { padding: 0; border-radius: 0; background: none; color: inherit; line-height: 1.1; white-space: nowrap; }
-.tq-titulo { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: .6em; min-height: 2.5em; padding-inline: 64px; font: 800 max(1.125rem, calc(2.3 * var(--u)))/1.15 var(--titulo); font-stretch: var(--titulo-ancho); letter-spacing: -.015em; text-align: center; text-wrap: balance; } .tq-titulo .cuenta { flex: none; font-size: .8em; }
+/* El intercambio en la pantalla grande: representa, no detalla (para eso están los celulares). `--u` es la medida de toda la escena.
+   Es la misma mesa al esperar respuesta, al cerrarse y al contarlo después: solo cambian la frase y si los montones cruzan. */
+.tq, .tq-alto { position: absolute; inset: 0; z-index: 2; color: var(--claro); pointer-events: none; animation: tq-aparece 260ms ease-out; } @keyframes tq-aparece { from { opacity: 0; } }
+.tq { --u: min(1vw, 1.78dvh); display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; column-gap: calc(2 * var(--u)); padding: 2.2dvh max(2vw, env(safe-area-inset-right)) max(2.2dvh, env(safe-area-inset-bottom)) max(2vw, env(safe-area-inset-left)); background: rgb(13 10 18 / .68); }
+.tq > .flechas { width: calc(14 * var(--u)); margin-bottom: calc(5 * var(--u)); filter: drop-shadow(0 calc(.4 * var(--u)) calc(.5 * var(--u)) rgb(0 0 0 / .5)); }
+
+/* Cada lado: el montón grande y, debajo, quién lo pone, en el recuadro de siempre y en chico */
+.tq-lado { display: grid; justify-items: center; gap: calc(2 * var(--u)); } .tq-lado.izq { justify-self: end; } .tq-lado.der { justify-self: start; } .tq-lado .monton { --m: calc(15.6 * var(--u)); } .tq-lado .sin-cartas { height: calc(2.05 * var(--m)); }
+.tq-quien { display: flex; align-items: center; gap: .5em; padding: .3em .9em .3em .35em; border-radius: var(--r-m); background: rgb(22 19 32 / .94); font-size: max(.875rem, calc(1.35 * var(--u))); line-height: 1.2; } .tq-quien .disco { --disco: 2.1em; } .tq-quien b { font-weight: 800; } .tq-quien small { font-size: .85em; font-weight: 600; color: var(--claro-2); }
+/* La frase va en el mismo recuadro y lugar que los avisos del juego */
+.tq-caja { grid-column: 1 / -1; justify-self: center; display: flex; align-items: center; gap: .7em; min-height: 3em; max-width: 92vw; padding: 9px 26px; border-radius: var(--r-l); background: rgb(22 19 32 / .94); font: 700 clamp(1.05rem, 1.55vw, 1.55rem)/1.3 var(--texto); letter-spacing: 0; text-align: center; text-wrap: balance; } .tq-caja .cuenta { flex: none; margin-right: -14px; }
 .tq-frase { animation: tq-sube 380ms var(--salir); } @keyframes tq-sube { from { transform: translateY(.5em); opacity: 0; } }
 
-/* Quién: su ficha entera sobre su color, como en los marcadores */
-.tq-lado { display: grid; align-content: start; justify-items: center; gap: calc(2 * var(--u)); min-width: 0; min-height: calc(42 * var(--u)); animation: tq-entra 480ms var(--salir) backwards; } .tq-lado.izq { --de: -5vw; } .tq-lado.der { --de: 5vw; }
-@keyframes tq-entra { from { transform: translateX(var(--de)); opacity: 0; } }
-.tq-lado > header { display: flex; align-items: center; gap: calc(1.5 * var(--u)); max-width: 100%; } .tq-lado.der > header { flex-direction: row-reverse; text-align: right; }
-.tq-ficha { position: relative; flex: none; width: calc(12 * var(--u)); aspect-ratio: 1; border-radius: calc(1.4 * var(--u)); background: var(--c); }
-.tq-ficha .retrato { position: absolute; inset: 0; } .tq-ficha .retrato::before { display: none; } .tq-ficha .retrato img { bottom: 0; width: 116%; transform-origin: 50% 96%; animation: tq-espera 3.4s ease-in-out infinite; } .tq-lado.der .tq-ficha .retrato img { animation-delay: -1.7s; }
-/* Se miran de frente. La mototaxi lleva letrero: no se voltea */
-.tq-lado.izq .tq-ficha .retrato:not(:has([src*='mototaxi'])) { scale: -1 1; }
-@keyframes tq-espera { 0%, 100% { transform: none; } 50% { transform: scale(1.012, .985) rotate(-.6deg); } }
-.tq-lado > header p { min-width: 0; } .tq-lado > header small { display: block; font-size: max(.8125rem, calc(1.25 * var(--u))); font-weight: 700; color: var(--claro-2); } .tq-lado > header b { display: block; font: 800 max(1rem, calc(2.1 * var(--u)))/1.1 var(--titulo); letter-spacing: -.015em; overflow-wrap: anywhere; } .mesa .tq-lado > header strong { display: block; margin-top: .12em; font: 800 max(1.25rem, calc(3 * var(--u)))/1.1 var(--titulo); letter-spacing: -.03em; color: var(--dinero); }
-
-/* Qué: cartas y billetes de verdad, con su precio debajo */
-.tq-cosas { display: flex; justify-content: center; align-items: flex-end; gap: calc(1.3 * var(--u)); } .tq-cosas figure { flex: 0 0 auto; width: max(calc(10.6 * var(--u)), 88px); margin: 0; text-align: center; } .tq-cosas figure > span { display: block; width: calc(10.6 * var(--u)); margin-inline: auto; filter: drop-shadow(0 calc(.8 * var(--u)) calc(.9 * var(--u)) rgb(0 0 0 / .5)); }
-.tq-cosas figcaption { display: grid; align-content: start; min-height: calc(5.2 * var(--u)); margin-top: calc(.9 * var(--u)); } .tq-cosas figcaption b { font-size: max(.8125rem, calc(1.25 * var(--u))); font-weight: 700; } .mesa .tq-cosas figcaption strong { font: 800 max(1rem, calc(1.8 * var(--u)))/1.15 var(--titulo); } .tq-cosas figcaption small { font-size: max(.75rem, calc(1.05 * var(--u))); font-weight: 600; color: var(--claro-2); }
-.mesa .tq-plata figcaption strong, .mesa .tq-lista .plata strong { color: var(--dinero); }
-.mesa .tq-cosas .tq-plata { width: calc(16 * var(--u)); } .mesa .tq-cosas .tq-plata > span { width: 84%; padding-top: calc(1.6 * var(--u)); }
-/* Los billetes en abanico, como en la mano: el de más valor atrás */
-.mesa .tq .tq-abanico { display: grid; } .tq-abanico i { grid-area: 1 / 1; transform-origin: 50% 190%; rotate: calc((var(--i) - (var(--n) - 1) / 2) * 11deg); }
-.tq-libre .icono { display: block; margin-inline: auto; color: var(--info); }
-.tq-nada { padding: calc(2 * var(--u)); color: var(--claro-2); font-size: max(1rem, calc(1.5 * var(--u))); font-weight: 600; }
-.tq-lista { display: grid; gap: calc(.4 * var(--u)); width: min(100%, calc(33 * var(--u))); } .tq-lista li { display: grid; grid-template-columns: calc(5.6 * var(--u)) minmax(0, 1fr) auto; align-items: center; gap: calc(1.1 * var(--u)); min-height: calc(4.1 * var(--u)); padding-right: calc(1.1 * var(--u)); border-radius: calc(.7 * var(--u)); background: var(--noche-3); overflow: hidden; font-size: max(.8125rem, calc(1.35 * var(--u))); }
-.tq-lista img { width: 100%; height: 100%; object-fit: cover; } .tq-lista li > img:not(.billete-img) { height: calc(4.1 * var(--u)); border-right: calc(.55 * var(--u)) solid var(--g); } .tq-lista .plata { grid-template-columns: calc(9 * var(--u)) minmax(0, 1fr) auto; min-height: calc(5.4 * var(--u)); } .tq-abanico { width: 78%; margin: calc(.6 * var(--u)) auto 0; } .tq-lista .billete-img { height: auto; } .tq-lista .icono { justify-self: center; color: var(--info); } .tq-lista b { display: block; font-weight: 800; } .tq-lista small { font-size: .82em; font-weight: 600; color: var(--claro-2); } .mesa .tq-lista strong { font: 800 1.15em/1 var(--titulo); } .tq-lista .mas { grid-template-columns: 1fr; min-height: calc(2.8 * var(--u)); padding-left: calc(1.3 * var(--u)); background: none; color: var(--claro-2); }
-.tq-logra { display: flex; align-items: center; gap: .5em; font-size: max(.875rem, calc(1.4 * var(--u))); font-weight: 800; } .tq-logra i { width: .8em; height: 1.15em; border-radius: .2em; background: var(--g); }
-
-.tq-pie { grid-column: 1 / -1; display: grid; align-content: center; min-height: calc(5.6 * var(--u) + 14px); text-align: center; font-size: max(.9375rem, calc(1.35 * var(--u))); line-height: 1.35; text-wrap: balance; } .tq-pie b { font-weight: 800; } .tq-pie p { color: var(--claro-2); font-weight: 600; animation: tq-sube 360ms var(--salir); }
-
-/* Se cierra: lo de cada uno cruza hasta el otro */
-.tq.cruza .tq-ficha .retrato img { animation: none; } .tq.cruza :is(.tq-cosas, .tq-lista) { z-index: 1; animation: tq-cruza 1000ms 450ms cubic-bezier(.65, 0, .25, 1) forwards; } .tq.cruza .der :is(.tq-cosas, .tq-lista) { animation-name: tq-cruza-vuelta; }
-@keyframes tq-cruza { 50% { transform: translate(calc(var(--vx, 0px) / 2), calc(var(--vy, 0px) / 2)) scale(1.07); } 100% { transform: translate(var(--vx, 0px), var(--vy, 0px)); } }
-@keyframes tq-cruza-vuelta { 50% { transform: translate(calc(var(--vx, 0px) / -2), calc(var(--vy, 0px) / -2)) scale(.88); } 100% { transform: translate(calc(var(--vx, 0px) * -1), calc(var(--vy, 0px) * -1)); } }
-.tq.cruza .flechas { animation: tq-gira 1000ms 450ms cubic-bezier(.65, 0, .25, 1); } @keyframes tq-gira { to { transform: rotate(180deg); } } .tq.cruza .tq-logra { animation: tq-sube 420ms 1450ms var(--salir) backwards; }
+/* Se cierra: cada pieza sale una tras otra, cruza en curva (unas por arriba, otras por abajo) y queda en el lugar del otro */
+.tq { --ax: 0px; --ay: calc(-4.5 * var(--u)); } .tq.cruza .mp > span > span { animation: none; }
+.tq.cruza .mp { --cuando: calc(350ms + var(--i) * 55ms); animation: tq-cruza 1050ms var(--cuando) cubic-bezier(.62, 0, .2, 1) both; will-change: transform; } .tq.cruza .mp > span { animation: tq-curva 1050ms var(--cuando) both; } .tq.cruza .izq { z-index: 1; }
+.tq.cruza .der .mp { animation-name: tq-cruza-vuelta; } .tq.cruza .der .mp > span { animation-name: tq-curva-vuelta; }
+@keyframes tq-cruza { to { transform: translate(var(--vx, 0px), var(--vy, 0px)); } } @keyframes tq-cruza-vuelta { to { transform: translate(calc(var(--vx, 0px) * -1), calc(var(--vy, 0px) * -1)); } }
+@keyframes tq-curva { 0%, 100% { transform: none; animation-timing-function: cubic-bezier(.4, 0, .6, 1); } 42% { transform: translate(var(--ax), var(--ay)) scale(1.08) rotate(5deg); animation-timing-function: cubic-bezier(.4, 0, .3, 1); } }
+@keyframes tq-curva-vuelta { 0%, 100% { transform: none; animation-timing-function: cubic-bezier(.4, 0, .6, 1); } 42% { transform: translate(calc(var(--ax) * -1), calc(var(--ay) * -1)) scale(.94) rotate(-5deg); animation-timing-function: cubic-bezier(.4, 0, .3, 1); } }
+.tq.cruza .flechas { animation: tq-se-va 260ms 350ms ease-in both; } @keyframes tq-se-va { to { opacity: 0; transform: scale(.7); } } .tq.cruza .tq-quien { animation: tq-golpe 380ms 1500ms var(--salir) backwards; } @keyframes tq-golpe { 40% { transform: scale(1.1); } }
 
 /* ¡Alto!: una franja cruza la mesa y se abre al relato */
-.tq-alto { display: grid; place-items: center; } .tq-alto p { display: grid; gap: .1em; width: 100%; padding: 4dvh 24px; background: var(--dinero); color: var(--tinta); text-align: center; animation: tq-franja 420ms cubic-bezier(.7, 0, .2, 1); } .tq-alto b { font: 800 clamp(3.25rem, 11vmin, 9rem)/1 var(--titulo); font-stretch: var(--titulo-ancho); letter-spacing: -.035em; } .tq-alto span { font-size: clamp(1.125rem, 3.2vmin, 2.4rem); font-weight: 700; animation: tq-sube 420ms 260ms var(--salir) backwards; }
+.tq-alto { display: grid; place-items: center; background: rgb(13 10 18 / .8); } .tq-alto p { display: grid; justify-items: center; gap: 1.6dvh; width: 100%; padding: 4.4dvh 24px 4.8dvh; background: var(--dinero); color: var(--tinta); text-align: center; animation: tq-franja 420ms cubic-bezier(.7, 0, .2, 1); }
+.tq-alto b { font: 900 clamp(4.5rem, min(17vw, 25dvh), 17rem)/.82 var(--titulo); font-stretch: 125%; letter-spacing: -.045em; animation: tq-planta 460ms 160ms cubic-bezier(.2, 1.3, .4, 1) backwards; } @keyframes tq-planta { from { transform: scale(1.5); opacity: 0; } }
+.tq-alto span { font: 700 clamp(1.125rem, min(3.6vw, 5dvh), 3.25rem)/1.15 var(--titulo); font-stretch: 112%; letter-spacing: -.02em; animation: tq-sube 420ms 420ms var(--salir) backwards; }
 @keyframes tq-franja { from { clip-path: inset(0 50%); } to { clip-path: inset(0); } }
 
-/* Con la mesa de cambio abierta, los marcadores y el código se apartan */
-.mesa:has(.tq, .tq-alto) :is(.placas, .entrada) { opacity: 0; pointer-events: none; transition: opacity 200ms; } .mesa:has(.tq) .aviso { bottom: max(2.2dvh, env(safe-area-inset-bottom)); }
+/* Con la mesa de cambio abierta, los marcadores y el código se apartan; si además hay un aviso, va arriba */
+.mesa:has(.tq, .tq-alto) :is(.placas, .entrada) { opacity: 0; pointer-events: none; transition: opacity 200ms; } .mesa:has(.tq) .aviso { top: 2.2dvh; bottom: auto; } .mesa:has(.aviso) .tq { --u: min(1vw, 1.56dvh); padding-top: calc(4dvh + 56px); }
 
-/* Vertical: una persona arriba y otra abajo; las flechas suben y bajan */
+/* Vertical: un montón arriba y otro abajo; las flechas suben y bajan */
 @media (orientation: portrait) {
-  .tq { --u: min(2.15vw, .92dvh); grid-template: auto auto auto auto auto / minmax(0, 1fr); align-content: space-between; justify-items: center; padding-inline: 16px; } .tq-lado { --de: 0px !important; width: 100%; min-height: 0; } .tq-lado > header { width: 100%; justify-content: center; }
-  .tq-ficha { width: calc(10 * var(--u)); } .tq > .flechas { width: calc(11 * var(--u)); margin-block: calc(1 * var(--u)); rotate: 90deg; } .tq-titulo { padding-inline: 60px; } .tq-lado { gap: calc(1.5 * var(--u)); } .tq-cosas figcaption { min-height: 0; }
+  .tq, .mesa:has(.aviso) .tq { --u: min(2.3vw, .94dvh); --ax: calc(12 * var(--u)); --ay: 0px; grid-template: minmax(0, 1fr) auto minmax(0, 1fr) auto / minmax(0, 1fr); justify-items: center; padding-top: 72px; } .tq-lado.izq, .tq-lado.der { justify-self: center; } .tq > .flechas { margin: 0; rotate: 90deg; }
 }
-@media (orientation: landscape) and (max-height: 520px) { .tq { padding-block: 8px; } .tq-lado { gap: 6px; min-height: 0; align-self: start; margin-top: 6px; } .tq-ficha { width: calc(8.5 * var(--u)); } .tq-cosas figcaption { margin-top: 4px; min-height: 48px; } .tq-titulo { min-height: 44px; } .tq-pie { min-height: 40px; font-size: .8125rem; } .tq-logra { font-size: .8125rem; } }
-@media (prefers-reduced-motion: reduce) { .tq-ficha .retrato img { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .tq.cruza .mp > span { animation: none; } }
 
 /* ── Dos negocian mientras otro tiene el turno. A los lados del tablero solo hay mesa: ahí no tapa casillas, dados ni ficha */
 .trato-aparte { position: absolute; z-index: 3; top: calc(max(14px, env(safe-area-inset-top)) + 48px); left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100vw - 24px); padding: 7px 16px 7px 9px; border-radius: var(--r-m); background: var(--noche-2); color: var(--claro); font-weight: 700; font-size: 1rem; line-height: 1.25; animation: tq-sube 320ms var(--salir); }
