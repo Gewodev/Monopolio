@@ -1,8 +1,7 @@
-import '../arte/logo.css'
-import { logoHtml } from '../arte/logo.ts'
+import logo from '../arte/logo-relieve.svg'
 import { JUEGO } from './marca.ts'
 
-/** Logotipo. El tamaño se da con `--logo`; el color, con `color`. */
+/** Logotipo en relieve. El tamaño se da con `--logo`, el alto de sus letras. La fuente es arte/logo/logo.py. */
 export function Logo({ clase = '' }: { clase?: string }) {
-  return <span class={`logo ${clase}`} role="img" aria-label={JUEGO} dangerouslySetInnerHTML={{ __html: logoHtml() }} />
+  return <img class={`logo logo-relieve ${clase}`} src={logo} alt={JUEGO} />
 }
