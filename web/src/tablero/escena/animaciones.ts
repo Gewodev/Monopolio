@@ -53,8 +53,12 @@ function polvo(m: Mundo, p: Vector3, n: number, color?: Color, fuerza = 1): void
   }
 }
 
+/** Quien pidió menos movimiento no ve sacudidas ni giros. */
+const enCalma = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches
+
 /** Sacudida corta del encuadre: golpes de martillo y choques de fichas. */
 async function sacudir(m: Mundo, fuerza: number, ms = 260): Promise<void> {
+  if (enCalma()) return
   const { dx, dy } = m.toma
   await m.tiempo.anima(ms, k => {
     m.toma.dx = dx + Math.sin(k * 40) * 0.012 * fuerza * (1 - k)
@@ -480,7 +484,7 @@ async function cobrarAlquiler(m: Mundo, ev: Pago, casilla: number, e: Estado): P
   m.toma.luz = 0.45
   m.alFrente(true)
   const d = await crearDiptico(m, casilla)
-  const pose = (): Pose => (m.parada() ? m.presentar(0.34, 0, 0.6, DIPTICO) : m.presentar(0.6, -0.9, 0.06, DIPTICO))
+  const pose = (): Pose => (m.parada() ? m.presentar(0.34, 0, 0.6, DIPTICO) : m.cuadrada() ? m.presentar(0.48, 0, 0.72, DIPTICO) : m.presentar(0.6, -0.9, 0.06, DIPTICO))
   await levantar(m, d, casilla, pose)
   m.anunciar(anuncio)
   m.sonido.reproducir(grande ? 'tension' : 'sello')
@@ -521,7 +525,7 @@ export async function animarEventos(m: Mundo, eventos: Evento[], despues: Estado
         continue
       }
       // En los planos de cine los marcadores se apartan
-      const cine = ev.tipo === 'construccion' || ev.tipo === 'entraComisaria' || ev.tipo === 'orden' || ev.tipo === 'fin'
+      const cine = ev.tipo === 'construccion' || ev.tipo === 'entraComisaria' || ev.tipo === 'orden' || ev.tipo === 'fin' || (ev.tipo === 'propiedad' && ev.de === null)
       if (cine) m.alFrente(true)
       await manejar(m, ev, asientos, despues, eventos.slice(i + 1))
       if (cine && eventos[i + 1]?.tipo !== ev.tipo) m.alFrente(false)
@@ -846,7 +850,7 @@ async function manejar(m: Mundo, ev: Evento, asientos: Asiento[], despues: Estad
       const f = ficha(m, ev.clasificacion[0] ?? '')
       // La cámara da una vuelta completa alrededor del podio mientras quien ganó festeja
       const phi0 = m.toma.phi
-      void m.tiempo.anima(4600, k => { m.toma.phi = phi0 + Math.PI * 2 * ease.suave(k) })
+      if (!enCalma()) void m.tiempo.anima(4600, k => { m.toma.phi = phi0 + Math.PI * 2 * ease.suave(k) })
       for (let n = 0; n < 4 && f; n++) { await brincar(m, f, f.pivote.position.clone(), 0, 1.25, 620, 0.7, 1); await m.tiempo.espera(360) }
       await m.tiempo.espera(700)
       return

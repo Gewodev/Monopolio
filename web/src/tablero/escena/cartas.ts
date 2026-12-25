@@ -50,7 +50,7 @@ const razon = (t: Texture): number => { const i = t.image as { width: number; he
 async function cartulina(m: Mundo, frente: Cara, dorso: Cara): Promise<Carta & { ancho: number }> {
   const [f, d] = await Promise.all([m.tex.carta(frente), m.tex.carta(dorso)])
   const ancho = razon(f), grupo = new Group()
-  const cara = (t: Texture) => new MeshStandardMaterial({ map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 0.4, roughness: 0.62 })
+  const cara = (t: Texture) => new MeshStandardMaterial({ map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 0.6, roughness: 0.62 })
   const mallas = [
     new Mesh(hoja(ancho, 1), cara(f)), new Mesh(hoja(ancho, -1), cara(d)),
     new Mesh(hoja(ancho, 0), new MeshStandardMaterial({ color: '#d8ccb2', roughness: 0.8 })),
@@ -95,7 +95,7 @@ export interface Diptico extends Carta {
 
 /** Postal del lugar unida a su título: juntas forman un cuadro horizontal de 150 × 80. */
 export async function crearDiptico(m: Mundo, casilla: number): Promise<Diptico> {
-  const [postal, titulo] = await Promise.all([cartulina(m, `postal-${casilla}`, 'dorso-titulo'), cartulina(m, `titulo-${casilla}`, `titulo-${casilla}-reves`)])
+  const [postal, titulo] = await Promise.all([cartulina(m, `postal-${casilla}`, 'dorso-titulo'), cartulina(m, `titulo-${casilla}`, 'dorso-titulo')])
   const grupo = new Group(), bisagra = new Group()
   m.raiz.remove(postal.grupo, titulo.grupo)
   const total = postal.ancho + titulo.ancho
