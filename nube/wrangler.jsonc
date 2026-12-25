@@ -1,9 +1,9 @@
 {
-  // TUNANTE en Cloudflare: la web compilada más las salas. Publicar: pnpm --filter @soles/nube publicar
-  "name": "tunante",
+  // PERUPOLY en Cloudflare: la web compilada más las salas. Publicar: pnpm --filter @soles/nube publicar
+  "name": "perupoly",
   "main": "worker.ts",
   "compatibility_date": "2026-10-01",
-  "assets": { "directory": "../web/dist", "binding": "WEB", "not_found_handling": "single-page-application", "run_worker_first": ["/ws"] },
+  "assets": { "directory": "../web/dist", "binding": "WEB", "not_found_handling": "none", "run_worker_first": ["/ws"] },
   "observability": { "enabled": true },
   "durable_objects": { "bindings": [{ "name": "SALAS", "class_name": "Salas" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Salas"] }]

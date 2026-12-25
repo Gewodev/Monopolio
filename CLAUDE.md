@@ -48,7 +48,7 @@ Juego de mesa digital de compra y alquiler de propiedades, ambientado en el Per�
 - Impreso: `node arte/impresion/tablero.mjs`, `node arte/impresion/cartas.mjs [lámina]` y luego `uv run --no-project --with pillow python arte/impresion/cortar.py`. El tablero va a `web/public/impreso`; las cartas, a `web/public/cartas`, con `filas.json` (dónde está cada fila de alquiler). Tras cambiar `datos/`, `cartas.ts` o `cartas.css` hay que reimprimir.
 - Fotos: `arte/fotos/elegidas.json` dice cuál va en cada casilla y `encuadre.json`, el recorte; `elegir.py` las baja con su crédito y saca los dos tamaños. Solo licencias libres.
 - Una clase de `cartas.css` no puede llamarse igual que otra del celular o del tablero: las cartas viven dentro de esas pantallas.
-- Nube: `pnpm --filter @soles/nube dev` prueba en local; `publicar` sube a Cloudflare (pedir permiso antes).
+- Nube: `pnpm --filter @soles/nube dev` prueba en local. En línea: https://perupoly.maxcerronbarrial.workers.dev, publicado desde `perupoly-noche` con `pnpm --filter @soles/nube publicar`. No se publica solo: hace falta `npx wrangler login --device` en `nube/`, que aprueba el usuario. Las partidas abiertas sobreviven a una publicación.
 - Al hornear, una malla orientada al revés sale negra y no se nota en la vista previa: revisa siempre `arte/salida/<nombre>.png` después de `--hornear`.
 - La lana y otros detalles que sobresalen necesitan más `EXTRUSION` en su archivo; los ojos van en una pieza llamada `Ojos` que no se hornea.
 
@@ -58,4 +58,4 @@ Hitos 1 a 6 hechos, con el rediseño de diciembre de 2026: tablero con mapa y 29
 - Una imagen o pieza que no carga se reemplaza sola (`primeraQueCargue`); solo `tablero.glb` es indispensable y, si falta, el tablero lo dice.
 - Las franjas de jugadores leen `mesa.mostrado` (hasta donde llegó la animación), no `mesa.estado`.
 - En el celular, lo que cubre toda la pantalla usa `.velo-cel` y `createPortal`: `.contenido` recorta lo que tiene dentro.
-Falta: publicar en Cloudflare, el hito 7 (app Android sin laptop) y probar con aparatos reales: iPhone sin internet, rendimiento en la tablet y sonido.
+Falta: el hito 7 (app Android sin laptop) y probar con aparatos reales: iPhone sin internet, rendimiento en la tablet y sonido.

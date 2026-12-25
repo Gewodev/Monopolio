@@ -28,12 +28,19 @@ function mismoOrigen(origen: string | null, url: string): boolean {
 
 export default {
   async fetch(req, env): Promise<Response> {
-    if (new URL(req.url).pathname !== '/ws') return env.WEB.fetch(req)
+    const { pathname } = new URL(req.url)
+    if (pathname !== '/ws') {
+      const r = await env.WEB.fetch(req)
+      if (r.status !== 404) return r
+      // Un archivo que falta es un 404 que no se guarda: recién publicado puede tardar unos segundos en aparecer.
+      if (/\.\w+$/.test(pathname)) return new Response('No existe', { status: 404, headers: { 'cache-control': 'no-store' } })
+      return env.WEB.fetch(new Request(new URL('/', req.url), req)) // /tablero y /jugar son la misma página
+    }
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('Aquí solo se conecta el juego.', { status: 426 })
     // Solo la propia web puede abrir la conexión
     if (!mismoOrigen(req.headers.get('Origin'), req.url)) return new Response('Origen no permitido', { status: 403 })
     // Queda donde se cree la primera vez, y en Sudamérica no hay: el este de Estados Unidos es lo más cerca del Perú.
-    return env.SALAS.get(env.SALAS.idFromName('mesa'), { locationHint: 'enam' }).fetch(req)
+    return env.SALAS.get(env.SALAS.idFromName('mesas-perupoly'), { locationHint: 'enam' }).fetch(req)
   },
 } satisfies ExportedHandler<Entorno>
 
