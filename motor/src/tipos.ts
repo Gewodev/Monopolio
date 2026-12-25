@@ -21,7 +21,8 @@ export type Efecto =
   | { tipo: 'salvoconducto' }
   | { tipo: 'cobrar' | 'pagar' | 'pagarACadaUno' | 'cobrarDeCadaUno'; monto: number }
   | { tipo: 'reparar'; casa: number; hotel: number }
-export interface Tarjeta { id: string; texto: string; efecto: Efecto }
+/** `titulo`, `cuento` y `orden` son lo que se imprime en la carta; `texto` es la misma idea en una frase, para avisos y lectores de pantalla. */
+export interface Tarjeta { id: string; titulo: string; cuento: string; orden: string; texto: string; efecto: Efecto }
 
 /** De dónde sale o a dónde va el dinero: un jugador (por su id), el banco o el pozo del Mirador. */
 export type Cuenta = string
@@ -43,6 +44,8 @@ export interface Config {
   limiteMinutos: number | null
   /** Lo mide el tablero; al cumplirse juega `accionPorDefecto`. */
   segundosPorDecision: number | null
+  /** Reloj del remate: al vencer se retiran quienes no van ganando. Lo mide el tablero; `null` es sin reloj. */
+  segundosSubasta: number | null
 }
 
 export interface Jugador {
@@ -68,6 +71,8 @@ export interface Titulo {
   hipotecada: boolean
   /** 0 a 4 casas; 5 es hotel. */
   nivel: number
+  /** Llegó hipotecada y ya se pagó su 10 %: levantarla antes de que termine el turno de su dueño no lo cobra otra vez. */
+  interesPagado?: true
 }
 
 export interface Lote { dinero: number; casillas: number[]; salvoconductos: number }

@@ -37,6 +37,27 @@ export const grupoConstruido = (e: Vista, p: Propiedad): boolean =>
 export const precioVenta = (g: NombreGrupo): number => Math.floor(grupos[g].casa * economia.devolucionConstruccion)
 export const interes = (p: Propiedad): number => Math.ceil(p.hipoteca * economia.interesHipoteca)
 export const costoLevantar = (p: Propiedad): number => p.hipoteca + interes(p)
+/** Lo que cuesta levantar esta hipoteca ahora: sin el 10 % si su dueño acaba de pagarlo al recibirla. */
+export function costoLevantarDe(e: Vista, casilla: number): number {
+  const p = propiedad(casilla)
+  return titulo(e, casilla).interesPagado ? p.hipoteca : costoLevantar(p)
+}
+
+/**
+ * Cuando el banco no tiene cuatro casas para bajar un hotel, el grupo entero baja parejo hasta donde alcancen.
+ * Devuelve el nivel en que queda cada predio y lo que paga el banco, o `null` si no corresponde.
+ */
+export function bajada(e: Vista, g: NombreGrupo): { niveles: Map<number, number>; pago: number } | null {
+  const predios = prediosDe(g)
+  const antes = nivelesDe(e, g)
+  if (!antes.includes(HOTEL) || e.casasBanco >= HOTEL - 1) return null
+  const casas = e.casasBanco + antes.reduce((s, n) => s + (n === HOTEL ? 0 : n), 0)
+  if (casas === 0) return null
+  const parejo = Math.floor(casas / predios.length)
+  const niveles = new Map(predios.map((p, i) => [p.id, parejo + (i < casas % predios.length ? 1 : 0)]))
+  const vendidos = antes.reduce((s, n) => s + n, 0) - casas
+  return { niveles, pago: vendidos * precioVenta(g) }
+}
 
 /** Alquiler que cobraría hoy el dueño. `suma` es la tirada, que solo importa en los servicios. */
 export function alquiler(e: Vista, casilla: number, suma: number): number {

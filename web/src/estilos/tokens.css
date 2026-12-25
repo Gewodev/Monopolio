@@ -9,9 +9,12 @@
  --accion:#D81464; --accion-baja:#B20F52; /* lo que toca hacer ahora */
  --dinero:#FFD21F; --dinero-baja:#E0B400;   /* dinero y turno */
  --info:#19C2B4;   --bien:#2FBF71; --mal:#FF6B5E;
- /* grupos */
- --g-tierra:#8A4B2A; --g-cielo:#8FD3F0; --g-rosa:#E04C98; --g-naranja:#F28C1E;
- --g-rojo:#D42B2B; --g-amarillo:#FFD21F; --g-verde:#1A8046; --g-azul:#1F4FB5;
+ /* grupos: copia de datos/tablero.json, que manda */
+ --g-desierto:#E3A21A; --g-norte:#0E9290; --g-selva:#25913F; --g-centro:#EA5B0C;
+ --g-altiplano:#2F6BE0; --g-misti:#EE3A86; --g-imperial:#D3222F; --g-capital:#6E3CC8;
+ /* texto encima de cada grupo: el que más contrasta, siempre 4.5 o más */
+ --t-desierto:#161320; --t-norte:#161320; --t-selva:#161320; --t-centro:#161320; --t-misti:#161320;
+ --t-altiplano:#FFFFFF; --t-imperial:#FFFFFF; --t-capital:#FFFFFF;
  --casa:#1FA055; --hotel:#D42B2B;
  /* jugadores: siempre junto a su ficha y su nombre, nunca solo color */
  --j1:#FF5A36; --j2:#19C2B4; --j3:#FFD21F; --j4:#B58CFF; --j5:#7ED321; --j6:#FF8FC4; --j7:#5AB0FF; --j8:#F3EBD8;
@@ -20,13 +23,13 @@
  --t-xs:.8125rem; --t-s:.9375rem; --t-m:1.0625rem; --t-l:1.375rem; --t-xl:1.875rem; --t-xxl:2.75rem;
  /* espacio, radios, relieve */
  --e1:4px; --e2:8px; --e3:12px; --e4:16px; --e5:24px; --e6:32px; --e7:48px;
- --r-s:8px; --r-m:14px; --r-l:22px;
+ --r-s:8px; --r-m:16px; --r-l:22px;
  --sombra-carta:0 1px 0 #fff inset,0 2px 3px #0004,0 14px 28px -10px #0009;
  /* tiempo */
  --rapido:140ms; --normal:260ms; --escena:620ms;
  --salir:cubic-bezier(.2,.9,.25,1); --rebote:cubic-bezier(.3,1.5,.5,1);
  /* mazos */
- --m-chasqui:#12958B; --m-feria:#F26A1B;
+ --m-chasqui:#14998D; --m-chasqui-2:#07605A; --m-feria:#D81464; --m-feria-2:#A50D4B;
  /* nombres que todavía usan las pantallas anteriores al rediseño; en código nuevo van los de arriba */
  --papel-3:#E3D8BF; --gris:#5A5268; --bruma:#C9C0DC; --sol:#FFD21F; --sol-2:#E0B400; --rojo:#D42B2B; --rojo-2:#9C1A20;
  --verde:#1A8046; --verde-2:#105A30; --turquesa:#0F8E85; --fucsia:#D81464; --azul:#1F4FB5; --azul-2:#163A87; --letra:var(--texto);

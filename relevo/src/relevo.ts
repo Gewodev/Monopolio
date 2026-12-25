@@ -15,7 +15,8 @@ import { WebSocket, WebSocketServer } from 'ws'
  * Tablero → relevo: `{t:'abrir', sala?, clave?}` y luego `{a: conexión | '*', m}`.
  * Relevo → tablero: `{t:'abierta', sala, clave, ips}`, `{llega}`, `{seva}`, `{de, m}`.
  * Celular → relevo: `{t:'entrar', sala}` y luego lo que quiera, que llega tal cual al tablero.
- * Relevo → celular: `{t:'conectado' | 'sinTablero' | 'salaNoExiste'}` y lo que mande el tablero.
+ * Relevo → celular: `{t:'conectado' | 'sinTablero' | 'salaNoExiste' | 'lleno'}` y lo que mande el tablero.
+ * Cualquiera → relevo: `{t:'pulso'}`, y contesta lo mismo. Así notan pronto una conexión perdida.
  */
 export interface Relevo { puerto: number; cerrar(): Promise<void> }
 interface Sala { codigo: string; clave: string; tablero: WebSocket | null; celulares: Map<string, WebSocket>; sinTableroDesde: number }
@@ -24,6 +25,23 @@ const LETRAS = 'ACDEFGHJKLMNPRTUVWXY34679'
 const MAX_SALAS = 40
 const MAX_CELULARES = 24
 const MAX_MENSAJES_POR_SEGUNDO = 60
+/** Una jugada ocupa menos de 2 KB; el tablero sí manda mensajes grandes. */
+const MAX_LARGO_CELULAR = 16 * 1024
+const MAX_FALLOS = 5
+/** Códigos o claves que fallan por minuto desde un mismo aparato: deja reconectar y frena a quien prueba a ciegas. */
+const MAX_FALLOS_POR_MINUTO = 90
+const MAX_POR_IP = 100
+/** Tiempo para decir quién es. */
+const TOPE_PRESENTARSE = 15_000
+/** Un celular que no recibe acumula mensajes en memoria: se corta y vuelve a entrar al día. */
+const MAX_ATRASO = 2 * 1024 * 1024
+/** La página solo carga lo suyo y nadie la puede meter en un marco. */
+const CABECERAS = {
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'no-referrer',
+  'permissions-policy': 'camera=(), microphone=(), geolocation=()',
+  'content-security-policy': "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws: wss: data: blob:; worker-src 'self' blob:; media-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+}
 const TIPOS: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json',
   '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2',
@@ -41,7 +59,11 @@ export function direcciones(): string[] {
 
 const objeto = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
 const iguales = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b))
-const enviar = (ws: WebSocket | null | undefined, m: unknown) => { if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)) }
+const enviar = (ws: WebSocket | null | undefined, m: unknown) => { 
+  if (ws?.readyState !== WebSocket.OPEN) return
+  if (ws.bufferedAmount > MAX_ATRASO) ws.terminate()
+  else ws.send(JSON.stringify(m))
+}
 
 export async function crearRelevo({ puerto, web }: { puerto: number; web: string }): Promise<Relevo> {
   const salas = new Map<string, Sala>()
@@ -54,35 +76,68 @@ export async function crearRelevo({ puerto, web }: { puerto: number; web: string
     let mismo = false
     try { mismo = !origen || new URL(origen).host === req.headers.host } catch { /* origen inválido */ }
     if (!mismo || new URL(req.url ?? '/', 'http://x').pathname !== '/ws') { socket.end('HTTP/1.1 403 Forbidden\r\n\r\n'); return }
-    wss.handleUpgrade(req, socket, cabeza, ws => atender(ws))
+    const ip = req.socket.remoteAddress ?? ''
+    if ((porIp.get(ip) ?? 0) >= MAX_POR_IP) { socket.end('HTTP/1.1 429 Too Many Requests\r\n\r\n'); return }
+    wss.handleUpgrade(req, socket, cabeza, ws => {
+      porIp.set(ip, (porIp.get(ip) ?? 0) + 1)
+      ws.once('close', () => {
+        const n = (porIp.get(ip) ?? 1) - 1
+        if (n > 0) porIp.set(ip, n)
+        else porIp.delete(ip)
+      })
+      atender(ws, ip)
+    })
   })
 
   const vivos = new WeakSet<WebSocket>()
-  function atender(ws: WebSocket) {
+  const porIp = new Map<string, number>()
+  /** Intentos fallidos de cada aparato en el minuto en curso. */
+  let fallosPorIp = new Map<string, number>()
+  let minuto = 0
+  function anotarFallo(ip: string): void {
+    fallosPorIp.set(ip, (fallosPorIp.get(ip) ?? 0) + 1)
+  }
+  function frenado(ip: string): boolean {
+    const ahora = Math.floor(Date.now() / 60_000)
+    if (ahora !== minuto) { minuto = ahora; fallosPorIp = new Map() }
+    return (fallosPorIp.get(ip) ?? 0) >= MAX_FALLOS_POR_MINUTO
+  }
+
+  function atender(ws: WebSocket, ip: string) {
     vivos.add(ws)
     ws.on('pong', () => vivos.add(ws))
     ws.on('error', () => ws.terminate())
     let papel: { sala: Sala; id: string | null } | null = null // `id` nulo: es el tablero
     let ventana = 0
     let cuenta = 0
+    let fallos = 0
+    const presentarse = setTimeout(() => ws.close(1008, 'Sin presentarse'), TOPE_PRESENTARSE)
 
     ws.on('message', datos => {
       const ahora = Math.floor(Date.now() / 1000)
       if (ahora !== ventana) { ventana = ahora; cuenta = 0 }
       if (++cuenta > MAX_MENSAJES_POR_SEGUNDO && papel?.id !== null) return
+      if (papel?.id !== null && (datos as Buffer).length > MAX_LARGO_CELULAR) { ws.close(1009, 'Mensaje demasiado grande'); return }
       let m: unknown
       try { m = JSON.parse(String(datos)) } catch { return }
       if (!objeto(m)) return
+      if (m.t === 'pulso') { enviar(ws, { t: 'pulso' }); return }
 
       if (papel === null) {
-        if (m.t === 'abrir') papel = abrir(ws, m)
-        else if (m.t === 'entrar') papel = entrar(ws, m)
+        if (m.t !== 'abrir' && m.t !== 'entrar') return
+        if (frenado(ip)) { ws.close(1008, 'Demasiados intentos'); return }
+        papel = m.t === 'abrir' ? abrir(ws, m) : entrar(ws, m)
+        if (papel) { clearTimeout(presentarse); return }
+        anotarFallo(ip)
+        if (++fallos >= MAX_FALLOS) ws.close(1008, 'Demasiados intentos')
       } else if (papel.id === null) {
+        if (papel.sala.tablero !== ws) return
         if (m.a === '*') for (const c of papel.sala.celulares.values()) enviar(c, m.m)
         else if (typeof m.a === 'string') enviar(papel.sala.celulares.get(m.a), m.m)
       } else enviar(papel.sala.tablero, { de: papel.id, m })
     })
     ws.on('close', () => {
+      clearTimeout(presentarse)
       if (!papel) return
       const { sala, id } = papel
       if (id !== null) {
@@ -172,7 +227,7 @@ async function servir(web: string, req: IncomingMessage, res: ServerResponse) {
   const cabeceras = {
     'content-type': TIPOS[extname(archivo)] ?? 'application/octet-stream',
     'cache-control': ruta.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
-    'x-content-type-options': 'nosniff',
+    ...CABECERAS,
     etag,
   }
   if (req.headers['if-none-match'] === etag) { res.writeHead(304, cabeceras).end(); return }
