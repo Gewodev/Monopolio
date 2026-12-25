@@ -29,7 +29,7 @@ export function Ajustes({ mesa, asiento, pin, asientos, onCerrar }: Props) {
 
   return (
     <Escena titulo="Ajustes" clase="ajustes" alVolver={onCerrar}>
-      <CodigoRegreso sala={mesa.info.value?.sala ?? ''} pin={pin} />
+      <CodigoRegreso sala={mesa.info.value?.sala ?? ''} asiento={asiento?.id ?? null} pin={pin} />
       <BotonGuia config={mesa.info.value?.config} toca={!!asiento && mesa.esperando.value.includes(asiento.id)} alJugar={onCerrar} clase="boton accion" />
       <form class="campo" onSubmit={e => { e.preventDefault(); if (nombre.trim()) void guardar({ nombre: nombre.trim() }) }}>
         <label for="aj-nombre">Tu nombre</label>

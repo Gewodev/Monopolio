@@ -4,23 +4,28 @@ import { Anfitrion } from '../comun/Anfitrion.tsx'
 import { CodigoRegreso } from './CodigoRegreso.tsx'
 import { Icono } from './iconos.tsx'
 
-/** Un corte corto solo muestra una banda. Si dura, dice que el asiento está guardado y qué se puede hacer. */
+/** Un corte corto solo muestra una banda. Si dura, dice de quién es el problema, que el asiento está guardado y qué se puede hacer. */
 export function Reconectando({ mesa, sala }: { mesa: MesaCelular; sala: string }) {
   const [largo, setLargo] = useState(false)
   useEffect(() => {
+    if (largo) return
     const t = setTimeout(() => setLargo(true), 6000)
     return () => clearTimeout(t)
-  }, [])
+  }, [largo])
   if (!largo) return <p class="banda-conexion" role="status"><Icono nombre="sinconexion" tam={18} />Volviendo a la mesa</p>
+  const yo = mesa.yo.value
+  const [rotulo, texto] = !navigator.onLine ? ['Tu celular no tiene internet', 'Revisa el Wi-Fi o los datos.']
+    : mesa.conexion.value === 'sinTablero' ? ['La pantalla grande no responde', 'Revisa que siga abierta y, si lo pide, toca Continuar ahí.']
+    : ['Se fue la conexión', 'La estamos buscando.']
   return (
-    <div class="corte" role="alertdialog" aria-label="Se fue la conexión">
+    <div class="corte" role="alertdialog" aria-label={rotulo}>
       <Anfitrion pose="piensa" quien="ella" />
-      <h2>Se fue la conexión</h2>
-      <p>{mesa.yo.value ? 'Tu asiento, tu dinero y tus cartas están guardados. Entrarás solo cuando vuelva.' : 'Entrarás solo cuando vuelva.'}</p>
-      <CodigoRegreso sala={sala} pin={mesa.pin.value} />
+      <h2>{rotulo}</h2>
+      <p>{texto} {yo ? 'Tu asiento, tu dinero y tus cartas están guardados: volverás solo.' : 'Entrarás solo cuando vuelva.'}</p>
+      <CodigoRegreso sala={sala} asiento={yo} pin={mesa.pin.value} />
       <div class="par">
-        {mesa.yo.value && <button type="button" class="boton contorno" onClick={() => { location.href = '/jugar' }}>Salir</button>}
-        <button type="button" class="boton accion" onClick={() => location.reload()}>Reintentar</button>
+        {yo && <button type="button" class="boton contorno" onClick={() => mesa.salir()}>Salir</button>}
+        <button type="button" class="boton accion" onClick={() => { setLargo(false); mesa.reintentar() }}>Reintentar</button>
       </div>
     </div>
   )
