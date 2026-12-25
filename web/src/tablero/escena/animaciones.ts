@@ -1,4 +1,4 @@
-import { cima, economia, propiedad, propiedadesDe, tarjetas, tieneGrupo, titulo, type Estado, type Evento, type NombreMazo, type Trato } from '@soles/motor'
+import { cima, economia, faseDelTurno, propiedad, propiedadesDe, tarjetas, tieneGrupo, titulo, type Estado, type Evento, type NombreMazo, type Trato } from '@soles/motor'
 import { Color, Euler, Matrix4, Quaternion, Vector3, type Group, type InstancedMesh, type MeshBasicMaterial, type SpriteMaterial } from 'three'
 import { colorDe, soles } from '../../comun/catalogo.ts'
 import type { Asiento } from '../../comun/contrato.ts'
@@ -593,7 +593,7 @@ export async function animarEventos(m: Mundo, eventos: Evento[], despues: Estado
   }
   if (llegada >= 0 && llegada === eventos.length - 1) alLlegar?.()
   // Al llegar a una propiedad libre, el título aparece de espaldas y se voltea
-  const f = cima(despues)
+  const f = faseDelTurno(despues)
   if (f.tipo === 'decidirCompra' && m.expuesta?.casilla !== f.casilla) {
     tomaCompra(m, f.casilla)
     await exponer(m, f.casilla, poseCompra(m))
