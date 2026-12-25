@@ -84,7 +84,7 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
   /** Solo una jugada en vuelo: su identificador se reenvía tal cual. */
   let enJuego: { id: string; mensaje: object; resolver: (r: { ok: boolean; error?: string }) => void; cancelar: () => void; reenvios: number } | null = null
   /** Respuesta esperada a entrar, retomar o perfil. */
-  let esperandoSala: { tipo: 'entrar' | 'retomar' | 'perfil'; resolver: (r: Resultado) => void; cancelar: () => void } | null = null
+  let esperandoSala: { tipo: 'entrar' | 'retomar' | 'perfil'; cambios?: Partial<Perfil> | undefined; resolver: (r: Resultado) => void; cancelar: () => void } | null = null
   const doc = typeof document !== 'undefined' ? document : null
   const oyentes = new Set<(eventos: Evento[], vista: Vista) => void>()
 
@@ -170,7 +170,17 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
     resolver(r)
   }
 
-  function esperarSala(tipo: 'entrar' | 'retomar' | 'perfil', m: object): Promise<Resultado> {
+  /** El perfil pedido ya está en la mesa. Otros avisos pueden llegar antes: que alguien entró no dice que el cambio valió. */
+  function siPerfilListo(asientos: InfoSala['asientos']): void {
+    if (esperandoSala?.tipo !== 'perfil') return
+    const mio = asientos.find(a => a.id === yo.value), c = esperandoSala.cambios
+    if (!mio || !c) return
+    const limpio = c.nombre?.normalize('NFC').replace(/\s+/g, ' ').trim()
+    if ((limpio ?? mio.nombre) === mio.nombre && (c.ficha ?? mio.ficha) === mio.ficha && (c.color ?? mio.color) === mio.color && (c.acabado ?? mio.acabado) === mio.acabado)
+      cerrarEsperaSala({ ok: true })
+  }
+
+  function esperarSala(tipo: 'entrar' | 'retomar' | 'perfil', m: object, cambios?: Partial<Perfil>): Promise<Resultado> {
     if (esperandoSala) return Promise.resolve({ ok: false, motivo: 'Espera un momento, aún se está enviando.' })
     // Quien fue expulsado o se quedó sin conexión vuelve a conectarse para retomar con su PIN.
     if (!socket && !cerrada) {
@@ -181,8 +191,11 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
       conectar()
     }
     return new Promise<Resultado>(resolver => {
-      esperandoSala = { tipo, resolver, cancelar: () => undefined }
-      esperandoSala.cancelar = reloj.tras(TOPE_SALA, () => cerrarEsperaSala({ ok: false, motivo: 'El tablero no respondió. Intenta de nuevo.' }))
+      esperandoSala = { tipo, cambios, resolver, cancelar: () => undefined }
+      esperandoSala.cancelar = reloj.tras(TOPE_SALA, () => {
+        enCola = enCola.filter(x => x !== m) // lo que ya se dio por perdido no debe salir solo cuando vuelva la red
+        cerrarEsperaSala({ ok: false, motivo: 'El tablero no respondió. Intenta de nuevo.' })
+      })
       enviarTablero(m)
     })
   }
@@ -209,12 +222,12 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
         vista.value = null
         opciones.value = []
         esperando.value = []
-        if (esperandoSala?.tipo === 'perfil') cerrarEsperaSala({ ok: true })
+        siPerfilListo(m.info.asientos)
         return
       case 'mesa':
         info.value = m.info
         if (m.info.pausada) vence.value = null
-        if (esperandoSala?.tipo === 'perfil') cerrarEsperaSala({ ok: true })
+        siPerfilListo(m.info.asientos)
         return
       case 'reloj':
         vence.value = m.quedan === null ? null : reloj.ahora() + m.quedan
@@ -249,7 +262,6 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
         vence.value = quedan === null ? null : reloj.ahora() + quedan
         animando.value = null
         acabando.value = false
-        if (esperandoSala?.tipo === 'perfil') cerrarEsperaSala({ ok: true })
         for (const cb of oyentes) cb(m.eventos, m.vista)
         return
       }
@@ -417,7 +429,7 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
     },
 
     perfil(p: Partial<Perfil>): Promise<Resultado> {
-      return esperarSala('perfil', { t: 'perfil', ...p } satisfies DelCelular)
+      return esperarSala('perfil', { t: 'perfil', ...p } satisfies DelCelular, p)
     },
 
     retomar(asiento: string, codigoPin: string): Promise<Resultado> {
@@ -477,6 +489,8 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
       cancelarReconexion?.()
       cancelarVigilancia?.()
       pulso.parar()
+      cerrarJugada({ ok: false, error: 'Se cerró la conexión.' })
+      cerrarEsperaSala({ ok: false, motivo: 'Se cerró la conexión.' })
       socket?.cerrar()
       socket = null
       doc?.removeEventListener('visibilitychange', alVisible)

@@ -17,22 +17,24 @@ import { ajustes } from '../comun/ajustes.ts'
 export function FichaVisor({ ficha, color, acabado }: { ficha: string; color: string; acabado: Acabado }) {
   const caja = useRef<HTMLDivElement>(null)
   const [lista, setLista] = useState(false)
-  const estado = useRef<{ pivote: Group; girar: () => void } | null>(null)
+  const estado = useRef<{ pivote: Group; girar: () => void; preparar: (m: Object3D) => Promise<unknown> } | null>(null)
 
   useEffect(() => {
     const host = caja.current
     if (!host) return
-    const renderer = new WebGLRenderer({ antialias: true, alpha: true })
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+    let renderer: WebGLRenderer
+    try { renderer = new WebGLRenderer({ antialias: true, alpha: true }) } catch { return } // sin 3D queda el retrato
+    let nitidez = Math.min(window.devicePixelRatio, 2), lentos = 0
+    renderer.setPixelRatio(nitidez)
     renderer.outputColorSpace = SRGBColorSpace
     renderer.toneMapping = ACESFilmicToneMapping
     renderer.toneMappingExposure = 1.05
-    const lado = host.clientWidth || 220
-    renderer.setSize(lado, lado)
     host.appendChild(renderer.domElement)
 
     const escena = new Scene()
-    escena.environment = new PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture
+    const pm = new PMREMGenerator(renderer), entorno = pm.fromScene(new RoomEnvironment(), 0.04)
+    pm.dispose()
+    escena.environment = entorno.texture
     const camara = new PerspectiveCamera(28, 1, 0.1, 100)
     camara.position.set(0, 0.95, 4.75)
     camara.lookAt(0, 0, 0)
@@ -48,10 +50,18 @@ export function FichaVisor({ ficha, color, acabado }: { ficha: string; color: st
     let arrastrando = false
     let ultimoX = 0
     const sinMovimiento = () => ajustes.value.movimiento
-    const dibujar = () => {
+    let antes = 0
+    const dibujar = (ahora: number) => {
       raf = 0
       if (!vivo) return
-      if (!arrastrando && !sinMovimiento()) giro += 0.006
+      // Girando sola basta la mitad de los cuadros: así el teclado y el carrusel responden primero.
+      const dt = ahora - antes
+      if (!arrastrando && dt < 28) { pedirDibujo(); return }
+      // Solo si el celular no llega a 20 cuadros se dibuja con menos nitidez.
+      lentos = dt > 50 && dt < 1000 ? lentos + 1 : Math.max(0, lentos - 1)
+      if (lentos > 8 && nitidez > 1) { lentos = 0; nitidez = Math.max(1, nitidez - 0.5); renderer.setPixelRatio(nitidez) }
+      antes = ahora
+      if (!arrastrando && !sinMovimiento()) giro += Math.min(dt, 60) * 0.00036
       pivote.rotation.y = giro
       renderer.render(escena, camara)
       if (!arrastrando && !sinMovimiento()) raf = requestAnimationFrame(dibujar)
@@ -59,7 +69,8 @@ export function FichaVisor({ ficha, color, acabado }: { ficha: string; color: st
     const pedirDibujo = () => {
       if (!raf) raf = requestAnimationFrame(dibujar)
     }
-    estado.current = { pivote, girar: pedirDibujo }
+    // Los materiales se preparan aparte: hacerlo al dibujar congela la entrada en un celular modesto.
+    estado.current = { pivote, girar: pedirDibujo, preparar: m => renderer.compileAsync(m, camara, escena) }
 
     const bajar = (e: PointerEvent) => {
       arrastrando = true
@@ -82,18 +93,21 @@ export function FichaVisor({ ficha, color, acabado }: { ficha: string; color: st
     host.addEventListener('pointerup', soltar)
     host.addEventListener('pointercancel', soltar)
 
-    // Carga lazy: la ficha se pide la primera vez que se ve.
-    pedirDibujo()
+    const ro = new ResizeObserver(() => { const lado = host.clientWidth || 220; renderer.setSize(lado, lado); pedirDibujo() })
+    ro.observe(host)
 
     return () => {
       vivo = false
+      ro.disconnect()
       if (raf) cancelAnimationFrame(raf)
       host.removeEventListener('pointerdown', bajar)
       host.removeEventListener('pointermove', mover)
       host.removeEventListener('pointerup', soltar)
       host.removeEventListener('pointercancel', soltar)
       estado.current = null
+      entorno.dispose()
       renderer.dispose()
+      renderer.forceContextLoss()
       renderer.domElement.remove()
     }
   }, [])
@@ -101,7 +115,7 @@ export function FichaVisor({ ficha, color, acabado }: { ficha: string; color: st
   // Cambiar ficha, color o acabado no reinicia el visor: solo se reemplaza el modelo.
   useEffect(() => {
     let cancelado = false
-    void cargarModelo(`/modelos/${ficha}.glb`).then(modelo => {
+    void cargarModelo(`/modelos/${ficha}.glb`).then(async modelo => {
       const actual = estado.current
       if (cancelado || !actual) return
       const m: Object3D = vestirFicha(modelo, colorDe(color).hex, acabado)
@@ -111,6 +125,8 @@ export function FichaVisor({ ficha, color, acabado }: { ficha: string; color: st
       const k = 2.1 / Math.max(dim.x, dim.y, dim.z, 0.001)
       m.scale.setScalar(k)
       m.position.set(-centro.x * k, -centro.y * k, -centro.z * k)
+      await actual.preparar(m)
+      if (cancelado || estado.current !== actual) return
       actual.pivote.clear()
       actual.pivote.add(m)
       actual.girar()

@@ -8,7 +8,7 @@ import { avance, formasDeJuntar, ofertas } from './cuentas.ts'
 import type { PropsEscena } from './Escenas.tsx'
 import { Formas } from './Formas.tsx'
 import { Icono } from './iconos.tsx'
-import { Disco, Escena, foto, tono } from './piezas.tsx'
+import { Disco, Escena, fotoViva, tono } from './piezas.tsx'
 import { cobraHoy, opcion } from './util.ts'
 
 /** Mientras otro sube la oferta, los montos cambian bajo el dedo: un instante sin tocar evita ofrecer de más. */
@@ -56,7 +56,7 @@ export function Subasta({ mesa, vista, opciones, yo, asientos, jugar, alVolver, 
       </div>}
     </>}
       alLado={<button type="button" class="lote" aria-label={`Ver la carta de ${p.nombre}`} onClick={() => abrir(p.id, [p.id])}>
-        <img class="lote-foto" src={foto(p.id)} alt="" />
+        <img class="lote-foto" {...fotoViva(p.id)} alt="" />
         {terreno && <span class="lote-carta" aria-hidden="true"><Titulo id={p.id} /></span>}
         <span class="lote-dato">
           <b>{terreno ? p.nombre : obj.clase === 'hotel' ? 'Último hotel' : 'Última casa'}</b>

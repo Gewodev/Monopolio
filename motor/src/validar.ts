@@ -48,7 +48,7 @@ export function revisarTrato(e: Vista, de: string, para: string, doy: Lote, reci
   if (doy.dinero > 0 && recibo.dinero > 0) return 'Solo uno de los dos puede poner dinero.'
   const todas = [...doy.casillas, ...recibo.casillas]
   if (new Set(todas).size !== todas.length) return 'Hay propiedades repetidas.'
-  for (const [id, lote, recibido] of [[de, doy, recibo], [para, recibo, doy]] as const) {
+  for (const [id, lote] of [[de, doy], [para, recibo]] as const) {
     const j = jugador(e, id)
     for (const c of lote.casillas) {
       const p = propiedadEn(c)
@@ -57,6 +57,10 @@ export function revisarTrato(e: Vista, de: string, para: string, doy: Lote, reci
     }
     if (lote.salvoconductos > j.salvoconductos.length) return `${j.nombre} no tiene tantos salvoconductos.`
     if (j.efectivo < lote.dinero) return `A ${j.nombre} no le alcanza el efectivo.`
+  }
+  // Aparte: aquí ya se sabe que las casillas de los dos lados son propiedades.
+  for (const [id, lote, recibido] of [[de, doy, recibo], [para, recibo, doy]] as const) {
+    const j = jugador(e, id)
     const intereses = recibido.casillas.reduce((s, c) => s + (titulo(e, c).hipotecada ? interes(propiedad(c)) : 0), 0)
     if (j.efectivo - lote.dinero + recibido.dinero < intereses) return `A ${j.nombre} no le alcanza para el 10 % de lo hipotecado.`
     const debe = e.fases.some(f => f.tipo === 'deuda' && f.deudor === id)

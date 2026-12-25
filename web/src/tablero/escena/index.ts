@@ -492,6 +492,8 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
     else if (exhibidos) mostrarExhibidos(m, false)
     pendiente = null
     sucio = true
+    // Lo que aún está oculto (dados, tarima, podio) se deja compilado: su primera aparición no traba la mesa
+    void renderer.compileAsync(scene, camara).catch(() => undefined)
   })
   listo.catch(err => console.error('[escena] no se pudo construir el tablero', err))
 
