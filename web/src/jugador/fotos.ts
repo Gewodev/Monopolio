@@ -7,6 +7,6 @@ export function vigilarFotos(): void {
   vigilada = true
   document.addEventListener('error', e => {
     const im = e.target
-    if (im instanceof HTMLImageElement && im.src.includes('/impreso/foto-') && im.src !== VACIA) im.src = VACIA
+    if (im instanceof HTMLImageElement && im.src.includes('/cartas/foto-') && im.src !== VACIA) im.src = VACIA
   }, true)
 }

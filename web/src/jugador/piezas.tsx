@@ -1,7 +1,7 @@
 import { casillas, titulo, type Vista } from '@soles/motor'
 import type { ComponentChildren } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { Titulo, TituloReves } from '../comun/Cartas.tsx'
+import { fotoDe, Titulo, TituloReves } from '../comun/Cartas.tsx'
 import { Casa, Hotel } from '../comun/Obra.tsx'
 import type { Asiento, MesaCelular } from '../comun/contrato.ts'
 import { ajustes } from '../comun/ajustes.ts'
@@ -11,7 +11,7 @@ import { Retrato } from './retrato.tsx'
 import { cobraHoy, lugar, SERIES, serieDe } from './util.ts'
 
 /** Foto de un lugar, la misma del tablero. */
-export const foto = (casilla: number): string => `/impreso/foto-${casilla}.webp`
+export const foto = fotoDe
 
 /** Foto de cualquier casilla. Los mazos y las esquinas sin foto llevan su dibujo sobre un color pleno. */
 export function FotoLugar({ id }: { id: number }) {
@@ -58,7 +58,7 @@ export function Lomo({ id, vista, clase = '', elegida, alTocar, dato }: {
   id: number; vista: Vista; clase?: string; elegida?: boolean; alTocar?: (() => void) | undefined; dato?: ComponentChildren
 }) {
   const t = titulo(vista, id), s = serieDe(id)
-  const cuerpo = <><img src={foto(id)} alt="" loading="lazy" /><b>{lugar(id)}</b><Obras nivel={t.nivel} /><span>{dato ?? (t.hipotecada ? 'Hipotecada' : cobraHoy(vista, id))}</span></>
+  const cuerpo = <><img src={foto(id, true)} alt="" loading="lazy" /><b>{lugar(id)}</b><Obras nivel={t.nivel} /><span>{dato ?? (t.hipotecada ? 'Hipotecada' : cobraHoy(vista, id))}</span></>
   const props = { class: `lomo ${clase}${t.hipotecada ? ' hipotecada' : ''}${elegida ? ' elegida' : ''}`, style: { '--g': s.color, '--gt': s.tinta } }
   return alTocar ? <button type="button" {...props} aria-pressed={elegida} onClick={alTocar}>{cuerpo}</button> : <span {...props}>{cuerpo}</span>
 }
