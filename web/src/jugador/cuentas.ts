@@ -98,3 +98,10 @@ export function oportunidades(v: Vista, id: string): Oportunidad[] {
     })
   }).sort((a, b) => a.faltan - b.faltan || a.cartas.length - b.cartas.length)
 }
+
+/** Los billetes más grandes que caben en una suma, hasta tres: para dibujarla, no para contarla. */
+export function billetesDe(n: number): number[] {
+  const lista: number[] = []
+  for (const b of [200, 100, 50, 20, 10]) for (; n >= b && lista.length < 3; n -= b) lista.push(b)
+  return lista.length ? lista : [10]
+}

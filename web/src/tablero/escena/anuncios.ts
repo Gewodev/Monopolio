@@ -1,4 +1,4 @@
-import { alquiler, casillas, economia, HOTEL, propiedad, propiedadesDe, tieneGrupo, titulo, type Cuenta, type Estado, type Evento } from '@soles/motor'
+import { alquiler, casillas, economia, HOTEL, propiedad, propiedadesDe, tieneGrupo, titulo, type Cuenta, type Estado, type Evento, type Trato } from '@soles/motor'
 import { soles } from '../../comun/catalogo.ts'
 
 /** Un trozo de frase: texto suelto o el nombre de un jugador, que se pinta con su color. */
@@ -19,6 +19,8 @@ export type Anuncio =
   /** Lo que salió en los dados y, si la ficha va a avanzar, dónde cae y cómo le va. Sin dados, el viaje lo manda una carta. */
   | { tipo: 'suma'; jugador: string; dados: [number, number] | null; doble: boolean; destino: Destino | null; enCamino: boolean }
   | { tipo: 'cobro'; de: string; a: string; casilla: number; monto: number; detalle: string }
+  /** Un cambio que se acaba de cerrar: las cosas cruzan de un lado al otro. */
+  | { tipo: 'trato'; trato: Trato }
 
 const casas = (n: number): string => `${n} ${n === 1 ? 'casa' : 'casas'}`
 const quien = (c: Cuenta): Trozo => (c === 'banco' ? 'el banco' : c === 'pozo' ? 'el pozo' : { jugador: c })

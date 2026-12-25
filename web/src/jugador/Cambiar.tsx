@@ -1,14 +1,17 @@
 import { useState } from 'preact/hooks'
 import { economia, grupoConstruido, interes, propiedad, propiedadesDe, revisarTrato, titulo, type Lote, type Opcion, type Trato, type Vista } from '@soles/motor'
 import { Anfitrion } from '../comun/Anfitrion.tsx'
-import { Billete } from '../comun/Cartas.tsx'
+import { Billete, CartaMazo, Titulo } from '../comun/Cartas.tsx'
 import type { Asiento, MesaCelular } from '../comun/contrato.ts'
-import { soles } from '../comun/catalogo.ts'
+import { colorDe, soles } from '../comun/catalogo.ts'
+import { FlechasCambio } from '../comun/FlechasCambio.tsx'
+import { decirLote } from '../comun/narrar.ts'
+import { Retrato } from '../comun/Retrato.tsx'
 import { Icono } from './iconos.tsx'
 import { Disco, Escena, foto, Tacos, tono } from './piezas.tsx'
 import { BORRADOR, VACIO, type Borrador } from './borrador.ts'
 import type { PropsEscena } from './Escenas.tsx'
-import { avance, costoDe, gruposQueCierra, igualar, oportunidades, valorCarta, valorLote, type Oportunidad } from './cuentas.ts'
+import { avance, billetesDe, costoDe, gruposQueCierra, igualar, oportunidades, valorCarta, valorLote, type Oportunidad } from './cuentas.ts'
 import { cobraHoy, contar, lugar, nombreDe, opcion, serieDe, unir } from './util.ts'
 
 const saldo = (v: Vista, id: string) => v.jugadores.find(j => j.id === id)?.efectivo ?? 0
@@ -17,8 +20,9 @@ const cargo = (v: Vista, l: Lote) => l.casillas.reduce((t, c) => t + (titulo(v, 
 const piezasDe = (l: Lote) => l.casillas.length + Number(l.dinero > 0) + Number(l.salvoconductos > 0)
 const vacio = (l: Lote) => !l.dinero && !l.casillas.length && !l.salvoconductos
 
-/** El billete más grande que cabe en la suma. */
-const billeteDe = (n: number) => [200, 100, 50, 20].find(b => b <= n) ?? 10
+/** La ficha entera sobre el color de su dueño, igual que en la pantalla grande. */
+const Ficha = ({ a }: { a: Asiento | undefined }) => <span class="ficha-color" style={tono(a)}>{a && <Retrato ficha={a.ficha} acabado={a.acabado} color={a.color} nombre={a.nombre} />}</span>
+const flechas = (a: Asiento | undefined, b: Asiento | undefined) => <FlechasCambio de={colorDe(a?.color ?? '').hex} para={colorDe(b?.color ?? '').hex} />
 
 /** Una carta sobre la mesa de cambio: su foto, su grupo y su precio. */
 function Prenda({ id, vista, alTocar }: { id: number; vista: Vista; alTocar?: () => void }) {
@@ -28,24 +32,31 @@ function Prenda({ id, vista, alTocar }: { id: number; vista: Vista; alTocar?: ()
   return alTocar ? <button type="button" {...props} aria-label={`Quitar ${lugar(id)}`} onClick={e => { e.stopPropagation(); alTocar() }}>{cuerpo}</button> : <div {...props}>{cuerpo}</div>
 }
 
-/** Un lado de la mesa: todo lo que se entrega y cuánto suma. */
-function Lado({ rotulo, lote, vista, clase = '', vacia, quitar, alTocar }: {
-  rotulo: string; lote: Lote; vista: Vista; clase?: string; vacia: string
+/** Un lado de la mesa: de quién es, cuánto suma y todo lo que entrega. Una sola cosa se ve como la carta o los billetes de verdad. */
+function Lado({ rotulo, quien, lote, vista, clase = '', vacia, quitar, alTocar }: {
+  rotulo: string; quien: Asiento | undefined; lote: Lote; vista: Vista; clase?: string; vacia: string
   /** Solo al armar: recibe el lado sin lo que se tocó. */
   quitar?: (l: Lote) => void; alTocar?: () => void
 }) {
-  const total = valorLote(vista, lote)
+  const total = valorLote(vista, lote), sola = !quitar && piezasDe(lote) === 1
   const quita = (l: Partial<Lote>) => quitar && ((e: Event) => { e.stopPropagation(); quitar({ ...lote, ...l }) })
   const Pieza = quitar ? 'button' : 'div'
+  const salir = `Salir libre${lote.salvoconductos > 1 ? ` × ${lote.salvoconductos}` : ''}`
+  const carta = vista.jugadores.find(j => j.id === quien?.id)?.salvoconductos[0]
   return (
     <section class={`lado-mesa ${clase}`} onClick={alTocar}>
-      <h2>{rotulo}<strong key={total}>{soles(total)}</strong></h2>
-      <div class="lado-cosas">
-        {lote.dinero > 0 && <Pieza class="prenda de-plata" {...(quitar ? { type: 'button' as const, 'aria-label': 'Quitar el dinero' } : {})} onClick={quita({ dinero: 0 })}><Billete valor={billeteDe(lote.dinero)} chico /><span><b>Dinero</b><strong>{soles(lote.dinero)}</strong></span>{quitar && <Icono nombre="cerrar" tam={16} />}</Pieza>}
+      <header><Ficha a={quien} /><h2>{rotulo}<strong key={total}>{soles(total)}</strong></h2></header>
+      {sola ? <figure class="lado-sola">
+        {lote.dinero > 0 && <span class="fajo-mesa">{billetesDe(lote.dinero).map((b, i) => <Billete key={i} valor={b} />)}</span>}
+        {lote.casillas.map(c => <span key={c} class={titulo(vista, c).hipotecada ? 'hipotecada' : ''}><Titulo id={c} /></span>)}
+        {lote.salvoconductos > 0 && (carta ? <span><CartaMazo id={carta} /></span> : <Icono nombre="llave" tam={48} />)}
+        <figcaption><b>{lote.dinero > 0 ? 'Dinero' : lote.casillas.length ? lugar(lote.casillas[0]!) : salir}</b>{lote.casillas.map(c => <small key={c}>{titulo(vista, c).hipotecada ? 'Hipotecada' : costoDe(vista, c)}</small>)}</figcaption>
+      </figure> : <div class="lado-cosas">
+        {lote.dinero > 0 && <Pieza class="prenda de-plata" {...(quitar ? { type: 'button' as const, 'aria-label': 'Quitar el dinero' } : {})} onClick={quita({ dinero: 0 })}><Billete valor={billetesDe(lote.dinero)[0]!} chico /><span><b>Dinero</b><strong>{soles(lote.dinero)}</strong></span>{quitar && <Icono nombre="cerrar" tam={16} />}</Pieza>}
         {lote.casillas.map(c => <Prenda key={c} id={c} vista={vista} {...(quitar ? { alTocar: () => quitar({ ...lote, casillas: lote.casillas.filter(x => x !== c) }) } : {})} />)}
-        {lote.salvoconductos > 0 && <Pieza class="prenda de-llave" {...(quitar ? { type: 'button' as const, 'aria-label': 'Quitar una carta Salir libre' } : {})} onClick={quita({ salvoconductos: lote.salvoconductos - 1 })}><Icono nombre="llave" tam={26} /><span><b>Salir libre{lote.salvoconductos > 1 ? ` × ${lote.salvoconductos}` : ''}</b><strong>{soles(economia.fianza * lote.salvoconductos)}</strong></span>{quitar && <Icono nombre="cerrar" tam={16} />}</Pieza>}
+        {lote.salvoconductos > 0 && <Pieza class="prenda de-llave" {...(quitar ? { type: 'button' as const, 'aria-label': 'Quitar una carta Salir libre' } : {})} onClick={quita({ salvoconductos: lote.salvoconductos - 1 })}><Icono nombre="llave" tam={26} /><span><b>{salir}</b><strong>{soles(economia.fianza * lote.salvoconductos)}</strong></span>{quitar && <Icono nombre="cerrar" tam={16} />}</Pieza>}
         {vacio(lote) && <p class="lado-vacio">{vacia}</p>}
-      </div>
+      </div>}
     </section>
   )
 }
@@ -76,7 +87,7 @@ export function TratoLlegado({ mesa, vista, opciones, yo, asientos, jugar, alVol
   const mio = trato.de === yo
   const otro = mio ? trato.para : trato.de
   const [doy, recibo] = mio ? [trato.doy, trato.recibo] : [trato.recibo, trato.doy]
-  const a = asientos.find(x => x.id === otro)
+  const a = asientos.find(x => x.id === otro), mia = asientos.find(x => x.id === yo)
   const nombre = nombreDe(vista, otro, yo)
   const pago = cargo(vista, recibo)
   const queda = saldo(vista, yo) - doy.dinero + recibo.dinero - pago
@@ -91,12 +102,12 @@ export function TratoLlegado({ mesa, vista, opciones, yo, asientos, jugar, alVol
       </div>}
       {retirar && <button class="boton contorno" type="button" disabled={enviando} onClick={() => jugar(retirar)}>Retirar mi oferta</button>}
     </>}
-      alLado={<div class="trato-quien"><Disco a={a} tam={56} /><Balanza vista={vista} doy={doy} recibo={recibo} /></div>}>
+      alLado={<Balanza vista={vista} doy={doy} recibo={recibo} />}>
       <Consecuencias vista={vista} doy={doy} recibo={recibo} yo={yo} otro={otro} nombre={nombre} />
       <div class={`mesa-cambio${Math.max(piezasDe(doy), piezasDe(recibo)) > 2 ? ' muchas' : ''}`}>
-        <Lado rotulo="Das" lote={doy} vista={vista} vacia="Nada" />
-        <Lado rotulo="Recibes" lote={recibo} vista={vista} vacia="Nada" clase="recibe" />
-        <span class="mesa-giro" aria-hidden="true"><Icono nombre="tratos" tam={26} /></span>
+        <Lado rotulo="Das" quien={mia} lote={doy} vista={vista} vacia="Nada" />
+        {flechas(mia, a)}
+        <Lado rotulo="Recibes" quien={a} lote={recibo} vista={vista} vacia="Nada" clase="recibe" />
       </div>
       <p class="trato-final"><span>Tu dinero</span><s>{soles(saldo(vista, yo))}</s><Icono nombre="flecha" tam={18} /><b>{soles(queda)}</b>{pago > 0 && <small>Incluye {soles(pago)} al banco por recibir cartas hipotecadas.</small>}</p>
     </Escena>
@@ -116,10 +127,24 @@ function Idea({ o, vista, yo, asientos, alTocar }: { o: Oportunidad; vista: Vist
     <span class="idea-fotos">{o.cartas.slice(0, 2).map(c => <img key={c} src={foto(c, true)} alt="" />)}</span>
     <span class="idea-que"><b>{unir(o.cartas.map(lugar))}</b><small class={o.faltan ? '' : 'completa'}>{o.faltan ? `Te ${o.faltan === 1 ? 'faltaría' : 'faltarían'} ${o.faltan} más de ${o.serie.nombre}` : `Completas ${o.serie.nombre}`}</small></span>
     <strong>{soles(o.cartas.reduce((s, c) => s + valorCarta(vista, c), 0))}{costo && <small>{costo}</small>}</strong>
-    <span class="idea-de"><Disco a={asientos.find(a => a.id === o.de)} tam={26} />{o.cartas.length === 1 ? 'La' : 'Las'} tiene {nombreDe(vista, o.de, yo)}{alTocar && <i>Proponer<Icono nombre="flecha" tam={16} /></i>}</span>
+    <span class="idea-de"><Disco a={asientos.find(a => a.id === o.de)} tam={26} />{o.cartas.length === 1 ? 'La' : 'Las'} tiene {nombreDe(vista, o.de, yo)}{alTocar && <i>Proponer</i>}</span>
   </>
   const props = { class: 'idea', style: { '--g': o.serie.color } }
   return <li>{alTocar ? <button type="button" {...props} onClick={alTocar}>{cuerpo}</button> : <div {...props}>{cuerpo}</div>}</li>
+}
+
+/** Un trato en el que participo mientras los dados siguen: quien lo mandó puede retirarlo; quien lo recibió lo verá al terminar de jugar. */
+export function CambioEnEspera({ trato, yo, vista, asientos, opciones, enviando, jugar }: { trato: Trato; yo: string; vista: Vista; asientos: Asiento[]; opciones: Opcion[]; enviando: boolean; jugar: PropsEscena['jugar'] }) {
+  const mio = trato.de === yo, otro = mio ? trato.para : trato.de, nombre = nombreDe(vista, otro, yo)
+  const retirar = opcion(opciones, 'retirarTrato')
+  const [doy, recibo] = mio ? [trato.doy, trato.recibo] : [trato.recibo, trato.doy]
+  return (
+    <section class="en-espera">
+      <Ficha a={asientos.find(a => a.id === otro)} />
+      <p><b>{mio ? `${nombre} está viendo tu cambio` : `${nombre} te propone un cambio`}</b><small>{mio ? `Das ${decirLote(doy)} por ${decirLote(recibo)}` : 'Juega con calma: lo verás al terminar tu jugada'}</small></p>
+      {retirar && <button type="button" class="boton oscuro" disabled={enviando} onClick={() => void jugar(retirar)}>Retirar</button>}
+    </section>
+  )
 }
 
 /** La pestaña: los cambios que más te acercan a un grupo y con quién quieres tratar. Lo que quedó a medias se retoma al tocarlo. */
@@ -147,7 +172,7 @@ export function Cambiar({ vista, opciones, yo, asientos, borrador, setBorrador }
         <ul>{destinos.map(id => {
           const c = contar(vista, id), sigue = id === con && aMedias
           return <li key={id}><button type="button" class={sigue ? 'sigue' : ''} style={tono(asientos.find(a => a.id === id))} onClick={() => setBorrador(id === con ? { ...borrador, abierto: true } : { ...BORRADOR, con: id, abierto: true })}>
-            <Disco a={asientos.find(a => a.id === id)} tam={52} />
+            <Ficha a={asientos.find(a => a.id === id)} />
             <span><b>{nombreDe(vista, id, yo)}</b><small>{sigue ? 'Seguir armando el trato' : c.terrenos === 1 ? '1 carta' : `${c.terrenos} cartas`}</small></span>
             <strong>{soles(saldo(vista, id))}</strong>
             <Tacos vista={vista} de={id} />
@@ -161,7 +186,7 @@ export function Cambiar({ vista, opciones, yo, asientos, borrador, setBorrador }
 /** Armar un trato: la mesa con lo que das y recibes, el dinero que lo empareja y las cartas de cada uno. */
 export function ArmarTrato({ mesa, vista, yo, asientos, borrador, setBorrador, jugar }: PropsCambiar & { mesa: MesaCelular; jugar: PropsEscena['jugar'] }) {
   const { doy, recibo, contra } = borrador
-  const con = borrador.con!
+  const con = borrador.con!, mia = asientos.find(a => a.id === yo), otra = asientos.find(a => a.id === con)
   const [lado, setLado] = useState<'doy' | 'recibo'>(propiedadesDe(vista, con).length ? 'recibo' : 'doy')
   const [enPlata, setEnPlata] = useState(false)
   const [paga, setPaga] = useState<'doy' | 'recibo'>(recibo.dinero > 0 ? 'recibo' : 'doy')
@@ -194,7 +219,7 @@ export function ArmarTrato({ mesa, vista, yo, asientos, borrador, setBorrador, j
     void jugar(contra !== null ? { tipo: 'contraofertar', trato: contra, doy, recibo } : { tipo: 'proponerTrato', para: con, doy, recibo }).then(ok => { if (ok) setBorrador(BORRADOR) })
   }
   return (
-    <Escena titulo={contra !== null ? `Contraoferta a ${nombre}` : `Cambias con ${nombre}`} clase="cambiar" mesa={mesa} saldo={soles(saldo(vista, yo) - doy.dinero + recibo.dinero - cargo(vista, recibo))} estilo={tono(asientos.find(a => a.id === con))}
+    <Escena titulo={contra !== null ? `Contraoferta a ${nombre}` : `Cambias con ${nombre}`} clase="cambiar" mesa={mesa} saldo={soles(saldo(vista, yo) - doy.dinero + recibo.dinero - cargo(vista, recibo))} estilo={tono(otra)}
       alVolver={() => setBorrador(contra !== null ? BORRADOR : { ...borrador, abierto: false })} pie={<>
         {empezado && !error && <div class="cuadre">
           <Balanza vista={vista} doy={doy} recibo={recibo} />
@@ -205,9 +230,9 @@ export function ArmarTrato({ mesa, vista, yo, asientos, borrador, setBorrador, j
       </>}
       alLado={<>
         <div class="mesa-cambio armando">
-          <Lado rotulo="Das" lote={doy} vista={vista} clase={!enPlata && lado === 'doy' ? 'activa' : ''} vacia="Toca una carta tuya o pon dinero" quitar={l => poner('doy', l)} alTocar={() => elegir('doy')} />
-          <Lado rotulo="Recibes" lote={recibo} vista={vista} clase={`recibe${!enPlata && lado === 'recibo' ? ' activa' : ''}`} vacia={`Toca una carta de ${nombre} o pide dinero`} quitar={l => poner('recibo', l)} alTocar={() => elegir('recibo')} />
-          <span class="mesa-giro" aria-hidden="true"><Icono nombre="tratos" tam={22} /></span>
+          <Lado rotulo="Das" quien={mia} lote={doy} vista={vista} clase={!enPlata && lado === 'doy' ? 'activa' : ''} vacia="Toca una carta tuya o pon dinero" quitar={l => poner('doy', l)} alTocar={() => elegir('doy')} />
+          {flechas(mia, otra)}
+          <Lado rotulo="Recibes" quien={otra} lote={recibo} vista={vista} clase={`recibe${!enPlata && lado === 'recibo' ? ' activa' : ''}`} vacia={`Toca una carta de ${nombre} o pide dinero`} quitar={l => poner('recibo', l)} alTocar={() => elegir('recibo')} />
         </div>
         <Consecuencias vista={vista} doy={doy} recibo={recibo} yo={yo} otro={con} nombre={nombre} />
       </>}>
@@ -233,7 +258,7 @@ export function ArmarTrato({ mesa, vista, yo, asientos, borrador, setBorrador, j
         </section> : <div class="escoger">
           {sueltas.map(({ p, fija, a }) => <button key={p.id} type="button" class={`escoge${titulo(vista, p.id).hipotecada ? ' hipotecada' : ''}`} style={{ '--g': a.serie.color }} disabled={fija} onClick={() => poner(lado, { ...actual, casillas: [...actual.casillas, p.id] })}>
             <img src={foto(p.id, true)} alt="" />
-            <span><b>{p.nombre}</b><strong>{soles(valorCarta(vista, p.id))}</strong><small class={a.completa && !fija ? 'completa' : ''}>{fija ? 'Tiene casas en el grupo' : titulo(vista, p.id).hipotecada ? 'Hipotecada' : a.completa ? `Completa ${a.serie.nombre}` : `Cobra ${cobraHoy(vista, p.id)}`}</small>{costoDe(vista, p.id) && <small>{costoDe(vista, p.id)}</small>}</span>
+            <span><b>{p.nombre}</b><strong>{soles(valorCarta(vista, p.id))}</strong>{a.completa && !fija && <small class="completa">Completa {a.serie.nombre}</small>}<small>{fija ? 'Tiene casas en el grupo' : titulo(vista, p.id).hipotecada ? 'Hipotecada' : costoDe(vista, p.id) || `Cobra ${cobraHoy(vista, p.id)}`}</small></span>
           </button>)}
           {salvos > 0 && <button type="button" class="escoge de-llave" onClick={() => poner(lado, { ...actual, salvoconductos: actual.salvoconductos + 1 })}><Icono nombre="llave" tam={26} /><span><b>Salir libre{salvos > 1 ? ` × ${salvos}` : ''}</b><strong>{soles(economia.fianza)}</strong></span></button>}
           {!sueltas.length && salvos <= 0 && <p class="nota">{actual.casillas.length ? 'Ya están todas en la mesa.' : lado === 'doy' ? 'No tienes cartas. Puedes ofrecer dinero.' : `${nombre} no tiene cartas todavía.`}</p>}
