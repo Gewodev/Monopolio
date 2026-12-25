@@ -93,7 +93,7 @@ export function escenaSvg(id: string, mazo: 'chasqui' | 'feria'): string {
   const dos = e.quien === 'pareja'
   const [vx, vy, vw, vh] = dos ? [-40, 20, 1100, 735] : [-25, 20, 650, 735]
   const k = e.k ?? 0.62
-  return `<svg class="escena" viewBox="0 0 350 500" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${rayos(t)}${fondo}
+  return `<svg class="carta-dibujo" viewBox="0 0 350 500" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${rayos(t)}${fondo}
     ${huancaSvg(e.pose, { quien: e.quien, vista: `${vx} ${vy} ${vw} ${vh}` }).replace('<svg ', `<svg x="${e.x ?? -18}" y="${e.y ?? 62}" width="${vw * k}" height="${vh * k}" overflow="visible" `)}${e.frente}</svg>`
 }
 
