@@ -1,12 +1,10 @@
 import qrcode from 'qrcode-generator'
 import type { JSX } from 'preact'
 
-const TINTA = '#14213a'
-/** Sombrero del Chuto en un lienzo de 100 × 100, para el centro del código. */
-const SOMBRERO = `<path d="M24 58C20 26 32 14 50 14S80 26 76 58z" fill="#2a2940"/><path d="M23 54C40 62 60 62 77 54L76 46C60 53 40 53 24 46z" fill="#e5323f"/><path d="M24 47C40 54 60 54 76 47V41C60 48 40 48 24 41z" fill="#ffc42e"/><path d="M24 42C40 49 60 49 76 42V37C60 43 40 43 24 37z" fill="#18b5b0"/><path d="M4 60C4 52 14 51 24 53C40 59 60 59 76 53C86 51 96 52 96 60C96 70 74 74 50 74S4 70 4 60z" fill="#2a2940"/>`
+const TINTA = '#161320'
 
 /**
- * Código QR limpio: módulos de punta redonda, ojos de esquina suaves y el sombrero al centro.
+ * Código QR limpio: módulos de punta redonda, ojos de esquina suaves y el rombo del logo al centro.
  * Usa corrección alta (30 %), margen claro completo y contraste máximo para que cualquier cámara lo lea al vuelo.
  */
 export function Qr({ texto, titulo }: { texto: string; titulo: string }) {
@@ -38,8 +36,7 @@ export function Qr({ texto, titulo }: { texto: string; titulo: string }) {
       <rect x="-4" y="-4" width={n + 8} height={n + 8} rx="3" fill="#fff" />
       <path d={d} fill={TINTA} />
       {ojo(0, 0)}{ojo(n - 7, 0)}{ojo(0, n - 7)}
-      <rect x={m - lado / 2} y={m - lado / 2} width={lado} height={lado} rx={lado * 0.26} fill="#ffc42e" />
-      <g transform={`translate(${m - lado * 0.44} ${m - lado * 0.4}) scale(${(lado * 0.88) / 100})`} dangerouslySetInnerHTML={{ __html: SOMBRERO }} />
+      <g transform={`translate(${m - lado / 2} ${m - lado / 2}) scale(${lado / 100})`}><path d="M50 0L100 50 50 100 0 50z" fill="#ffd21f" /><path d="M50 24L76 50 50 76 24 50z" fill={TINTA} /><path d="M50 38L62 50 50 62 38 50z" fill="#d81464" /></g>
     </svg>
   )
 }

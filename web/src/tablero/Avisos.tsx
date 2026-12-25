@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks'
 import { casillas, cima, economia, propiedad, type Estado, type Lote } from '@soles/motor'
 import { colorDe, soles } from '../comun/catalogo.ts'
-import { Chuto } from '../comun/Chuto.tsx'
+import { Anfitrion } from '../comun/Anfitrion.tsx'
 import type { MesaTablero } from '../comun/contrato.ts'
 import { Retrato } from '../comun/Retrato.tsx'
 
@@ -47,7 +47,7 @@ export function Avisos({ mesa, estado }: { mesa: MesaTablero; estado: Estado }) 
       const alcanza = turno.efectivo >= precio
       aviso = (
         <>
-          <Chuto pose={alcanza ? 'piensa' : 'pobre'} clase="aviso-chuto" />
+          <Anfitrion pose={alcanza ? 'piensa' : 'pobre'} clase="aviso-chuto" />
           <div class="compra">
             <p><Nombre id={turno.id} /> {alcanza ? 'está decidiendo…' : `tiene ${soles(turno.efectivo)}: no le alcanza`}</p>
             <ul>
@@ -62,7 +62,7 @@ export function Avisos({ mesa, estado }: { mesa: MesaTablero; estado: Estado }) 
     }
     case 'subasta': aviso = (
       <>
-        <Chuto pose="remate" clase="aviso-chuto" />
+        <Anfitrion pose="remate" clase="aviso-chuto" />
         <div class="remate">
           <span>{f.objeto.clase === 'propiedad' ? casillas[f.objeto.casilla]!.nombre : f.objeto.clase === 'casa' ? 'La última casa' : 'El último hotel'}</span>
           <output key={f.puja}>{f.lider ? soles(f.puja) : `Desde ${soles(economia.subastaMinima)}`}</output>
@@ -70,7 +70,7 @@ export function Avisos({ mesa, estado }: { mesa: MesaTablero; estado: Estado }) 
         </div>
       </>
     ); break
-    case 'deuda': aviso = <><Chuto pose="pobre" clase="aviso-chuto" /><p><Nombre id={f.deudor} /> debe <b>{soles(f.partes.reduce((s, p) => s + p.monto, 0))}</b> {f.partes.length === 1 && quien(f.partes[0]!.a) ? <>a <Nombre id={f.partes[0]!.a} /></> : f.partes.length > 1 ? 'a los demás' : 'al banco'} y está reuniendo el dinero</p></>; break
+    case 'deuda': aviso = <><Anfitrion pose="pobre" clase="aviso-chuto" /><p><Nombre id={f.deudor} /> debe <b>{soles(f.partes.reduce((s, p) => s + p.monto, 0))}</b> {f.partes.length === 1 && quien(f.partes[0]!.a) ? <>a <Nombre id={f.partes[0]!.a} /></> : f.partes.length > 1 ? 'a los demás' : 'al banco'} y está reuniendo el dinero</p></>; break
     case 'trato': aviso = (
       <div class="oferta">
         <div><Cara id={f.de} /><p><Nombre id={f.de} /> da</p><b>{lote(f.doy) || 'Nada'}</b></div>
@@ -78,7 +78,7 @@ export function Avisos({ mesa, estado }: { mesa: MesaTablero; estado: Estado }) 
         <div><Cara id={f.para} /><p><Nombre id={f.para} /> da</p><b>{lote(f.recibo) || 'Nada'}</b></div>
       </div>
     ); break
-    case 'colocar': aviso = <><Chuto pose="obra" clase="aviso-chuto" /><p><Nombre id={f.jugador} /> elige dónde poner su {f.clase}</p></>; break
+    case 'colocar': aviso = <><Anfitrion pose="obra" clase="aviso-chuto" /><p><Nombre id={f.jugador} /> elige dónde poner su {f.clase}</p></>; break
   }
   const quedan = limites.decision === null || animando ? null : Math.max(0, Math.ceil((limites.decision - ahora) / 1000))
   const resto = limites.partida === null ? null : Math.max(0, Math.ceil((limites.partida - ahora) / 60_000))

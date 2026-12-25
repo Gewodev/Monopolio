@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks'
 import { soles } from '../comun/catalogo.ts'
-import { Chuto } from '../comun/Chuto.tsx'
+import { Anfitrion } from '../comun/Anfitrion.tsx'
 
 const BILLETES = [200, 100, 50, 20, 10] as const
 const MONEDAS = [5, 2, 1] as const
@@ -39,7 +39,7 @@ export function Dinero({ efectivo }: { efectivo: number }) {
   const cuentas = desglosar(efectivo)
   const hay = BILLETES.filter(v => cuentas.get(v))
   const sueltas = MONEDAS.filter(v => cuentas.get(v))
-  if (efectivo <= 0) return <div class="pestana dinero sin-plata"><Chuto pose="pobre" /><h2>Sin un sol</h2><p>Vende casas o hipoteca un terreno para tener efectivo.</p></div>
+  if (efectivo <= 0) return <div class="pestana dinero sin-plata"><Anfitrion pose="pobre" /><h2>Sin un sol</h2><p>Vende casas o hipoteca un terreno para tener efectivo.</p></div>
   return (
     <div class="pestana dinero">
       <header class="billetera-total"><span>Tu efectivo</span><b>{soles(efectivo)}</b></header>

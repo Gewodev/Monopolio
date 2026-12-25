@@ -2,11 +2,11 @@
 .inicio { position: relative; min-height: 100dvh; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); align-items: center; padding: var(--e6) clamp(20px, 6vw, 6rem) 150px; background: var(--turquesa); }
 .inicio::before { content: ''; position: absolute; right: -14vmax; top: 50%; width: 74vmax; aspect-ratio: 1; translate: 0 -50%; border-radius: 50%; background: #35bdb8; }
 .portada { position: relative; z-index: 1; display: grid; gap: var(--e5); justify-items: start; }
-.portada .logo { --logo: clamp(3.4rem, 8vw, 7rem); }
+.portada .logo { --logo: clamp(3.2rem, 7.2vw, 6.4rem); }
 .lema { max-width: 25ch; font-size: clamp(1.25rem, 2.1vw, 1.75rem); font-weight: 650; line-height: 1.25; }
 .acciones { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e4); }
 .acciones-enlaces { flex-basis: 100%; display: flex; gap: var(--e5); }
-.portada-chuto { position: relative; z-index: 1; justify-self: center; width: min(41vw, 56dvh); }
+.portada-chuto { position: relative; z-index: 1; justify-self: center; width: min(43vw, 88dvh); }
 .portada-fichas { position: absolute; inset: auto 0 0; display: flex; justify-content: center; gap: clamp(4px, 1.6vw, 1.625rem); padding: 14px 20px; background: #0a6d70; }
 .portada-fichas li { flex: 0 1 112px; margin-top: -46px; animation: sube 520ms calc(var(--i) * 55ms) var(--salir) backwards; }
 .portada-fichas img { width: 100%; aspect-ratio: 1; object-fit: contain; }
@@ -91,8 +91,8 @@
   .inicio { grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: center; gap: var(--e4); padding: var(--e5) var(--e5) 118px; text-align: center; }
   .inicio::before { right: 50%; top: 30%; translate: 50% -50%; width: 132vw; }
   .portada { justify-items: center; }
-  .portada .logo { --logo: clamp(3rem, 15.2vw, 7.4rem); }
-  .portada-chuto { order: -1; width: min(58vw, 34dvh); }
+  .portada .logo { --logo: clamp(2.4rem, 12.6vw, 7.4rem); }
+  .portada-chuto { order: -1; width: min(88vw, 52dvh); }
   .acciones, .acciones-enlaces { justify-content: center; }
   .portada-fichas li:nth-child(n + 6) { display: none; }
   .sala { grid-template: 'marca' auto 'invita' auto 'reparto' 1fr / minmax(0, 1fr); background: rgb(9 16 36 / 0.62); }
