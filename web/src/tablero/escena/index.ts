@@ -8,7 +8,7 @@ import type { Animador, Asiento, Gesto } from '../../comun/contrato.ts'
 import { animarEventos } from './animaciones.ts'
 import { ultimaLlegada, type Anuncio, type Trozo } from './anuncios.ts'
 import { crearEntorno } from './entorno.ts'
-import { ponerEstado } from './estado.ts'
+import { despejar, ponerEstado } from './estado.ts'
 import { exponer, poseCompra, tomaCompra, tomaDeFase, tomaGeneral } from './camara.ts'
 import { construirMundo, enCasilla, etiquetaSprite, ubicar, Y_MAPA, Y_SUPERFICIE, type Mundo } from './mundo.ts'
 import { crearSonido, type OpcionesSonido, type Sonido } from './sonido.ts'
@@ -416,6 +416,7 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
       if (estaba) tomaGeneral(m, 500)
       return
     }
+    if (!estaba && ultimoEstado) { despejar(m); ultimoEstado = null }
     const ids = exhibidos.map(a => a.id)
     for (const id of [...m.fichas.mapa.keys()]) if (!ids.includes(id)) { m.fichas.quitar(id); rotulos.get(id)?.removeFromParent(); rotulos.delete(id) }
     exhibidos.forEach((a, k) => {
@@ -444,7 +445,7 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
         for (let i = 0; i < 14; i++) m.polvo.emitir(new Vector3(x, 0.25, z), new Vector3((Math.random() - 0.5) * 2.4, 0.5 + Math.random(), (Math.random() - 0.5) * 2.4), 0.7, 1.3)
       }).then(() => { rotulo.visible = true })
     })
-    Object.assign(m.toma, { punto: new Vector3(0, 0, 0), zoom: (camara.aspect > 1 ? 0.62 : 0.8) + Math.max(0, exhibidos.length - 3) * 0.045 * Math.max(1, 1.6 / camara.aspect), theta: 0.98, dx: camara.aspect > 1 ? 0.15 : 0, dy: camara.aspect > 1 ? 0.01 : 0.1, sigue: null, rapidez: 700, luz: 1, orbita: 0.06 })
+    Object.assign(m.toma, { punto: new Vector3(0, 0, 0), zoom: (camara.aspect > 1 ? 0.62 : 0.8) + Math.max(0, exhibidos.length - 3) * 0.045 * Math.max(1, 1.6 / camara.aspect), theta: 0.98, dx: camara.aspect > 1 ? 0.15 : 0, dy: camara.aspect > 1 ? 0.01 : 0.1, sigue: null, rapidez: 700, luz: 1, orbita: 0.06, niebla: 0 })
   }
 
   let cola: Promise<void> = Promise.resolve()

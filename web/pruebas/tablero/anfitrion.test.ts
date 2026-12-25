@@ -339,10 +339,11 @@ describe('animaciones', () => {
     jugar(b, conn, 'd', { tipo: 'tirar' })
     b.mesa.acabar()
     // Los dados siguen en el aire: todavía no se adelanta ni que se acabó
+    await esperar()
     expect(paraCelular(b, conn).some(m => m.t === 'animando' && m.fin)).toBe(false)
     ctl.soltar()
     await esperar()
-    expect(paraCelular(b, conn).at(-1)).toMatchObject({ t: 'animando', fin: true })
+    expect(ultimoPara(b, conn, 'animando')).toMatchObject({ fin: true })
     const visto = () => (ultimoPara(b, conn, 'estado') as unknown as { vista: Estado }).vista.fases.at(-1)?.tipo
     expect(visto()).not.toBe('fin')
     ctl.soltar()

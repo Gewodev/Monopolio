@@ -104,6 +104,20 @@ export function ponerEstado(m: Mundo, e: Estado, asientos: Asiento[]): void {
   m.polvo.limpiar()
 }
 
+/** Mesa limpia para la sala: se guarda el podio y se va lo que dejó la partida anterior. */
+export function despejar(m: Mundo): void {
+  m.podio.soltar()
+  m.confeti.limpiar()
+  for (const g of Object.values(m.mazos)) g.visible = true
+  for (let c = 0; c < 36; c++) m.tinte(c, 1)
+  m.dados.forEach(d => { d.visible = true })
+  m.rejas.visible = m.tarima.visible = m.anillo.visible = false
+  m.construcciones = []
+  m.marcasEstado.clear()
+  m.escribirMarcas()
+  m.escribirConstrucciones()
+}
+
 /** Los tres primeros sobre el podio, en el centro del mapa. Con `arriba` en falso los bloques esperan bajo el piso. */
 export function subirAlPodio(m: Mundo, f: Pick<FaseFin, 'ganadores' | 'clasificacion'>, asientos: Asiento[], arriba = true): void {
   const lista = escalones(f)

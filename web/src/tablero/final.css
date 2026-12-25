@@ -37,7 +37,7 @@
 .final tbody tr { border-top: 1px solid var(--linea); animation: sube-aviso 420ms calc(300ms + var(--i) * 70ms) var(--salir) backwards; } .final tbody th { width: 1.6em; text-align: center; font: 900 1.15rem/1 var(--titulo); } .final tbody td:nth-child(2) { width: 100%; max-width: 0; text-align: left; } .final tbody td:nth-child(2) > * { display: inline-grid; vertical-align: middle; } .final td .retrato { width: clamp(32px, 5.4dvh, 3.2rem); aspect-ratio: 1; margin-right: 10px; } .final td:nth-child(2) > span:last-child { display: inline-block; max-width: calc(100% - clamp(32px, 5.4dvh, 3.2rem) - 12px); overflow: hidden; text-overflow: ellipsis; }
 .final tbody td:last-child { font: 800 1.12rem/1.2 var(--titulo); } .final tr.gana { background: var(--dinero); color: var(--tinta); } .final tr.gana + tr { border-top-color: transparent; } .final tr.gana > :first-child { border-radius: 12px 0 0 12px; } .final tr.gana > :last-child { border-radius: 0 12px 12px 0; } .final .fuera { color: var(--claro-2); }
 .final.llena { gap: 10px; } .final.llena th, .final.llena td { padding-block: 3px; } .final.llena td .retrato { width: 30px; }
-.final .boton { justify-self: stretch; }
+.final .boton { position: sticky; bottom: 0; justify-self: stretch; }
 
 @media (max-width: 1100px) and (orientation: landscape) { .final { width: 45vw; right: 14px; padding: 14px 16px; font-size: 0.9rem; } .final-partes dd { font-size: 1.05rem; } .final th, .final td { padding-inline: 4px; } }
 @media (max-width: 1100px) { .final .parte { display: none; } }
