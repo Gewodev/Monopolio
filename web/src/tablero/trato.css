@@ -41,7 +41,7 @@
 }
 
 /* ── Dos negocian mientras otro tiene el turno. A los lados del tablero solo hay mesa: ahí no tapa casillas, dados ni ficha */
-.trato-aparte { position: absolute; z-index: 3; top: calc(max(14px, env(safe-area-inset-top)) + 48px); left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 12px; width: max-content; padding: 7px 16px 7px 9px; border-radius: var(--r-m); background: var(--noche-2); color: var(--claro); font-weight: 700; font-size: 1rem; line-height: 1.25; animation: llega-idea 320ms var(--salir); }
+.trato-aparte { position: absolute; z-index: 3; top: calc(max(14px, env(safe-area-inset-top)) + 48px); left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100vw - 24px); padding: 7px 16px 7px 9px; border-radius: var(--r-m); background: var(--noche-2); color: var(--claro); font-weight: 700; font-size: 1rem; line-height: 1.25; animation: llega-idea 320ms var(--salir); }
 .trato-aparte > span { flex: none; display: flex; align-items: center; gap: 6px; } .trato-aparte .disco { --disco: 40px; } .trato-aparte p { max-width: 24ch; }
 @media (orientation: landscape) { .trato-aparte { top: max(20px, env(safe-area-inset-top)); left: var(--seguro); translate: none; flex-wrap: wrap; gap: 6px 10px; max-width: 17.6vw; padding: 9px 12px; } }
 @media (orientation: landscape) and (max-aspect-ratio: 3/2) { .trato-aparte { top: 50%; max-width: 10.5rem; } }
