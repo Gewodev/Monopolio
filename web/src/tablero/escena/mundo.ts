@@ -278,6 +278,10 @@ export interface Mundo {
   alFrente: (si: boolean) => void
   /** Lo que la interfaz debe decir en grande; `null` lo retira. */
   anunciar: (a: Anuncio | null) => void
+  /** La cámara va de cerca (o deja de ir). */
+  acercar: (si: boolean) => void
+  /** Un pago salió de una cuenta (negativo) o llegó (positivo). */
+  pagado: (id: string, cambio: number) => void
   /** La línea de relato, al pie. */
   relatar: (t: Trozo[]) => void
   /** De qué lado y con qué fuerza lanza ese jugador; el gesto de su celular se usa una sola vez. */
@@ -635,6 +639,8 @@ export async function construirMundo(renderer: WebGLRenderer, tiempo: Tiempo, so
     expuesta: null,
     alFrente: () => undefined,
     anunciar: () => undefined,
+    acercar: () => undefined,
+    pagado: () => undefined,
     relatar: () => undefined,
     lado: () => 0,
     contador(n) {

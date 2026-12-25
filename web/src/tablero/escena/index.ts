@@ -43,6 +43,10 @@ export interface Escena extends Animador {
   exhibir(asientos: Asiento[] | null): void
   /** Cuánto de la pantalla puede ocupar el tablero en la vista general (0 a 1), y cuánto se corre hacia arriba. */
   reservar(alto: number, ancho: number, subir?: number): void
+  /** Avisa cada vez que el dinero sale de una cuenta o llega a otra, para que los marcadores cambien con los billetes. */
+  alMoverDinero(fn: (id: string, cambio: number) => void): void
+  /** Avisa cuando la cámara va de cerca y conviene despejar los marcadores de quienes no juegan. */
+  alAcercarse(fn: (si: boolean) => void): void
   /** Escucha lo que la escena quiere decir en grande y la línea de relato. */
   alAnunciar(anuncio: (a: Anuncio | null) => void, relato: (t: Trozo[]) => void): void
   proyectar(casilla: number): { x: number; y: number; visible: boolean }
@@ -108,6 +112,8 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
   const sonda = new PerspectiveCamera(FOV, 1, 0.1, 200)
   const tiempo = new Tiempo()
   let alFrente: (si: boolean) => void = () => undefined
+  let alAcercar: (si: boolean) => void = () => undefined
+  let alPagar: (id: string, cambio: number) => void = () => undefined
   let anunciar: (a: Anuncio | null) => void = () => undefined
   let relatar: (t: Trozo[]) => void = () => undefined
   const gestos = new Map<string, Gesto>()
@@ -143,6 +149,7 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
   let claveEncuadre = ''
   const resaltados = new Set<number>()
   const muestras: number[] = []
+  let medido = 0
   let techo: Nivel = 'alta'
   /** Quien pidió menos movimiento ve cortes de cámara, sin giros, sacudidas ni destellos. */
   const calma = matchMedia('(prefers-reduced-motion: reduce)')
@@ -221,11 +228,14 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
   function medirCalidad(dtMs: number): void {
     if (!autoCalidad) return
     muestras.push(dtMs)
-    if (muestras.length < 90) return
-    const media = muestras.reduce((a, b) => a + b, 0) / muestras.length
+    medido += dtMs
+    // Se mide por tiempo y no por cuadros: el aparato más lento es el que antes necesita el cambio
+    if (medido < 1500 || muestras.length < 4) return
+    const media = muestras.sort((a, b) => a - b)[muestras.length >> 1]! // la del medio: un tirón suelto no cuenta
+    medido = 0
     muestras.length = 0
     // Un nivel que no aguantó no se vuelve a probar: subir y bajar a cada rato se nota más que verse un poco menos fino
-    if (media > 34 && nivel !== 'baja') { techo = nivel === 'alta' ? 'media' : 'baja'; aplicarCalidad(techo) }
+    if (media > 34 && nivel !== 'baja') { techo = nivel === 'alta' && media < 70 ? 'media' : 'baja'; aplicarCalidad(techo) }
     else if (media < 18 && nivel !== techo) aplicarCalidad(nivel === 'baja' ? 'media' : 'alta')
   }
 
@@ -236,14 +246,14 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
 
   function frame(ahora: number): void {
     if (destruida) return
-    const dt = Math.max(0, Math.min(100, ahora - ultimo))
+    const dt = Math.max(0, Math.min(500, ahora - ultimo)), paso = Math.min(100, dt)
     ultimo = ahora
     const m = mundo
     if (!m) return
 
     tiempo.avanzar(dt)
-    m.confeti.actualizar(dt / 1000)
-    m.polvo.actualizar(dt / 1000)
+    m.confeti.actualizar(paso / 1000)
+    m.polvo.actualizar(paso / 1000)
     // Sin partículas vivas no se dibujan
     m.confeti.malla.visible = m.confeti.viva
     m.polvo.malla.visible = m.polvo.viva
@@ -426,6 +436,8 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
     m.parada = () => camara.aspect < 1
     m.cuadrada = () => camara.aspect >= 1 && camara.aspect <= 1.5
     m.alFrente = si => alFrente(si)
+    m.acercar = si => alAcercar(si)
+    m.pagado = (id, cambio) => alPagar(id, cambio)
     m.anunciar = a => anunciar(a)
     m.relatar = t => relatar(t)
     m.lado = lado
@@ -478,6 +490,7 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
           ponerEstado(mundo, despues, asientos)
         }
         tiempo.apuro = 1
+        alAcercar(false)
         sucio = true
       }
       cola = cola.then(correr, correr)
@@ -489,6 +502,12 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
     alAnunciar(anuncio, relato) {
       anunciar = anuncio
       relatar = relato
+    },
+    alMoverDinero(fn) {
+      alPagar = fn
+    },
+    alAcercarse(fn) {
+      alAcercar = fn
     },
     alMostrarCarta(fn) {
       alFrente = fn
