@@ -1,7 +1,7 @@
 // Imprime títulos de propiedad, tarjetas de los mazos y billetes.  uso: node arte/impresion/cartas.mjs [titulos1..3] [hipoteca1..3] [mazo1] [mazo2] [dorsos] [billetes]
 import { join } from 'node:path'
 import { writeFileSync } from 'node:fs'
-import { casa, chutoSvg, moneda } from '../../web/src/arte/chuto.ts'
+import { casa, huancaSvg, moneda } from '../../web/src/arte/huancas.ts'
 import { ICONO, SALIDA, SERVICIO, T, TERMINAL, fotoCss, imprimir, letra, logo, soles, tablero, tarjetas } from './estilo.mjs'
 
 const que = process.argv.slice(2)
@@ -9,7 +9,7 @@ const quiere = q => que.length === 0 || que.includes(q)
 const W = 1200, H = 800, M = 16
 const eco = tablero.economia
 const cortes = {}
-const chuto = (pose, x, y, ancho, op = {}) => `<div class="a" style="left:${x}px;top:${y}px;width:${ancho}px">${chutoSvg(pose, { marco: true, ...op }).replace('<svg', '<svg style="display:block;width:100%;height:auto;overflow:visible"')}</div>`
+const huanca = (pose, x, y, ancho, op = {}) => `<div class="a" style="left:${x}px;top:${y}px;width:${ancho}px">${huancaSvg(pose, { marco: true, ...op }).replace('<svg', '<svg style="display:block;width:100%;height:auto;overflow:visible"')}</div>`
 const svg = (w, h, cuerpo, vb = `0 0 ${w} ${h}`) => `<svg width="${w}" height="${h}" viewBox="${vb}" style="display:block;overflow:visible">${cuerpo}</svg>`
 
 /** Reparte cartas en una lámina y anota dónde cortarlas. */
@@ -67,7 +67,7 @@ function hipotecada(c) {
   return `<div class="a" style="inset:0;background:#d9dde6"></div><div class="a" style="inset:34px;border:8px solid ${T.tinta};border-radius:36px"></div>
     <div class="a" style="left:34px;top:34px;width:1132px;height:210px;background:${T.tinta};border-radius:36px 36px 0 0"></div>
     <b class="a" data-ajusta="1000" style="left:0;width:${W}px;top:76px;text-align:center;font-size:112px;line-height:1.1;font-weight:900;font-stretch:96%;color:#fff">HIPOTECADA</b>
-    ${chuto('pobre', 78, 262, 420)}
+    ${huanca('pobre', 78, 262, 420)}
     <b class="a" data-ajusta="590" style="left:540px;top:292px;font-size:80px;line-height:1;font-weight:900;font-stretch:88%">${c.nombre}</b>
     <div class="a" style="left:540px;top:396px;width:580px;font-size:40px;line-height:1.28;font-weight:600;font-stretch:92%">Nadie paga alquiler aquí mientras siga hipotecada.</div>
     <div class="a" style="left:540px;top:548px;width:570px;display:flex;justify-content:space-between;align-items:center;padding:22px 30px;border-radius:20px;background:#fff"><span style="font-size:38px;font-weight:650;line-height:1.1">Para<br>levantarla</span><b style="font-size:84px;font-weight:900;font-stretch:88%;line-height:1">${soles(levanta)}</b></div>`
@@ -91,7 +91,7 @@ function deMazo(t, mazo) {
   const [cuento, orden] = partes(t.texto).map(x => x.replace(/S\/ /g, 'S/\u00a0'))
   return `<div class="a" style="inset:0;background:${m.fondo}"></div><div class="a" style="left:-204px;top:-14px;width:770px;height:770px;border-radius:50%;background:${m.claro}"></div>
     <div class="a" style="left:0;bottom:0;width:${W}px;height:86px;background:${m.hondo}"></div>
-    ${chuto(POSE[t.id], 14, 62, 536, { sombra: true })}
+    ${huanca(POSE[t.id], 14, 62, 536, { sombra: true })}
     <div class="a" data-ajusta="600" data-alto="602" style="left:584px;top:64px;width:576px;height:600px;white-space:normal;display:flex;flex-direction:column;justify-content:center;gap:.42em;font-size:66px;line-height:1.1;color:#fff;text-wrap:balance"><span style="font-weight:650;font-stretch:90%">${cuento}</span>${orden ? `<b style="font-size:1.16em;font-weight:900;font-stretch:90%;color:#ffe27a">${orden}</b>` : ''}</div>
     <b class="a" style="right:44px;bottom:0;height:86px;line-height:86px;font-size:44px;font-weight:850;font-stretch:90%;color:#fff">${m.nombre}</b>
     ${t.efecto.tipo === 'salvoconducto' ? `<b class="a" style="left:44px;bottom:0;height:86px;line-height:86px;font-size:38px;font-weight:750;color:#ffe27a">Se guarda en tu celular</b>` : ''}`
@@ -100,7 +100,7 @@ const rombos = (color, op) => svg(W, H, Array.from({ length: 7 }, (_, f) => Arra
 const dorso = (fondo, trama, pose, texto, disco) => `<div class="a" style="inset:0;background:${fondo}"></div><div class="a" style="inset:0">${rombos(trama, 0.42)}</div>
   <div class="a" style="inset:30px;border:9px solid #fff;border-radius:40px"></div>
   <div class="a" style="left:330px;top:80px;width:540px;height:540px;border-radius:50%;background:${disco};border:9px solid #fff"></div>
-  ${chuto(pose, 372, 42, 456)}
+  ${huanca(pose, 372, 42, 456)}
   <div class="a" style="left:0;width:${W}px;top:560px;display:grid;place-items:center">${texto}</div>`
 
 // ───────────────────────── Billetes
@@ -137,7 +137,7 @@ function billete(v, b) {
     <div class="a" style="inset:0">${svg(BW, BH, haz(b.medio, 0.55))}</div>
     ${grabado(b.foto, b.tinta, 400, 34, 960, 552)}
     <div class="a" style="left:0;top:0;width:${BW}px;height:34px;background:${b.tinta};overflow:hidden"></div>${cenefa(0, b.fondo)}
-    <div class="a" style="left:752px;top:64px;width:420px;height:522px;overflow:hidden">${chuto(b.pose, 0, 6, 420, { sombra: false })}</div>
+    <div class="a" style="left:752px;top:64px;width:420px;height:522px;overflow:hidden">${huanca(b.pose, 0, 6, 420, { sombra: false })}</div>
     <div class="a" style="left:0;bottom:0;width:${BW}px;height:34px;background:${b.tinta};overflow:hidden"></div>${cenefa(BH - 34, b.fondo)}
     ${cifra('left:58px;top:92px', 284, b.tinta)}
     <b class="a" style="left:62px;top:334px;font-size:54px;line-height:1.1;font-weight:800;font-stretch:86%;color:${b.tinta};white-space:nowrap" data-ajusta="430">${b.letra}</b>
