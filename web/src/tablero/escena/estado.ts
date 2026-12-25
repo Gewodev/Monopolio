@@ -3,7 +3,7 @@ import { Color, type MeshBasicMaterial } from 'three'
 import { colorDe } from '../../comun/catalogo.ts'
 import type { Asiento } from '../../comun/contrato.ts'
 import { escalaRemate, postores, puestoRemate, TARIMA, tomaDeFase } from './camara.ts'
-import { orientacionDado } from './dados.ts'
+import { MEDIO_DADO, orientacionDado } from './dados.ts'
 import { enCasilla, Y_MAPA, Y_SUPERFICIE, type Mundo } from './mundo.ts'
 
 /** Tinte de una casilla hipotecada. */
@@ -67,14 +67,14 @@ export function ponerEstado(m: Mundo, e: Estado, asientos: Asiento[]): void {
   e.dados?.forEach((v, i) => {
     const d = m.dados[i]!
     if (d.position.lengthSq() < 0.001) {
-      d.position.set(i ? 2.75 : 2.1, Y_MAPA + 0.22, 1.2 + i * 0.35)
+      d.position.set(i ? 2.85 : 2.05, Y_MAPA + MEDIO_DADO, 1.2 + i * 0.35)
       d.quaternion.copy(orientacionDado(v, 0.4 - i))
     }
   })
   const enUso = f.tipo !== 'subasta' && f.tipo !== 'fin'
   m.dados.forEach((d, i) => {
     if (d.position.lengthSq() < 0.001) {
-      d.position.set(i ? 2.75 : 2.1, Y_MAPA + 0.22, 1.2 + i * 0.35)
+      d.position.set(i ? 2.85 : 2.05, Y_MAPA + MEDIO_DADO, 1.2 + i * 0.35)
       d.quaternion.copy(orientacionDado(i ? 5 : 6, 0.4 - i))
     }
     d.visible = enUso

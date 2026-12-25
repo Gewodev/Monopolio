@@ -4,8 +4,9 @@ import {
 } from 'three'
 import { casillas, type Estado, type Evento } from '@soles/motor'
 import { colorDe } from '../../comun/catalogo.ts'
-import type { Animador, Asiento } from '../../comun/contrato.ts'
+import type { Animador, Asiento, Gesto } from '../../comun/contrato.ts'
 import { animarEventos } from './animaciones.ts'
+import type { Anuncio, Trozo } from './anuncios.ts'
 import { crearEntorno } from './entorno.ts'
 import { ponerEstado } from './estado.ts'
 import { exponer, poseCompra, tomaCompra, tomaDeFase, tomaGeneral } from './camara.ts'
@@ -41,6 +42,8 @@ export interface Escena extends Animador {
   exhibir(asientos: Asiento[] | null): void
   /** Cuánto de la pantalla puede ocupar el tablero en la vista general (0 a 1). */
   reservar(alto: number, ancho: number): void
+  /** Escucha lo que la escena quiere decir en grande y la línea de relato. */
+  alAnunciar(anuncio: (a: Anuncio | null) => void, relato: (t: Trozo[]) => void): void
   proyectar(casilla: number): { x: number; y: number; visible: boolean }
   resaltar(casillas: number[]): void
   sonido(op: OpcionesSonido): void
@@ -101,6 +104,15 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
   const sonda = new PerspectiveCamera(FOV, 1, 0.1, 200)
   const tiempo = new Tiempo()
   let alFrente: (si: boolean) => void = () => undefined
+  let anunciar: (a: Anuncio | null) => void = () => undefined
+  let relatar: (t: Trozo[]) => void = () => undefined
+  const gestos = new Map<string, Gesto>()
+  /** Las placas van la primera mitad a la izquierda y el resto a la derecha, en orden de turno. */
+  const lado = (id: string): -1 | 0 | 1 => {
+    const js = ultimoEstado?.jugadores ?? []
+    const i = js.findIndex(j => j.id === id)
+    return i < 0 ? 0 : i < Math.ceil(js.length / 2) ? -1 : 1
+  }
   tiempo.velocidad = Math.min(4, Math.max(0.25, op.velocidad ?? 1))
   const sonido: Sonido = crearSonido(op.sonido)
 
@@ -374,6 +386,14 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
     const dir = new Vector3()
     m.parada = () => camara.aspect < 1
     m.alFrente = si => alFrente(si)
+    m.anunciar = a => anunciar(a)
+    m.relatar = t => relatar(t)
+    m.lado = lado
+    m.lanzamiento = id => {
+      const g = gestos.get(id)
+      gestos.delete(id)
+      return { lado: lado(id), fuerza: g?.fuerza ?? 0.4 + Math.random() * 0.25, angulo: g?.angulo ?? (Math.random() - 0.5) * 16 }
+    }
     m.presentar = (alto, x = 0, y = 0) => {
       const lejos = Math.min(7, camara.position.distanceTo(mirar) * 0.45)
       dir.set(x, y, 0.5).unproject(camara).sub(camara.position).normalize()
@@ -410,12 +430,20 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
           await animarEventos(mundo, eventos, despues, asientos)
         } catch (err) {
           console.error('[escena] animación', err)
+          anunciar(null)
           ponerEstado(mundo, despues, asientos)
         }
         sucio = true
       }
       cola = cola.then(correr, correr)
       return cola
+    },
+    gesto(jugador, g) {
+      gestos.set(jugador, g)
+    },
+    alAnunciar(anuncio, relato) {
+      anunciar = anuncio
+      relatar = relato
     },
     alMostrarCarta(fn) {
       alFrente = fn

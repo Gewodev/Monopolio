@@ -8,6 +8,8 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { cargarModelo } from '../../comun/modelos.ts'
 import type { Carta, Pose } from './cartas.ts'
+import type { Anuncio, Trozo } from './anuncios.ts'
+import { ESCALA_DADO, type Lanzamiento } from './dados.ts'
 import { Fichas } from './fichas.ts'
 import type { Sonido } from './sonido.ts'
 import type { Tiempo } from './tiempo.ts'
@@ -233,6 +235,8 @@ export interface Mundo {
   /** Tinte por casilla (1 normal, menos si está hipotecada) y resaltado (0 a 1). */
   tinte(casilla: number, base: number): void
   resaltarCasillas(lista: number[], amplitud: number): void
+  /** Resalte propio por casilla: la estela que deja una ficha al avanzar. */
+  estela(marcas: Map<number, number>): void
   /** Levanta y gira una casilla sobre sí misma; la original queda oculta durante el giro. */
   volteo(casilla: number, dur: number, paso: (k: number, casilla: Mesh<BufferGeometry, MeshStandardMaterial>) => void): Promise<void>
   cartaBase: Object3D
@@ -262,6 +266,16 @@ export interface Mundo {
   presentar: (alto: number, x?: number, y?: number) => Pose
   /** Avisa si hay una carta al frente, para que la interfaz despeje la pantalla. */
   alFrente: (si: boolean) => void
+  /** Lo que la interfaz debe decir en grande; `null` lo retira. */
+  anunciar: (a: Anuncio | null) => void
+  /** La línea de relato, al pie. */
+  relatar: (t: Trozo[]) => void
+  /** De qué lado y con qué fuerza lanza ese jugador; el gesto de su celular se usa una sola vez. */
+  lanzamiento: (jugador: string) => Lanzamiento
+  /** Lado de la pantalla donde está la placa del jugador: -1 izquierda, 1 derecha. */
+  lado: (jugador: string) => -1 | 0 | 1
+  /** Número de casillas que faltan, para llevarlo sobre la ficha. */
+  contador(n: number): { objeto: Sprite; soltar: () => void }
   /** Si la pantalla es más alta que ancha. */
   parada: () => boolean
   banco: Vector3
@@ -438,6 +452,7 @@ export async function construirMundo(renderer: WebGLRenderer, tiempo: Tiempo, so
 
   const unDado = (): Object3D => {
     const d = dado.clone(true)
+    d.scale.setScalar(ESCALA_DADO)
     d.traverse(o => { if (o instanceof Mesh) { o.castShadow = !Array.isArray(o.material) && o.material.name === 'Hueso'; o.receiveShadow = true } })
     raiz.add(d)
     return d
@@ -534,6 +549,7 @@ export async function construirMundo(renderer: WebGLRenderer, tiempo: Tiempo, so
   tarima.visible = false
   raiz.add(tarima)
 
+  const numeros = new Map<number, Sprite>()
   const mtx = new Matrix4()
   const q = new Quaternion()
   const mundo: Mundo = {
@@ -548,6 +564,11 @@ export async function construirMundo(renderer: WebGLRenderer, tiempo: Tiempo, so
     resaltarCasillas(lista, amplitud) {
       resalte.clear()
       for (const c of lista) resalte.set(c, amplitud)
+      escribirColores()
+    },
+    estela(marcas) {
+      resalte.clear()
+      for (const [c, v] of marcas) resalte.set(c, v)
       escribirColores()
     },
     async volteo(casilla, dur, paso) {
@@ -589,6 +610,16 @@ export async function construirMundo(renderer: WebGLRenderer, tiempo: Tiempo, so
     toma: { punto: new Vector3(), zoom: 1, theta: null, phi: 0, dx: 0, dy: 0, rapidez: 260, sigue: null },
     expuesta: null,
     alFrente: () => undefined,
+    anunciar: () => undefined,
+    relatar: () => undefined,
+    lado: () => 0,
+    contador(n) {
+      const s = numeros.get(n) ?? etiquetaSprite(texturaNumero(String(n), '#ffffff', tex), 0.62, 0.5)
+      numeros.set(n, s)
+      raiz.add(s)
+      return { objeto: s, soltar: () => { raiz.remove(s) } }
+    },
+    lanzamiento: () => ({ lado: 0, fuerza: 0.5, angulo: 0 }),
     presentar: () => ({ p: new Vector3(0, 3, 0), q: new Quaternion(), s: 3 }),
     parada: () => false,
     // El Chuto impreso junto al logotipo es el banquero: de él sale y a él vuelve el dinero

@@ -1,0 +1,69 @@
+import { signal } from '@preact/signals'
+import { crearPartida, economia, type Estado, type Evento } from '@soles/motor'
+import { ACABADOS, COLORES, FICHAS } from '../comun/catalogo.ts'
+import type { Animador, Asiento, InfoSala } from '../comun/contrato.ts'
+import type { MesaTableroRecuperable } from './anfitrion.ts'
+
+/**
+ * Tablero sin red, solo en desarrollo: `/tablero?demo=<escena>&n=<jugadores>`.
+ * Escenas: sala, turno, compra, pobre, subasta, trato, deuda, colocar, fin. `window.mesa.jugada(eventos, cambiar)` anima lo que haga falta.
+ */
+const NOMBRES = ['Gus', 'Rosa María', 'Luis', 'Marisol', 'Beto', 'Maximiliana P.', 'Julio', 'Yola']
+
+export function crearMesaDemo(params: URLSearchParams): MesaTableroRecuperable {
+  const escena = params.get('demo') || 'turno', n = Math.min(8, Math.max(0, Number(params.get('n') ?? 4)))
+  const asientos: Asiento[] = NOMBRES.slice(0, n).map((nombre, i) => ({
+    id: `a${i + 1}`, nombre, ficha: FICHAS[i]!.id, color: COLORES[(i + 1) % 8]!.id, acabado: ACABADOS[i % 3]!.id, conectado: i !== 3,
+  }))
+  let semilla = 7
+  const azar = () => { semilla = (semilla * 16807) % 2147483647; return semilla / 2147483647 }
+  const mesaDe = (): Estado => {
+    const e = crearPartida({ partida: 'demo', jugadores: asientos.map(a => ({ id: a.id, nombre: a.nombre, ficha: a.ficha })) }, azar).estado
+    const id = (k: number) => e.jugadores[k % n]!.id
+    const lote: [number, number, number][] = [[1, 0, 2], [3, 0, 2], [5, 1, 0], [6, 1, 0], [8, 1, 0], [12, 2, 0], [14, 2, 0], [19, 0, 5], [21, 0, 4], [22, 0, 4], [24, 3, 0], [31, 1, 0]]
+    for (const [casilla, k, nivel] of lote) if (e.titulos[casilla]) Object.assign(e.titulos[casilla]!, { dueno: id(k), nivel })
+    e.jugadores.forEach((j, k) => { j.casilla = [4, 12, 21, 30, 7, 16, 25, 33][k]!; j.efectivo = [1240, 865, 12500, 95, 640, 1710, 330, 2050][k]! })
+    e.turno = 0
+    e.dados = [4, 3]
+    const yo = e.jugadores[0]!, otro = e.jugadores[1]!
+    const fase = {
+      compra: { tipo: 'decidirCompra', casilla: 10 }, pobre: { tipo: 'decidirCompra', casilla: 35 },
+      subasta: { tipo: 'subasta', objeto: { clase: 'propiedad', casilla: 10 }, enPie: e.jugadores.map(j => j.id), lider: otro.id, puja: 145 },
+      trato: { tipo: 'trato', id: 1, de: yo.id, para: otro.id, doy: { dinero: 120, casillas: [1], salvoconductos: 0 }, recibo: { dinero: 0, casillas: [6, 8], salvoconductos: 1 } },
+      deuda: { tipo: 'deuda', deudor: yo.id, partes: [{ a: otro.id, monto: 340 }], motivo: 'alquiler' },
+      colocar: { tipo: 'colocar', jugador: yo.id, clase: 'casa' },
+      fin: { tipo: 'fin', motivo: 'tiempo', ganadores: [otro.id], clasificacion: [otro.id, yo.id, ...e.jugadores.slice(2).map(j => j.id)] },
+    }[escena]
+    if (escena === 'compra') yo.casilla = 10
+    if (escena === 'pobre') { yo.casilla = 35; yo.efectivo = 95 }
+    e.fases = fase ? [{ tipo: 'administrar' }, fase as Estado['fases'][number]] : [{ tipo: 'tirar' }]
+    return e
+  }
+  const enSala = escena === 'sala', estado = signal<Estado | null>(enSala ? null : mesaDe()), animando = signal(false), mostrado = signal(estado.value)
+  const info = signal<InfoSala>({
+    sala: 'KTRM', partida: enSala ? null : 'demo', etapa: enSala ? 'sala' : escena === 'fin' ? 'fin' : 'jugando', asientos, pausada: false,
+    config: { inicial: economia.inicial, vuelta: economia.vuelta, subastas: true, pozoMirador: false, limiteMinutos: null, segundosPorDecision: null } as InfoSala['config'],
+  })
+  let animador: Animador | null = null
+  const nada = () => undefined
+  const mesa = {
+    conexion: signal('lista' as const), info, estado, enlaces: signal(['http://192.168.1.5:8080/jugar?s=KTRM']), pines: signal(Object.fromEntries(asientos.map((a, i) => [a.id, String(1357 + i * 911)]))),
+    ausentes: signal([]), limites: signal({ decision: null, partida: null }), animando, mostrado, guardada: signal(null),
+    usarAnimador(a: Animador) { animador = a }, configurar: (c: object) => { info.value = { ...info.value, config: { ...info.value.config, ...c } } },
+    sacarDeSala: nada, empezar: () => null, pausar: nada, jugarPor: nada, retirar: nada, otraPartida: nada, cerrar: nada, retomarGuardada: nada, descartarGuardada: nada,
+    /** Anima `eventos` y deja la mesa como la ponga `cambiar`. */
+    async jugada(eventos: Evento[], cambiar: (e: Estado) => void = nada, gesto?: { jugador: string; fuerza: number; angulo: number }) {
+      const e = structuredClone(estado.value!)
+      cambiar(e)
+      e.version++
+      if (gesto) animador?.gesto?.(gesto.jugador, gesto)
+      estado.value = e
+      animando.value = true
+      await animador?.animar(eventos, e, asientos)
+      mostrado.value = e
+      animando.value = false
+    },
+  }
+  ;(window as unknown as { mesa: unknown }).mesa = mesa
+  return mesa as unknown as MesaTableroRecuperable
+}

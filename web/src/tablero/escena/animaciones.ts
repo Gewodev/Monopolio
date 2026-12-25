@@ -6,12 +6,13 @@ import {
   cercano, escalaRemate, exponer, poseCompra, poseRemate, postores, puestoRemate, TARIMA, tomaCasilla, tomaCompra, tomaGeneral, tomar, tomaRemate,
 } from './camara.ts'
 import { crearCarta, lectura, mover, sostener, tendida, voltear, volteada, type Pose } from './cartas.ts'
-import { orientacionDado, tirarDados } from './dados.ts'
+import { detalleAlquiler, relatar } from './anuncios.ts'
+import { MEDIO_DADO, orientacionDado, tirarDados } from './dados.ts'
 import { APAGADA, ponerEstado, subirAlPodio } from './estado.ts'
 import type { Ficha } from './fichas.ts'
 import { COLOR_ORO, COLOR_PLATA, enCasilla, etiquetaSprite, ubicar, Y_MAPA, Y_SUPERFICIE, type Mundo } from './mundo.ts'
 import { pagosJuntos, type Pago } from './pagos.ts'
-import { ROJO, SOL, texturaEtiqueta, texturaNumero, TINTA, VERDE } from './recursos.ts'
+import { ROJO, SOL, texturaEtiqueta, TINTA, VERDE } from './recursos.ts'
 import { ease, lerp } from './tiempo.ts'
 
 const clamp01 = (k: number) => Math.min(1, Math.max(0, k))
@@ -64,9 +65,9 @@ async function sacudir(m: Mundo, fuerza: number, ms = 260): Promise<void> {
 // ───────────── Dados
 
 /** Lanza los dos dados desde el borde de la mesa con física real; `prisa` acorta la espera. */
-async function lanzar(m: Mundo, dados: [number, number], prisa = 1): Promise<Vector3> {
+async function lanzar(m: Mundo, dados: [number, number], quien: string, prisa = 1, sigue?: (a: Vector3, b: Vector3, k: number) => void): Promise<Vector3> {
   const suelo = Y_MAPA + 0.02
-  const t = tirarDados(dados, suelo)
+  const t = tirarDados(dados, suelo, m.lanzamiento(quien))
   m.dados.forEach(d => (d.visible = true))
   let golpe = 0
   m.sonido.reproducir('zumbido')
@@ -78,6 +79,7 @@ async function lanzar(m: Mundo, dados: [number, number], prisa = 1): Promise<Vec
       d.position.lerpVectors(a.p, b.p, r)
       d.quaternion.slerpQuaternions(a.q, b.q, r)
     })
+    sigue?.(m.dados[0].position, m.dados[1].position, k)
     const s = k * t.segundos
     let fuerza = 0
     while (golpe < t.golpes.length && t.golpes[golpe]!.t <= s) fuerza = Math.max(fuerza, t.golpes[golpe++]!.fuerza)
@@ -87,27 +89,9 @@ async function lanzar(m: Mundo, dados: [number, number], prisa = 1): Promise<Vec
   m.dados.forEach((d, j) => {
     const e = new Euler().setFromQuaternion(d.quaternion.clone().multiply(orientacionDado(dados[j]!, 0).invert()), 'YXZ')
     d.quaternion.copy(orientacionDado(dados[j]!, e.y))
-    d.position.y = suelo + 0.22
+    d.position.y = suelo + MEDIO_DADO
   })
   return m.dados[0].position.clone().add(m.dados[1].position).multiplyScalar(0.5)
-}
-
-/** La suma aparece sobre los dados. */
-async function mostrarSuma(m: Mundo, dados: [number, number], centro: Vector3, color: string, ms = 850): Promise<void> {
-  const tx = texturaNumero(String(dados[0] + dados[1]), color, m.tex)
-  const s = etiquetaSprite(tx, 1.7, 1.36)
-  s.position.copy(centro).setY(1.25)
-  m.raiz.add(s)
-  m.sonido.reproducir('sello')
-  await m.tiempo.anima(ms, k => {
-    const e = clamp01(k / 0.22)
-    const z = e < 1 ? 0.3 + 0.95 * ease.entrada(e) : 1.25 - 0.25 * clamp01((k - 0.22) / 0.12)
-    s.scale.set(1.7 * z, 1.36 * z, 1)
-    ;(s.material as SpriteMaterial).opacity = 1 - clamp01((k - 0.85) / 0.15)
-  })
-  m.raiz.remove(s)
-  s.material.dispose()
-  m.tex.liberar(tx)
 }
 
 // ───────────── Fichas
@@ -164,36 +148,63 @@ function reacomodar(m: Mundo, casilla: number, excepto: string, orden?: string[]
   })).then(() => undefined)
 }
 
-/** La cámara persigue a la ficha casilla por casilla, con la cuenta de pasos encima. */
-async function recorrer(m: Mundo, id: string, desde: number, hasta: number, pasos: number): Promise<void> {
+/**
+ * La cámara va detrás de la ficha, a tres cuartos, y mira hacia donde avanza; en cada casilla queda una estela de su color.
+ * `alPasarSalida` se llama en pleno viaje: el pago vuela sin detener la ficha.
+ */
+async function recorrer(m: Mundo, id: string, desde: number, hasta: number, pasos: number, alPasarSalida?: () => Promise<void>): Promise<void> {
   const f = ficha(m, id)
   if (!f) return
   const n = Math.abs(pasos), sentido = pasos >= 0 ? 1 : -1
-  tomaCasilla(m, desde, { zoom: 0.34, theta: 0.92, rapidez: 240, sigue: () => f.pivote.position.clone().setY(0.45) })
-  await m.tiempo.espera(420)
+  m.anillo.visible = false
   let actual = desde
+  const detras = (c: number, k: number) => cercano(ubicar(c).theta + 0.62 * sentido * k, m.toma.phi)
+  const mira = new Vector3()
+  const adelante = (): Vector3 => {
+    const u = ubicar(actual)
+    return mira.copy(f.pivote.position).setY(0.4).add(new Vector3(-u.lx, 0, -u.lz).multiplyScalar(0.55 * sentido))
+  }
+  tomaCasilla(m, desde, { zoom: 0.36, theta: 1.04, phi: detras(desde, 1), rapidez: 250, sigue: adelante })
+  await m.tiempo.espera(460)
+  const huella = new Map<number, number>()
+  const apagar = (k: number): void => { for (const [c, v] of huella) v < 0.03 ? huella.delete(c) : huella.set(c, v * k); m.estela(huella) }
+  let pago: Promise<void> | undefined
   for (let k = 0; k < n; k++) {
     const sig = (actual + sentido + 36) % 36
-    m.toma.phi = cercano(ubicar(sig).theta, m.toma.phi)
-    // Los viajes largos se apuran; los últimos tres pasos se saborean
+    // Los viajes largos se apuran; los últimos tres pasos se saborean y la cámara se acerca
     const quedan = n - k
-    const dur = quedan <= 3 ? 330 : n > 12 ? 165 : 270
-    const tx = quedan <= 12 ? texturaNumero(String(quedan), '#ffffff', m.tex) : null
-    const s = tx ? etiquetaSprite(tx, 0.62, 0.5) : null
-    if (s) m.raiz.add(s)
-    const paso = saltarA(m, id, sig, dur, 0.42)
-    if (s && tx) void m.tiempo.anima(dur, () => { s.position.copy(f.pivote.position).setY(f.pivote.position.y + 1.42) }).then(() => { m.raiz.remove(s); s.material.dispose(); m.tex.liberar(tx) })
+    const dur = quedan <= 3 ? 300 + (3 - quedan) * 35 : n > 12 ? 140 : n > 7 ? 175 : 235
+    m.toma.phi = detras(sig, quedan <= 2 ? 0.35 : 1)
+    if (quedan <= 3) { m.toma.zoom = 0.31; m.toma.theta = 0.98 }
+    apagar(0.62)
+    const s = quedan <= 12 ? m.contador(quedan) : null
+    const paso = saltarA(m, id, sig, dur, quedan <= 3 ? 0.5 : 0.38)
+    if (s) void m.tiempo.anima(dur, () => { s.objeto.position.copy(f.pivote.position).setY(f.pivote.position.y + 1.42) }).then(s.soltar)
     await paso
+    huella.set(sig, 0.5)
+    m.estela(huella)
     if (sig === 0 && sentido > 0) {
       m.sonido.reproducir('moneda')
-      polvo(m, enCasilla(0, 0, 0, Y_SUPERFICIE + 0.2), 14, COLOR_ORO, 1.5)
+      polvo(m, enCasilla(0, 0, 0, Y_SUPERFICIE + 0.2), 18, COLOR_ORO, 1.7)
+      pago = alPasarSalida?.()
     }
     actual = sig
   }
   if (f.casilla !== hasta) await saltarA(m, id, hasta, 700, 1.6, 1)
-  m.resaltarCasillas([hasta], 0.35)
-  await m.tiempo.anima(420, k => m.resaltarCasillas([hasta], 0.35 * (1 - k)))
-  m.resaltarCasillas([], 0)
+  // Llegada: la cámara se pone de frente, la casilla se hunde con el peso y vuelve
+  tomaCasilla(m, hasta, { zoom: 0.3, theta: 0.9, rapidez: 230 })
+  polvo(m, f.pivote.position, 10, undefined, 1.2)
+  const y0 = f.pivote.position.y
+  huella.clear()
+  await m.volteo(hasta, 420, (k, placa) => {
+    const y = -0.045 * Math.sin(Math.min(1, k * 2.2) * Math.PI) + 0.05 * Math.sin(clamp01((k - 0.4) / 0.6) * Math.PI)
+    placa.position.y = y
+    f.pivote.position.y = y0 + Math.max(y, -0.045)
+    placa.material.color.setScalar(1 + 0.45 * (1 - k))
+  })
+  f.pivote.position.y = y0
+  m.estela(huella)
+  await pago
   m.toma.sigue = null
 }
 
@@ -201,7 +212,7 @@ async function recorrer(m: Mundo, id: string, desde: number, hasta: number, paso
 
 const usados = new WeakMap<InstancedMesh, Set<number>>()
 const mtx = new Matrix4(), qv = new Quaternion()
-async function volar(m: Mundo, malla: InstancedMesh, desde: Vector3, hasta: Vector3, color: Color | null, dur: number, arco: number, retardo: number): Promise<void> {
+async function volar(m: Mundo, malla: InstancedMesh, desde: Vector3, hasta: Vector3 | (() => Vector3), color: Color | null, dur: number, arco: number, retardo: number): Promise<void> {
   if (retardo > 0) await m.tiempo.espera(retardo)
   let set = usados.get(malla)
   if (!set) usados.set(malla, (set = new Set()))
@@ -222,7 +233,7 @@ async function volar(m: Mundo, malla: InstancedMesh, desde: Vector3, hasta: Vect
   const giro = Math.random() * 6, lado = Math.random() - 0.5
   await m.tiempo.anima(dur, k => {
     const e = ease.suave(k)
-    const p = new Vector3().lerpVectors(desde, hasta, e)
+    const p = new Vector3().lerpVectors(desde, typeof hasta === 'function' ? hasta() : hasta, e)
     p.y += arco * ease.arco(k)
     qv.setFromEuler(new Euler(Math.sin(k * 7 + giro) * 0.5, giro * 0.3 + k * 3 * lado, color ? k * 9 : Math.sin(k * 5 + giro) * 0.4))
     const s = Math.min(1, k * 8) * (k > 0.88 ? (1 - k) / 0.12 : 1) * 1.15
@@ -245,9 +256,15 @@ function desglose(monto: number): { billetes: number[]; monedas: number } {
   return { billetes, monedas: resto > 0 ? Math.min(6, Math.max(1, Math.ceil(resto / 2))) : 0 }
 }
 
-async function pagar(m: Mundo, de: string, a: string, monto: number): Promise<void> {
+async function pagar(m: Mundo, de: string, a: string, monto: number, conCamara = true): Promise<void> {
   const desde = puntoCuenta(m, de), hasta = puntoCuenta(m, a)
   const fd = ficha(m, de), fa = ficha(m, a)
+  if (!conCamara) {
+    // La ficha sigue de viaje: los billetes la persiguen
+    const vuelos = desglose(monto).billetes.map((v, i) => volar(m, m.billetes.get(v)!, desde, () => puntoCuenta(m, a), null, 620, 0.9, i * 60))
+    await Promise.all([...vuelos, flotar(m, `+ ${soles(monto)}`, hasta.clone().setY(1.7), VERDE, '#ffffff', 1100)])
+    return
+  }
   // Con dos fichas se encuadran ambas; con una, se la mira de cerca
   const medio = desde.clone().add(hasta).multiplyScalar(0.5).setY(0.3)
   tomar(m, { punto: medio, zoom: Math.min(0.95, 0.42 + desde.distanceTo(hasta) * 0.055), theta: 0.8, phi: m.toma.phi, rapidez: 260 })
@@ -435,7 +452,10 @@ async function embestir(m: Mundo, id: string, lider: string | null, orden: strin
 export async function animarEventos(m: Mundo, eventos: Evento[], despues: Estado, asientos: Asiento[]): Promise<void> {
   for (let i = 0; i < eventos.length; i++) {
     const ev = eventos[i]!
+    if (hechos.has(ev)) continue
     try {
+      const frase = relatar(ev)
+      if (frase) m.relatar(frase)
       const juntos = pagosJuntos(eventos, i)
       if (juntos.length > 1) {
         i += juntos.length - 1
@@ -465,6 +485,8 @@ export async function animarEventos(m: Mundo, eventos: Evento[], despues: Estado
 }
 
 let ultimoLider: string | null = null
+/** Eventos ya mostrados dentro de otro anterior. */
+const hechos = new WeakSet<Evento>()
 
 async function manejar(m: Mundo, ev: Evento, asientos: Asiento[], despues: Estado, siguen: Evento[]): Promise<void> {
   const nombre = (id: string) => asientos.find(a => a.id === id)?.nombre ?? ''
@@ -473,7 +495,7 @@ async function manejar(m: Mundo, ev: Evento, asientos: Asiento[], despues: Estad
       tomar(m, { punto: new Vector3(0, 0.3, 0.3), zoom: 0.62, theta: 0.72, phi: cercano(0, m.toma.phi) })
       const muchos = asientos.length > 4 // con mesa llena el sorteo se apura para no aburrir
       for (const ronda of ev.rondas) for (const r of ronda) {
-        const c = await lanzar(m, r.dados, muchos ? 3.6 : 2.5)
+        const c = await lanzar(m, r.dados, r.jugador, muchos ? 3.6 : 2.5)
         const col = colorDe(asientos.find(a => a.id === r.jugador)?.color ?? '')
         await flotar(m, `${nombre(r.jugador)}: ${r.dados[0] + r.dados[1]}`, c.setY(1.1), col.hex, col.tinta, muchos ? 440 : 620, 1.3)
       }
@@ -485,29 +507,53 @@ async function manejar(m: Mundo, ev: Evento, asientos: Asiento[], despues: Estad
       m.anillo.visible = true
       ;(m.anillo.material as MeshBasicMaterial).color.copy(colorDeJugador(asientos, ev.jugador))
       m.anillo.position.set(f.pivote.position.x, Y_SUPERFICIE + 0.012, f.pivote.position.z)
-      tomaCasilla(m, f.casilla, { zoom: 0.5, theta: 0.85, rapidez: 230 })
+      tomaCasilla(m, f.casilla, { zoom: 0.44, theta: 0.95, rapidez: 230 })
+      m.anunciar({ tipo: 'turno', jugador: ev.jugador })
       await m.tiempo.espera(420)
-      const col = colorDe(asientos.find(a => a.id === ev.jugador)?.color ?? '')
-      await Promise.all([brincar(m, f, f.pivote.position.clone(), f.pivote.rotation.y, f.cuerpo.scale.x, 520, 0.55, 1),
-        flotar(m, nombre(ev.jugador), f.pivote.position.clone().setY(1.5), col.hex, col.tinta, 900, 1.05)])
+      m.sonido.reproducir('zumbido', 0.4)
+      await brincar(m, f, f.pivote.position.clone(), f.pivote.rotation.y, f.cuerpo.scale.x, 520, 0.55, 1)
+      await m.tiempo.espera(380)
+      m.anunciar(null)
       return
     }
     case 'dados': {
       await exponer(m, null)
-      tomar(m, { punto: new Vector3(0, 0.2, 0.5), zoom: 0.60, theta: 0.78, phi: cercano(0, m.toma.phi), rapidez: 200 })
-      const c = await lanzar(m, ev.dados)
-      // Acercamiento a los dados quietos: ahí está la tensión
+      m.anunciar(null)
+      // La cámara baja al ras de la mesa y persigue los dados mientras ruedan
+      const punto = new Vector3(0, 0.3, 1.6)
+      const lado = m.lado(ev.jugador)
+      m.dados.forEach(d => (d.visible = false))
+      tomar(m, { punto, zoom: m.parada() ? 0.62 : 0.5, theta: 1.02, phi: cercano(lado * 0.42, m.toma.phi), rapidez: 210 })
+      await m.tiempo.espera(260)
+      const c = await lanzar(m, ev.dados, ev.jugador, 1, (a, b, k) => {
+        punto.set((a.x + b.x) * 0.36, 0.3, Math.min(1.8, (a.z + b.z) * 0.42))
+        m.toma.theta = lerp(1.02, 0.7, ease.suave(k))
+        m.toma.punto = punto
+      })
+      // Quietos: se miran desde arriba, cerca, con la suma en grande
       const separados = m.dados[0].position.distanceTo(m.dados[1].position)
-      tomar(m, { punto: c.clone().setY(0.35), zoom: Math.min(0.62, 0.26 + separados * (m.parada() ? 0.11 : 0.055)), theta: 0.52, phi: m.toma.phi, rapidez: 170 })
-      await m.tiempo.espera(240)
-      await mostrarSuma(m, ev.dados, c, ev.doble ? SOL : '#ffffff')
+      tomar(m, { punto: c.clone().setY(0.35), zoom: Math.min(0.62, 0.25 + separados * (m.parada() ? 0.11 : 0.055)), theta: 0.34, phi: cercano(0, m.toma.phi), dy: -0.05, rapidez: 170 })
+      m.anunciar({ tipo: 'suma', jugador: ev.jugador, dados: ev.dados, doble: ev.doble })
+      m.sonido.reproducir('sello')
+      polvo(m, m.dados[0].position.clone().setY(0.2), 4)
       if (ev.doble) {
+        await m.tiempo.espera(300)
         m.sonido.reproducir('moneda')
-        await flotar(m, '¡Dobles!', c.clone().setY(1), SOL, TINTA, 900, 0.9)
-      }
+        for (const d of m.dados) polvo(m, d.position.clone().setY(0.3), 10, COLOR_ORO, 1.4)
+        const y0 = m.dados.map(d => d.position.y)
+        await m.tiempo.anima(460, k => m.dados.forEach((d, i) => { d.position.y = y0[i]! + 0.42 * ease.arco(clamp01(k * 1.3 - i * 0.2)) }))
+        await m.tiempo.espera(520)
+      } else await m.tiempo.espera(950)
+      m.anunciar(null)
       return
     }
-    case 'mover': return recorrer(m, ev.jugador, ev.desde, ev.hasta, ev.pasos)
+    case 'mover': {
+      // El pago por la vuelta se adelanta al momento en que la ficha cruza la Salida
+      const vuelta = siguen.find(x => x.tipo === 'dinero' && x.motivo === 'vuelta' && x.a === ev.jugador)
+      const cruza = ev.pasos > 0 && ev.hasta !== 0 && ev.hasta < ev.desde
+      if (vuelta?.tipo === 'dinero' && cruza) hechos.add(vuelta)
+      return recorrer(m, ev.jugador, ev.desde, ev.hasta, ev.pasos, vuelta?.tipo === 'dinero' && cruza ? () => pagar(m, vuelta.de, vuelta.a, vuelta.monto, false) : undefined)
+    }
     case 'entraComisaria': {
       const f = ficha(m, ev.jugador)
       if (!f) return

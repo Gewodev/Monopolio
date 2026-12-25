@@ -10,7 +10,9 @@ import { Placas } from './Placas.tsx'
 import './tablero.css'
 
 let mesa: MesaTableroRecuperable | null = null
-const laMesa = () => (mesa ??= crearMesaTablero())
+const laMesa = () => (mesa ??= demo ?? crearMesaTablero())
+/** Tablero sin red para revisar pantallas: `/tablero?demo=compra`. No entra en la versión publicada. */
+const demo = import.meta.env.DEV && new URLSearchParams(location.search).has('demo') ? (await import('./demo.ts')).crearMesaDemo(new URLSearchParams(location.search)) : null
 
 export default function Tablero() {
   const m = laMesa()
