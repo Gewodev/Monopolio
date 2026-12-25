@@ -140,7 +140,7 @@ function leerGuardado(texto: string): Guardado | null {
     if (d.partida !== null) {
       if (!objeto(d.partida) || !Array.isArray(d.partida.jugadores)) return null
       const p = d.partida as unknown as Estado
-      p.config = { ...configInicial, tratosEnTurnoAjeno: true, ...p.config } // reglas que aún no existían cuando se guardó: sigue como empezó
+      p.config = { ...configInicial, ...p.config, tratosEnTurnoAjeno: p.config.tratosEnTurnoAjeno ?? true } // reglas que aún no existían cuando se guardó: sigue como empezó
       comprobarInvariantes(p)
     }
     return { ...d, partida: d.partida as Estado | null }
