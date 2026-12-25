@@ -176,6 +176,17 @@ describe('conexión del celular', () => {
     }
   })
 
+  it('al reconectar en plena partida no parpadea la sala de espera; una partida nueva sí vuelve a la sala', () => {
+    const c = celular({}, almacenFalso(JSON.stringify({ clave: CLAVE, pin: '1234', yo: 'a1' })))
+    conectado(c)
+    c.enlace().entrega({ t: 'estado', vista: { partida: 'P1', version: 8 } as never, opciones: [], esperando: [], quedan: null, eventos: [] })
+    const sala = (etapa: string): void => c.enlace().entrega({ t: 'sala', info: { sala: 'ABCD', partida: null, etapa, asientos: [], config: {}, pausada: false } as never })
+    sala('jugando')
+    expect(c.mesa.vista.value).not.toBeNull()
+    sala('sala')
+    expect(c.mesa.vista.value).toBeNull()
+  })
+
   it('cerrar corta la conexión y ya no reconecta', () => {
     const c = celular()
     conectado(c)
@@ -272,6 +283,25 @@ describe('jugadas', () => {
     const ids = c.enlace().enviados.filter(m => m.t === 'jugada').map(m => (m.s as { id: string }).id)
     expect(ids).toHaveLength(3)
     expect(new Set(ids).size).toBe(1)
+  })
+
+  it('si su saludo se pierde, se identifica de nuevo y su jugada llega igual', async () => {
+    const c = enPartida({ tiempoRespuesta: 60_000 })
+    const sala = { t: 'sala', info: { sala: 'ABCD', partida: 'P1', etapa: 'jugando', asientos: [], config: {}, pausada: false } as never }
+    const saludos = (): number => c.enlace().enviados.filter(m => m.t === 'hola').length
+    c.enlace().entrega(sala) // la que llega junto con el primer saludo: no hace falta repetirlo
+    expect(saludos()).toBe(1)
+    c.reloj.avanzar(1500)
+    const p = c.mesa.jugar({ tipo: 'tirar' })
+    c.enlace().entrega(sala)
+    expect(saludos()).toBe(2)
+    expect(c.mesa.vista.value).not.toBeNull()
+    c.enlace().entrega({ t: 'bienvenido', asiento: 'a1', clave: CLAVE, pin: '1234' })
+    const ids = c.enlace().enviados.filter(m => m.t === 'jugada').map(m => (m.s as { id: string }).id)
+    expect(ids).toHaveLength(2)
+    expect(new Set(ids).size).toBe(1)
+    c.enlace().entrega({ t: 'respuesta', id: ids[0], ok: true })
+    await expect(p).resolves.toEqual({ ok: true })
   })
 
   it('si se corta antes de la respuesta, la reenvía con el mismo id al volver', async () => {

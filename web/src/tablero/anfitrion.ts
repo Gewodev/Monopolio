@@ -583,7 +583,9 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
     }
     const seat = conectados.get(conn)
     const e = estadoActual()
-    if (!seat || !e) return responder(false, 'No estás en la partida.')
+    if (!e) return responder(false, 'No estás en la partida.')
+    // Su saludo se perdió: al ver la sala en vez de la partida, el celular se identifica y repite la jugada
+    if (!seat) return ponerAlDia(conn)
     if (pausada) return responder(false, 'La partida está en pausa.')
     // Quien propone todavía ve la mesa de antes de los dados: que espere a ver dónde cayeron.
     if (enSuspenso.length && s.accion.tipo === 'proponerTrato') return responder(false, 'Espera a que termine la jugada en el tablero.')

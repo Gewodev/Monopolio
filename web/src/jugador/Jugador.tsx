@@ -91,6 +91,19 @@ function Pantalla({ children, pose = 'saluda' }: { children: preact.ComponentChi
   return <main class="pantalla centrada"><Logo /><Anfitrion pose={pose} quien="pareja" />{children}</main>
 }
 
+/** Manda el enlace de la mesa por WhatsApp o lo que tenga el celular; si no hay menú de compartir, lo copia. */
+function Invitar({ sala }: { sala: string }) {
+  const [copiado, setCopiado] = useState(false)
+  const url = `${location.origin}/jugar?s=${sala}`
+  const compartir = typeof navigator.share === 'function', copiar = !!(navigator.clipboard as Clipboard | undefined)
+  const invitar = async (): Promise<void> => {
+    if (compartir) return navigator.share({ title: 'PERUPOLY', text: `Entra a mi mesa de PERUPOLY: ${sala}`, url }).catch(() => undefined)
+    await navigator.clipboard.writeText(url).then(() => setCopiado(true), () => undefined)
+  }
+  if (!compartir && !copiar) return null
+  return <button class="boton contorno" type="button" onClick={() => void invitar()}>{copiado ? 'Copiado' : 'Invitar'}</button>
+}
+
 function SalaEspera({ info, pin, yoId }: { info: InfoSala; pin: string | null; yoId: string }) {
   const yo = info.asientos.find(a => a.id === yoId)
   const otros = info.asientos.filter(a => a.id !== yoId)
@@ -115,7 +128,7 @@ function SalaEspera({ info, pin, yoId }: { info: InfoSala; pin: string | null; y
         </ul>
         <div class="sala-anfitrion"><Anfitrion pose={otros.length ? 'baile' : 'pututu'} quien="pareja" /></div>
       </section>
-      <footer><BotonGuia config={info.config} /><p>{otros.length ? 'La partida empieza en la pantalla grande.' : 'Llama a los demás: hacen falta dos para jugar.'}</p><p>Tu PIN para volver: <b>{pin ?? '----'}</b></p></footer>
+      <footer><div class="par"><Invitar sala={info.sala} /><BotonGuia config={info.config} texto="Guía" /></div><p>{otros.length ? 'La partida empieza en la pantalla grande.' : 'Llama a los demás: hacen falta dos para jugar.'}</p><p>Tu PIN para volver: <b>{pin ?? '----'}</b></p></footer>
     </main>
   )
 }

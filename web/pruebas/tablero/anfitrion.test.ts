@@ -589,6 +589,21 @@ describe('asientos y reconexión', () => {
     expect(ultimoPara(c, 'x1', 'estado')).toBeDefined()
   })
 
+  it('a quien juega sin que su saludo haya llegado le pide identificarse en vez de rechazarlo', async () => {
+    const b = await partidaCon(2)
+    const conn = turnoConn(b)
+    const clave = String(ultimoPara(b, conn, 'bienvenido')!.clave)
+    const c = abrirMesa({ almacen: b.almacen })
+    llega(c, 'x1')
+    c.mesa.retomarGuardada()
+    jugar(c, 'x1', 'z', { tipo: 'tirar' })
+    expect(ultimoPara(c, 'x1', 'respuesta')).toBeUndefined()
+    expect(ultimoPara(c, 'x1', 'sala')).toMatchObject({ info: { etapa: 'jugando' } })
+    dice(c, 'x1', { t: 'hola', clave })
+    jugar(c, 'x1', 'z', { tipo: 'tirar' })
+    expect(ultimoPara(c, 'x1', 'respuesta')).toMatchObject({ id: 'z', ok: true })
+  })
+
   it('una partida guardada antes de que existiera el reloj de remate se puede retomar', async () => {
     const b = await partidaCon(2)
     const viejo = JSON.parse(String(b.almacen.valor)) as { config: Record<string, unknown>; partida: { config: Record<string, unknown> } }
