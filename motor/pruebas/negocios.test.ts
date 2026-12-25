@@ -301,3 +301,27 @@ describe('un trato entre otros dos no detiene el turno', () => {
     expect(r.estado.jugadores[r.estado.turno]!.id).toBe('b')
   })
 })
+
+describe('lo que costó cada terreno', () => {
+  const cerrar = (e: Estado, doy: Partial<Lote>, recibo: Partial<Lote>) => {
+    const p = hacer(e, 'a', { tipo: 'proponerTrato', para: 'b', doy: lote(doy), recibo: lote(recibo) }).e
+    return hacer(p, 'b', { tipo: 'aceptarTrato', trato: 1 }).e
+  }
+  const libre = () => { const e = partida(); e.fases = [{ tipo: 'administrar' }]; dar(e, 'b', 6, 8); return e }
+
+  test('al comprar, su precio; en subasta, la puja', () => {
+    expect(hacer(enCompra(), 'a', { tipo: 'comprar' }).e.titulos[3]!.costo).toBe(80)
+    let e = hacer(enCompra(), 'a', { tipo: 'rechazarCompra' }).e
+    e = hacer(e, 'c', { tipo: 'pujar', monto: 45 }).e
+    e = hacer(e, 'a', { tipo: 'retirarse' }).e
+    expect(hacer(e, 'b', { tipo: 'retirarse' }).e.titulos[3]!.costo).toBe(45)
+  })
+  test('una sola carta por dinero tiene precio; un cambio con más cosas, no', () => {
+    expect(cerrar(libre(), { dinero: 130 }, { casillas: [6] }).titulos[6]!.costo).toBe(130)
+    const dos = cerrar(libre(), { dinero: 130 }, { casillas: [6, 8] })
+    expect([dos.titulos[6]!.costo, dos.titulos[8]!.costo]).toEqual([null, null])
+    const e = libre(); dar(e, 'a', 1)
+    const c = cerrar(e, { dinero: 50, casillas: [1] }, { casillas: [6] })
+    expect([c.titulos[1]!.costo, c.titulos[6]!.costo]).toEqual([null, null])
+  })
+})

@@ -72,7 +72,6 @@
 .aviso { position: absolute; z-index: 3; left: 50%; bottom: max(2.2dvh, env(safe-area-inset-bottom)); translate: -50% 0; width: max-content; max-width: min(92vw, 62rem); display: flex; align-items: center; gap: clamp(14px, 1.7vw, 1.75rem); padding: 9px 26px 9px 12px; border-radius: var(--r-l); background: rgb(22 19 32 / 0.94); color: var(--claro); font-size: clamp(1.05rem, 1.55vw, 1.55rem); font-weight: 700; line-height: 1.3; box-shadow: 0 20px 44px -16px rgb(0 0 0 / 0.85); animation: sube-aviso 380ms var(--salir); }
 .aviso > * { flex: none; } .aviso > p { flex: 0 1 auto; } .aviso.decidirCompra > p { white-space: nowrap; } .aviso .disco { --disco: clamp(42px, 3.7vw, 4.4rem); }
 @keyframes sube-aviso { from { transform: translateY(36px); opacity: 0; } }
-.aviso.trato > .oferta { flex: 0 1 auto; min-width: 0; }
 .aviso-chuto { flex: 0 0 clamp(72px, 8.4vw, 8rem); margin: calc(clamp(72px, 8.4vw, 8rem) * -0.4) 0 -12px -6px; }
 .opciones-mesa { display: flex; } .opciones-mesa li { display: grid; padding: 0 clamp(14px, 1.7vw, 1.75rem); border-left: 2px solid var(--linea); white-space: nowrap; } .opciones-mesa li:last-child { padding-right: 0; }
 .opciones-mesa b { font: 800 1.06em/1.2 var(--titulo); } .opciones-mesa .si b { color: var(--dinero); } .opciones-mesa span { font-size: 0.72em; font-weight: 600; color: var(--claro-2); } .opciones-mesa .no-puede b { color: var(--claro-2); }
@@ -87,16 +86,8 @@
 .remate li { display: grid; grid-template-columns: 2.5em 1fr auto; align-items: center; gap: 12px; padding: 4px 12px 4px 6px; border-radius: var(--r-s); } .remate li .retrato { width: 2.5em; height: 2.5em; }
 .remate li small { color: var(--claro-2); font-weight: 600; } .remate li.gana { background: var(--dinero); color: var(--tinta); } .remate li.gana small { color: var(--tinta); }
 .aviso.subasta .cuenta { position: absolute; top: clamp(14px, 1.5vw, 1.5rem); right: clamp(14px, 1.5vw, 1.5rem); }
-/* Trato: dos bandejas */
-.aviso.trato { padding: 16px 28px; } .oferta { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: clamp(16px, 2vw, 2rem); }
-.oferta > div { display: grid; grid-template-columns: auto 1fr; column-gap: 14px; align-items: center; } .oferta .disco { grid-row: span 2; align-self: center; }
-.oferta p { font-size: 0.82em; } .lote { display: flex; flex-wrap: wrap; gap: 5px 6px; margin-top: 4px; font-size: 0.74em; } .lote li { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border-radius: 6px; background: var(--g, var(--noche-3)); color: var(--gt, var(--claro)); font-weight: 800; white-space: nowrap; } .lote .plata { background: var(--dinero); color: var(--tinta); }
 
 .reloj-mesa { position: absolute; z-index: 3; top: max(14px, env(safe-area-inset-top)); left: 50%; translate: -50% 0; padding: 6px 18px; border-radius: 99px; background: var(--noche-2); color: var(--dinero); font-weight: 800; font-size: 1.15rem; }
-.trato-aparte { position: absolute; z-index: 3; top: calc(max(14px, env(safe-area-inset-top)) + 48px); left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 8px; margin: 0; padding: 6px 18px; border-radius: 99px; background: var(--noche-2); color: var(--claro); font-weight: 700; font-size: 1.05rem; white-space: nowrap; }
-/* A los lados del tablero solo hay mesa: ahí no tapa ninguna casilla */
-@media (orientation: landscape) { .trato-aparte { top: max(20px, env(safe-area-inset-top)); left: var(--seguro); translate: none; max-width: 17.6vw; flex-wrap: wrap; border-radius: var(--r-m); white-space: normal; } }
-@media (orientation: landscape) and (max-aspect-ratio: 3/2) { .trato-aparte { top: 50%; max-width: 10.5rem; } }
 .boton-menu { position: absolute; z-index: 4; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); display: grid; place-items: center; width: 52px; height: 52px; border: 0; border-radius: var(--r-m); background: var(--noche-2); color: var(--claro); transition: transform var(--rapido) var(--salir); }
 .boton-menu:active { transform: scale(0.94); }
 .ausente { position: absolute; z-index: 6; top: 50%; left: 50%; translate: -50% -50%; width: min(500px, 88vw); padding: var(--e6); border-radius: var(--r-l); background: var(--papel); color: var(--tinta); text-align: center; font-size: 1.2rem; font-weight: 600; box-shadow: 0 26px 60px rgb(0 0 0 / 0.65); }
@@ -157,7 +148,6 @@
 @media (max-width: 720px) {
   .placa-bienes { padding-inline: 8px; gap: 4px; } .placa-bienes span { gap: 3px; } .placa-bienes .icono, .placa-bienes svg { width: 15px; height: 15px; }
   .aviso { width: max-content; gap: 12px; padding: 10px 16px 10px 12px; font-size: 1rem; } .aviso.decidirCompra { flex-wrap: wrap; justify-content: center; } .aviso-chuto { flex-basis: 64px; margin-top: -26px; } .opciones-mesa li:first-child { border: 0; padding-left: 0; }
-  .aviso.trato { padding: 12px 14px; } .oferta { gap: 10px; } .oferta > div { grid-template-columns: 1fr; } .oferta .disco { grid-row: auto; --disco: 40px; margin-bottom: 8px; } .oferta p { display: none; }
   .remate ul { grid-template-columns: 1fr; } .menu-gente { grid-template-columns: 1fr; } .menu-gente figure { width: 200px; justify-self: center; }
 }
 /* Tablet 4:3: no hay ancho a los lados, los marcadores van arriba y abajo */

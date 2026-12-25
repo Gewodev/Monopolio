@@ -164,11 +164,14 @@ function aplicarEfecto(c: Jugada, j: Jugador, x: Efecto): void {
 
 // ───────────────────────────── Propiedades y construcciones
 
-function entregar(c: Jugada, casilla: number, a: string | null): void {
+/** `costo` es lo que pagó quien la recibe; `null` si llegó en un cambio y no se le puede poner un solo precio. */
+function entregar(c: Jugada, casilla: number, a: string | null, costo: number | null): void {
   const t = titulo(c.e, casilla)
   c.ev.push({ tipo: 'propiedad', casilla, de: t.dueno, a })
   t.dueno = a
   delete t.interesPagado
+  if (a === null) delete t.costo
+  else t.costo = costo
 }
 function nivelar(c: Jugada, casilla: number, nivel: number): void {
   const t = titulo(c.e, casilla)
@@ -227,7 +230,7 @@ function atenderSubasta(c: Jugada, f: FaseSubasta): boolean {
   if (f.lider === null) return true
   if (f.objeto.clase === 'propiedad') {
     pagar(c, f.lider, BANCO, f.puja, 'subasta')
-    entregar(c, f.objeto.casilla, f.lider)
+    entregar(c, f.objeto.casilla, f.lider, f.puja)
     return true
   }
   pagar(c, f.lider, BANCO, f.puja, 'construccion')
@@ -254,9 +257,11 @@ function cerrarTrato(c: Jugada, como: 'aceptado' | 'rechazado' | 'retirado' | 'a
   if (como !== 'aceptado') return
   pagar(c, f.de, f.para, f.doy.dinero, 'trato')
   pagar(c, f.para, f.de, f.recibo.dinero, 'trato')
-  for (const [de, a, lote] of [[f.de, f.para, f.doy], [f.para, f.de, f.recibo]] as const) {
+  for (const [de, a, lote, vuelta] of [[f.de, f.para, f.doy, f.recibo], [f.para, f.de, f.recibo, f.doy]] as const) {
+    // Una sola carta por puro dinero es una compra: tiene precio
+    const compra = lote.casillas.length === 1 && !lote.dinero && !lote.salvoconductos && !vuelta.casillas.length && !vuelta.salvoconductos
     jugador(c.e, a).salvoconductos.push(...jugador(c.e, de).salvoconductos.splice(0, lote.salvoconductos))
-    for (const casilla of lote.casillas) entregar(c, casilla, a)
+    for (const casilla of lote.casillas) entregar(c, casilla, a, compra ? vuelta.dinero : null)
   }
   for (const [a, lote] of [[f.para, f.doy], [f.de, f.recibo]] as const) cobrarIntereses(c, a, lote.casillas)
 }
@@ -302,13 +307,13 @@ function eliminar(c: Jugada, id: string, partes: Parte[]): void {
 
   if (heredero !== null) {
     jugador(e, heredero).salvoconductos.push(...j.salvoconductos.splice(0))
-    for (const p of suyas) entregar(c, p.id, heredero)
+    for (const p of suyas) entregar(c, p.id, heredero, 0)
     cobrarIntereses(c, heredero, suyas.map(p => p.id))
   } else {
     for (const carta of j.salvoconductos.splice(0)) devolverTarjeta(e, carta)
     for (const p of suyas) {
       titulo(e, p.id).hipotecada = false
-      entregar(c, p.id, null)
+      entregar(c, p.id, null, null)
     }
     if (suyas.length && e.config.subastas) {
       // Debajo de lo que esté en curso: si no, quien va ganando una subasta podría gastar aquí lo que ya ofreció,
@@ -435,7 +440,7 @@ function ejecutar(c: Jugada, id: string, a: Accion): void {
       if (f.tipo !== 'decidirCompra') return
       e.fases.pop()
       pagar(c, id, BANCO, propiedad(f.casilla).precio, 'compra')
-      return entregar(c, f.casilla, id)
+      return entregar(c, f.casilla, id, propiedad(f.casilla).precio)
     case 'rechazarCompra':
       if (f.tipo !== 'decidirCompra') return
       e.fases.pop()

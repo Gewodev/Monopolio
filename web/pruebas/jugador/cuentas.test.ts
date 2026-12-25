@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { accionesPermitidas, aplicar, configInicial, crearPartida, prediosDe, propiedad, vistaPublica, type Estado, type FaseDeuda, type Lote } from '@soles/motor'
-import { avance, entregaDe, formasDeJuntar, gruposQueCierra, igualar, ofertas, valorLote } from '../../src/jugador/cuentas.ts'
+import { soles } from '../../src/comun/catalogo.ts'
+import { ideasPara } from '../../src/tablero/EscenaTrato.tsx'
+import { avance, costoDe, entregaDe, formasDeJuntar, gruposQueCierra, igualar, ofertas, oportunidades, valorLote } from '../../src/jugador/cuentas.ts'
 
 const partida = (cambiar: (e: Estado) => void) => {
   const { estado } = crearPartida({ partida: 'P', jugadores: ['a', 'b', 'c'].map(id => ({ id, nombre: id.toUpperCase(), ficha: id })), config: configInicial }, () => 0.5)
@@ -61,5 +63,29 @@ describe('deuda y quiebra', () => {
     expect(r.eventos.find(ev => ev.tipo === 'eliminado')).toMatchObject({ acreedor: dice.hereda })
     expect(dice.cartas).toEqual(selva)
     expect(dice.puesto).toBe(3)
+  })
+})
+
+describe('ideas y costo', () => {
+  it('propone primero lo que completa un grupo y nunca lo construido', () => {
+    const norte = prediosDe('norte').map(p => p.id)
+    const e = partida(e => {
+      e.titulos[selva[0]!] = de('a'); e.titulos[selva[1]!] = de('b')
+      for (const id of norte.slice(1)) e.titulos[id] = de('a')
+      e.titulos[norte[0]!] = de('c')
+    })
+    expect(oportunidades(e, 'a').map(o => [o.serie.clave, o.de, o.cartas, o.faltan])).toEqual([['norte', 'c', [norte[0]], 0], ['selva', 'b', [selva[1]], 1]])
+    e.titulos[norte[0]!]!.nivel = 1
+    expect(oportunidades(e, 'a').map(o => o.serie.clave)).toEqual(['selva'])
+  })
+  it('las ideas de la mesa no hablan de quienes negocian ni de lo que ya está en el trato', () => {
+    const e = partida(e => { e.titulos[selva[0]!] = de('a'); e.titulos[selva[1]!] = de('b'); e.titulos[selva[2]!] = de('b') })
+    const trato = (casillas: number[]) => ({ id: 1, de: 'b', para: 'c', doy: lote({ casillas }), recibo: lote() })
+    expect(ideasPara(e, trato([]))[0]).toMatch(/^A: B tiene .* completas Selva/)
+    expect(ideasPara(e, trato([selva[1]!])).some(t => t.startsWith('A:'))).toBe(false)
+  })
+  it('dice lo que costó, y nada si no se sabe', () => {
+    const e = partida(e => { e.titulos[selva[0]!] = { ...de('a'), costo: 130 }; e.titulos[selva[1]!] = { ...de('a'), costo: null }; e.titulos[selva[2]!] = de('a') })
+    expect(selva.map(id => costoDe(e, id))).toEqual([`Costó ${soles(130)}`, 'Llegó en un cambio', ''])
   })
 })

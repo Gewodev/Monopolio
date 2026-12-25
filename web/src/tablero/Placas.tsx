@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { casillas, faseDe, esperandoA, MAX_INTENTOS_COMISARIA, patrimonio, propiedadesDe, type Estado, type Jugador } from '@soles/motor'
+import { casillas, faseDe, esperandoA, MAX_INTENTOS_COMISARIA, patrimonio, propiedadesDe, tratoAparte, type Estado, type Jugador } from '@soles/motor'
 import { colorDe, soles } from '../comun/catalogo.ts'
 import type { Asiento, MesaTablero } from '../comun/contrato.ts'
 import { Casa, Hotel } from '../comun/Obra.tsx'
@@ -69,7 +69,8 @@ export function Placas({ mesa, estado }: { mesa: MesaTablero; estado: Estado }) 
   const visto = mesa.mostrado.value
   const alDia = visto?.partida === estado.partida
   const e = mesa.animando.value && alDia ? visto : estado
-  const espera = esperandoA(e)
+  // Quien responde un trato aparte no lleva el marco de espera: a quien se espera es al del turno
+  const espera = tratoAparte(e) ? [] : esperandoA(e)
   const mitad = Math.ceil(e.jugadores.length / 2)
   const niveles = (id: string) => Object.values(e.titulos).reduce((n, t) => (t.dueno === id ? { casas: n.casas + (t.nivel < 5 ? t.nivel : 0), hoteles: n.hoteles + (t.nivel === 5 ? 1 : 0) } : n), { casas: 0, hoteles: 0 })
   // El orden se está sorteando: las placas entran cuando ya se sabe quién va primero.
