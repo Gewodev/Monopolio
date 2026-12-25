@@ -12,7 +12,7 @@ const ruta = (r: string) => fileURLToPath(new URL(r, import.meta.url))
 beforeAll(async () => {
   process.env.WRANGLER_SEND_METRICS = 'false'
   mkdirSync(ruta('../../web/dist'), { recursive: true })   // wrangler exige la carpeta aunque la web no esté compilada
-  worker = await unstable_dev(ruta('../origen.ts'), {
+  worker = await unstable_dev(ruta('../worker.ts'), {
     config: ruta('../wrangler.jsonc'), ip: '127.0.0.1', port: 0, local: true, persist: false, vars: { MUDO_MS: '2000' }, logLevel: 'error',
     experimental: { disableExperimentalWarning: true },
   })
