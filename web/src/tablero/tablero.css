@@ -94,11 +94,13 @@
 .aviso.subasta .cuenta { position: absolute; top: clamp(14px, 1.5vw, 1.5rem); right: clamp(14px, 1.5vw, 1.5rem); }
 
 .reloj-mesa { position: absolute; z-index: 3; top: max(14px, env(safe-area-inset-top)); left: 50%; translate: -50% 0; padding: 6px 18px; border-radius: 99px; background: var(--noche-2); color: var(--dinero); font-weight: 800; font-size: 1.15rem; }
-/* Para volver a entrar sin detener la partida: código y QR en la esquina; al tocarlo se agranda */
-.entrada { position: absolute; z-index: 3; left: max(14px, env(safe-area-inset-left)); bottom: max(14px, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 10px; padding: 6px 14px 6px 6px; border: 0; border-radius: var(--r-s); background: var(--noche-2); color: var(--claro); text-align: left; transition: transform var(--rapido) var(--salir), background-color 260ms, color 260ms; }
-.entrada:active { transform: scale(0.96); } .entrada .qr { display: block; width: clamp(76px, 10.5dvh, 8.5rem); height: auto; border-radius: 6px; }
-.entrada small { display: block; font-size: clamp(0.82rem, 0.95vw, 1.15rem); font-weight: 650; line-height: 1.25; color: var(--claro-2); } .entrada b { font: 900 clamp(1.2rem, 1.7vw, 2.1rem)/1.15 var(--titulo); letter-spacing: 0.05em; color: var(--dinero); }
-.entrada.falta { background: var(--dinero); color: var(--tinta); } .entrada.falta small, .entrada.falta b { color: inherit; }
+/* Para volver a entrar: una etiqueta chica con el código; el QR sale solo cuando falta alguien, o en grande al tocarla */
+.entrada { position: absolute; z-index: 3; left: max(14px, env(safe-area-inset-left)); bottom: max(14px, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 4px 12px; border: 0; border-radius: var(--r-s); background: rgb(22 19 32 / 0.72); color: var(--claro); text-align: left; transition: transform var(--rapido) var(--salir), opacity 260ms; }
+.entrada::before { content: ''; position: absolute; inset: -6px; } .entrada:active { transform: scale(0.96); }
+.entrada span { display: flex; align-items: baseline; gap: 7px; } .entrada small { font-size: clamp(0.78rem, 0.85vw, 1rem); font-weight: 650; line-height: 1.25; color: var(--claro-2); } .entrada b { font: 800 clamp(0.92rem, 1.05vw, 1.3rem)/1.2 var(--titulo); letter-spacing: 0.06em; }
+.mesa.plano .entrada:not(.falta), .mesa.cerca .entrada:not(.falta) { opacity: 0; pointer-events: none; }
+.entrada.falta { padding: 5px 12px 5px 5px; background: var(--noche-2); animation: sube-aviso 380ms var(--salir); } .entrada.falta span { display: grid; gap: 1px; } .entrada.falta b { color: var(--dinero); }
+.entrada .qr { display: block; width: clamp(72px, 8.2dvh, 7rem); height: auto; border-radius: 6px; }
 .papel.volver { width: min(92vw, 27rem); text-align: center; justify-items: center; } .volver .qr { width: min(100%, 48dvh); height: auto; margin-inline: auto; display: block; } .volver > b { font: 900 clamp(2.6rem, 9dvh, 4.6rem)/1 var(--titulo); letter-spacing: 0.05em; }
 .boton-menu { position: absolute; z-index: 4; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); display: grid; place-items: center; width: 52px; height: 52px; border: 0; border-radius: var(--r-m); background: var(--noche-2); color: var(--claro); transition: transform var(--rapido) var(--salir); }
 .boton-menu:active { transform: scale(0.94); }
@@ -147,10 +149,6 @@
   .aviso.subasta { left: 50%; right: auto; top: auto; bottom: max(24px, env(safe-area-inset-bottom)); translate: -50% 0; width: min(92vw, 40rem); font-size: clamp(1.1rem, 2.6vw, 1.7rem); animation-name: sube-aviso; } .remate ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } .remate output { font-size: clamp(2.6rem, 9vw, 5rem); }
   .final { right: 50%; translate: 50% 0; top: auto; bottom: 20px; width: min(40rem, calc(100vw - 32px)); max-height: 58dvh; }
 }
-/* Cuatro marcadores por lado: el QR cabe justo debajo */
-@media (orientation: landscape) and (min-height: 521px) { .mesa:has(.placas.n4) .entrada .qr { width: 8.2dvh; } }
-/* Tablet vertical: el tablero llega casi al borde de arriba; el QR sale solo si falta alguien */
-@media (orientation: portrait) and (min-aspect-ratio: 13/20) { .entrada:not(.falta) { padding: 8px 14px; } .entrada:not(.falta) .qr { display: none; } .entrada:not(.falta) span { display: flex; align-items: baseline; gap: 8px; } }
 /* Vertical y angosto, o mesa llena en vertical: la ficha va arriba y los datos debajo */
 @media (orientation: portrait) and (max-width: 860px) {
   .placas { gap: 8px; } .placas.n4 .placa { grid-template: 'f' 42% 'd' 1fr / 1fr; } .placas.n4 .placa-bienes, .placas.n4 .placa-frase { display: none; }
@@ -173,7 +171,7 @@
   .placa, .placa.breve { height: 86px; } .placa-bienes { display: none; } .placa { grid-template: 'f d' 1fr / 28% minmax(0, 1fr); } .placas .placa.turno { transform: none; }
   .rotulo-cobro { right: auto; left: var(--seguro); top: auto; bottom: 11dvh; translate: none; width: 35vw; padding: 16px 20px; }
   .mesa.cerca .placas.izq { transform: translateY(-140%); } .mesa.cerca .placas.der { transform: translateY(140%); }
-  .rotulo-suma { bottom: 112px; } .entrada { bottom: 112px; flex-direction: column; align-items: flex-start; gap: 5px; padding: 6px 8px; max-width: 8.6rem; }
+  .rotulo-suma { bottom: 112px; } .entrada { bottom: 112px; } .entrada.falta { flex-direction: column; align-items: flex-start; gap: 5px; padding: 6px 8px; max-width: 8.6rem; }
   .aviso, .relato { bottom: 116px; } .mesa.cerca .aviso:not(.subasta), .mesa.cerca .relato { bottom: 24px; } .aviso.subasta { bottom: auto; }
 }
 /* Celular echado haciendo de tablero */
@@ -181,6 +179,6 @@
   .placas { width: 158px; gap: 8px; } .placa, .placa.breve { height: min(70px, calc(80dvh / var(--n, 4))); grid-template: 'f d' 1fr / 28% minmax(0, 1fr); } .placa-saldo { font-size: 1.12rem; } .placa-nombre { font-size: 0.82rem; } .placa-bienes, .placa-frase { display: none; } .placa-datos { padding: 2px 6px 2px 9px; }
   .aviso { padding: 7px 16px 7px 10px; font-size: 0.95rem; } .aviso .disco { --disco: 36px; } .aviso-chuto { display: none; }
   .aviso.subasta { padding: 12px 14px; } .remate output { font-size: 2.3rem; } .remate ul { margin-top: 6px; gap: 0; } .remate li { padding-block: 1px; }
-  .entrada { padding: 5px 10px; left: var(--seguro); bottom: 8px; } .entrada .qr { display: none; } .entrada span { display: flex; align-items: baseline; gap: 6px; } .entrada small { font-size: 0.72rem; } .entrada b { font-size: 0.95rem; }
+  .entrada { min-height: 30px; padding: 2px 10px; left: var(--seguro); bottom: 8px; } .entrada .qr { display: none; } .entrada.falta { padding: 4px 10px; }
   .boton-menu { width: 44px; height: 44px; } .final { gap: 8px; } .final header { grid-template-columns: 64px 1fr; } .final li { padding-block: 2px; font-size: 0.95rem; } .final li .retrato { width: 32px; }
 }
