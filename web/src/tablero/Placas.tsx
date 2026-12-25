@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { casillas, cima, esperandoA, MAX_INTENTOS_COMISARIA, patrimonio, propiedadesDe, type Estado, type Jugador } from '@soles/motor'
+import { casillas, faseDe, esperandoA, MAX_INTENTOS_COMISARIA, patrimonio, propiedadesDe, type Estado, type Jugador } from '@soles/motor'
 import { colorDe, soles } from '../comun/catalogo.ts'
 import type { Asiento, MesaTablero } from '../comun/contrato.ts'
 import { Icono } from '../comun/Icono.tsx'
@@ -54,7 +54,7 @@ function Cambio({ valor }: { valor: number }) {
 function fraseDe(e: Estado, j: Jugador, asiento: Asiento | undefined): { texto: string; alerta?: boolean } {
   if (!j.activo) return { texto: 'Fuera de la partida' }
   if (asiento?.conectado === false) return { texto: 'Sin conexión', alerta: true }
-  const f = cima(e), turno = e.jugadores[e.turno]?.id === j.id
+  const f = faseDe(e, j.id), turno = e.jugadores[e.turno]?.id === j.id
   if (f.tipo === 'subasta') return { texto: f.lider === j.id ? 'Va ganando' : f.enPie.includes(j.id) ? 'En la subasta' : 'Se retiró' }
   if (f.tipo === 'deuda' && f.deudor === j.id) return { texto: `Debe ${soles(f.partes.reduce((s, p) => s + p.monto, 0))}`, alerta: true }
   if (f.tipo === 'trato' && (f.de === j.id || f.para === j.id)) return { texto: f.para === j.id ? 'Responde el trato' : 'Propuso un trato' }
