@@ -120,19 +120,3 @@ export function texturaEtiqueta(texto: string, fondo: string, letra: string, tex
   rotulo(g, texto, 256, 86, w - 50, 92, letra)
   return tex.de(l)
 }
-
-/** Número grande con contorno: los puestos del podio. */
-export function texturaNumero(texto: string, color: string, tex: Texturas): CanvasTexture {
-  const l = lienzo(320, 256)
-  const g = l.g
-  g.font = fuente(210)
-  g.textAlign = 'center'
-  g.textBaseline = 'middle'
-  g.lineJoin = 'round'
-  g.strokeStyle = TINTA
-  g.lineWidth = 44
-  g.strokeText(texto, 160, 140)
-  g.fillStyle = color
-  g.fillText(texto, 160, 140)
-  return tex.de(l)
-}

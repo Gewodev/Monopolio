@@ -74,4 +74,7 @@ export const ease = {
   arco: (k: number) => 4 * k * (1 - k),
 }
 
+/** Quien pidió menos movimiento no ve sacudidas ni giros. */
+export const enCalma = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches
+
 export const lerp = (a: number, b: number, k: number): number => a + (b - a) * k

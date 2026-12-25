@@ -92,8 +92,9 @@ export function Menu({ mesa, escena, cerrar }: { mesa: MesaTablero; escena: Esce
           </div>
         )}
         <footer class="papel-botones fila">
-          {etapa === 'jugando' && <button class="boton sol" onClick={() => { mesa.pausar(true); cerrar() }}>Pausar</button>}
-          <button class={`boton ${salir ? 'rojo' : 'noche'}`} onClick={() => { if (salir) { mesa.otraPartida(); cerrar() } else setSalir(true) }}>{salir ? 'Sí, terminar esta partida' : 'Terminar partida'}</button>
+          {etapa === 'jugando' && !salir && <button class="boton sol" onClick={() => { mesa.pausar(true); cerrar() }}>Pausar</button>}
+          {salir && etapa === 'jugando' && <button class="boton sol" onClick={() => { mesa.acabar(); cerrar() }}>Terminar y ver quién gana</button>}
+          <button class={`boton ${salir ? 'rojo' : 'noche'}`} onClick={() => { if (salir) { mesa.otraPartida(); cerrar() } else setSalir(true) }}>{!salir ? 'Terminar partida' : etapa === 'jugando' ? 'Salir sin contar' : 'Sí, terminar esta partida'}</button>
         </footer>
       </section>
     </div>

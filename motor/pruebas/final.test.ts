@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import {
-  accionesPermitidas, accionPorDefecto, avisarTiempo, comprobarInvariantes, esperandoA, patrimonio, recibir, retirarJugador,
+  acabarPartida, accionesPermitidas, accionPorDefecto, avisarTiempo, balance, comprobarInvariantes, esperandoA, faltanPorJugar, patrimonio, recibir, retirarJugador,
   type Estado, type Solicitud,
 } from '../src/index.ts'
 import { cima, dados, dar, darGrupo, efectivo, falla, hacer, jug, nivelar, pagos, partida, semilla } from './ayuda.ts'
@@ -100,9 +100,33 @@ describe('límite de tiempo', () => {
     e = hacer(e, 'c', { tipo: 'terminarTurno' }).e
     expect(cima(e)).toMatchObject({ tipo: 'fin', motivo: 'tiempo', ganadores: ['b'] })
   })
+  test('dice a quiénes les falta jugar en la última ronda, y cuándo es la última jugada', () => {
+    const e0 = partida(); e0.fases = [{ tipo: 'administrar' }]; e0.turno = 1
+    expect(faltanPorJugar(e0)).toEqual([])
+    const r = avisarTiempo(e0)
+    if (!r.ok) throw new Error(r.error)
+    expect(faltanPorJugar(r.estado)).toEqual(['b', 'c'])
+    let { e } = hacer(r.estado, 'b', { tipo: 'terminarTurno' })
+    expect(faltanPorJugar(e)).toEqual(['c'])
+    e.fases = [{ tipo: 'administrar' }]
+    e = hacer(e, 'c', { tipo: 'terminarTurno' }).e
+    expect(faltanPorJugar(e)).toEqual([])
+  })
+  test('si el último de la ronda ya quebró, la última jugada es de quien va antes', () => {
+    const e = partida(); e.tiempoAgotado = true; e.turno = 1; e.jugadores[2]!.activo = false
+    expect(faltanPorJugar(e)).toEqual(['b'])
+  })
+  test('la mesa puede parar y contar en cualquier momento', () => {
+    const e = partida(); dar(e, 'b', 35); e.fases = [{ tipo: 'administrar' }, { tipo: 'deuda', deudor: 'a', partes: [{ a: 'banco', monto: 9000 }], motivo: 'pago' }]
+    const r = acabarPartida(e)
+    if (!r.ok) throw new Error(r.error)
+    expect(r.estado.fases).toMatchObject([{ tipo: 'fin', motivo: 'acuerdo', ganadores: ['b'] }])
+    expect(acabarPartida(r.estado).ok).toBe(false)
+  })
   test('el patrimonio cuenta efectivo, títulos y construcciones', () => {
     const e = partida(); darGrupo(e, 'a', 'desierto', 2); dar(e, 'a', 5); e.titulos[5]!.hipotecada = true
     expect(patrimonio(e, 'a')).toBe(1600 + 70 + 80 + 4 * 50 + 95)
+    expect(balance(e, 'a')).toEqual({ dinero: 1600, terrenos: 70 + 80 + 95, obras: 200, cuantos: 3, casas: 4, hoteles: 0 })
   })
 })
 

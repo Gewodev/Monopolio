@@ -10,7 +10,7 @@ export function cercano(angulo: number, actual: number): number {
 }
 
 export function tomar(m: Mundo, t: Partial<Toma>): void {
-  Object.assign(m.toma, { dx: 0, dy: 0, theta: null, sigue: null, rapidez: 260, luz: 1, orbita: 0 }, t)
+  Object.assign(m.toma, { dx: 0, dy: 0, theta: null, sigue: null, rapidez: 260, luz: 1, orbita: 0, niebla: 0, corte: false }, t)
 }
 export const tomaGeneral = (m: Mundo, rapidez = 340): void => tomar(m, { punto: new Vector3(), zoom: 1, phi: cercano(0, m.toma.phi), rapidez })
 
@@ -48,9 +48,13 @@ export function tomaCompra(m: Mundo, casilla: number): void {
 export function tomaRemate(m: Mundo): void {
   tomar(m, { punto: new Vector3(0, 0.5, 1.0), zoom: m.parada() ? 0.62 : 0.50, theta: 0.98, phi: cercano(0, m.toma.phi), dx: m.parada() ? 0 : -0.13, dy: m.parada() ? 0.02 : 0.15, rapidez: 320, luz: 0.85 })
 }
-/** El podio, a la izquierda de la tabla final. */
-export function tomaPodio(m: Mundo): void {
-  tomar(m, { punto: new Vector3(0, 0.9, 0), zoom: m.parada() ? 0.44 : 0.34, theta: 1.05, phi: cercano(0, m.toma.phi), dx: m.parada() ? 0 : -0.24, dy: m.parada() ? -0.2 : 0, rapidez: 520 })
+/** El podio entero, a la izquierda de la tabla final; con la pantalla parada, encima de ella. */
+export function tomaPodio(m: Mundo, cuantos = 3): void {
+  const punto = new Vector3(cuantos < 3 ? -0.75 : 0, 1.5, 0.2), ancho = cuantos < 3 ? 4.1 : 5.35
+  // La tabla ocupa casi la mitad: el podio se encuadra en lo que queda libre
+  tomar(m, m.parada()
+    ? { punto, zoom: m.encuadre(3.7 / 0.44, ancho), theta: 1.3, phi: cercano(0, m.toma.phi), dy: -0.25, rapidez: 420, niebla: 1 }
+    : { punto, zoom: m.encuadre(4.1, ancho / 0.56), theta: 1.36, phi: cercano(0, m.toma.phi), dx: -0.225, dy: 0.02, rapidez: 420, niebla: 1 })
 }
 
 let pedido = 0
@@ -84,7 +88,7 @@ export function tomaDeFase(m: Mundo, e: Estado): void {
     void exponer(m, null)
     const deudor = f.tipo === 'deuda' ? m.fichas.mapa.get(f.deudor) : undefined
     if (deudor) tomaCasilla(m, deudor.casilla, { zoom: 0.46, dy: 0.04 })
-    else if (f.tipo === 'fin') tomaPodio(m)
+    else if (f.tipo === 'fin') tomaPodio(m, f.clasificacion.length)
     else tomaGeneral(m)
   }
 }

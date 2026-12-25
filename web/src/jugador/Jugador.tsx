@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
-import { cima, faseDe, type Accion, type Vista } from '@soles/motor'
+import { cima, faltanPorJugar, faseDe, type Accion, type Vista } from '@soles/motor'
 import type { EstadoConexion, Gesto, InfoSala, MesaCelular } from '../comun/contrato.ts'
 import { ajustes } from '../comun/ajustes.ts'
 import { Anfitrion, type Pose } from '../comun/Anfitrion.tsx'
@@ -34,6 +34,7 @@ import { claveEscena, contar, haciendo, nombreDe, opcion, turnosHasta, type Pest
 import { Vuelos, type Vuelo } from './Vuelos.tsx'
 import { RecordarCodigo, CodigoRegreso } from './CodigoRegreso.tsx'
 import { Reconectando } from './Reconectando.tsx'
+import { SeAcabo } from './Fin.tsx'
 import { EmpiezaTurno, MiTurno, QuienJuega } from './Turno.tsx'
 import './jugador.css'
 import './escenas.css'
@@ -283,6 +284,7 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
   const miTurno = esperando.includes(yo)
   const estado = f.tipo === 'fin' ? 'Partida terminada' : !jugador?.activo ? 'Fuera de la partida' : miTurno ? (vista.jugadores[vista.turno]?.id === yo ? 'Es tu turno' : 'Te toca responder') : jugador.comisaria !== null ? 'En la Comisaría' : 'Esperas tu turno'
   const enJuego = !!jugador?.activo && f.tipo !== 'fin'
+  const faltan = faltanPorJugar(vista)
   const esMio = enJuego && vista.jugadores[vista.turno]?.id === yo
   const empieza = escenaAbierta && f.tipo === 'tirar' && vista.dobles === 0 && !primero && anunciado !== vista.numeroTurno
   const avisoVisto = primero || (escenaAbierta && aviso?.deFondo) ? null : aviso
@@ -324,7 +326,7 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
           setBorrador({ con: f.de, doy: f.recibo, recibo: f.doy, contra: id, abierto: true })
           setPestana('cambiar')
         }} />}
-      {empieza && <EmpiezaTurno key={vista.numeroTurno} asiento={asiento} alTerminar={() => setAnunciado(vista.numeroTurno)} />}
+      {empieza && <EmpiezaTurno key={vista.numeroTurno} asiento={asiento} faltan={faltan.length} alTerminar={() => setAnunciado(vista.numeroTurno)} />}
       {tratando && <ArmarTrato key={borrador.con} mesa={mesa} vista={vista} opciones={opciones} yo={yo} asientos={info.asientos} borrador={borrador} setBorrador={setBorrador} jugar={jugar} />}
       {obra && <Construir clave={obra} mesa={mesa} vista={vista} opciones={opciones} yo={yo} jugar={jugar} alVolver={() => setObra(null)} />}
       {capa === 'billetera' && <Billetera efectivo={visto} alCerrar={() => setCapa(null)} />}
@@ -336,6 +338,7 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
       <Vuelos items={vuelos} />
       {cierres[0] && !paso && <VerCierre key={cierres[0].id} cierre={cierres[0]} asientos={info.asientos} alTerminar={() => setCierres(prev => prev.slice(1))} />}
       <p class={`aviso${avisoVisto ? ` ${avisoVisto.tono}` : ' nada'}${escenaAbierta || tratando || obra ? ' en-alto' : ''}`} role="status" aria-live="polite">{avisoVisto?.texto}</p>
+      {mesa.acabando.value && <SeAcabo asiento={asiento} />}
       {info.pausada && <div class="pausa" role="alert"><Anfitrion pose="piensa" quien="ella" /><h2>Partida en pausa</h2><p>Sigue cuando la reanuden en la pantalla grande.</p></div>}
     </main>
   )
@@ -352,11 +355,12 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
         <button class="boton accion principal" type="button" disabled={enviando} onClick={() => jugar({ tipo: 'terminarTurno' })}>Terminar mi turno<Reloj mesa={mesa} /></button>
       </MiTurno>
     )
-    const faltan = enJuego && !miTurno && !esMio ? turnosHasta(vista, yo) : 0
+    // En la última ronda, a quien ya jugó no le vuelve a tocar
+    const espero = enJuego && !miTurno && !esMio && (!faltan.length || faltan.includes(yo)) ? turnosHasta(vista, yo) : 0
     const delTurno = vista.jugadores[vista.turno]?.id ?? yo
     const accion = quien === delTurno ? haciendo(f, vista) : `${nombreDe(vista, quien, yo)} ${haciendo(f, vista)}`
     const detalle = f.tipo === 'fin' ? undefined : miTurno ? 'Te toca decidir' : hecho ?? (animando !== null ? 'Mira el tablero' : accion.charAt(0).toUpperCase() + accion.slice(1))
-    return <QuienJuega asiento={info.asientos.find(a => a.id === delTurno)} faltan={faltan} detalle={detalle}
-      rotulo={f.tipo === 'fin' ? 'La partida terminó' : delTurno === yo ? 'Tu turno' : `Turno de ${nombreDe(vista, delTurno, yo)}`} />
+    return <QuienJuega asiento={info.asientos.find(a => a.id === delTurno)} faltan={espero} detalle={detalle}
+      rotulo={f.tipo === 'fin' ? 'La partida terminó' : faltan.length ? `${faltan.length === 1 ? 'Última jugada' : 'Última ronda'}: ${nombreDe(vista, delTurno, yo)}` : delTurno === yo ? 'Tu turno' : `Turno de ${nombreDe(vista, delTurno, yo)}`} />
   }
 }

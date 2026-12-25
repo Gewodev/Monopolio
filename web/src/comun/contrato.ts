@@ -66,7 +66,7 @@ export type AlCelular =
       eventos: Evento[]
     }
   /** El tablero está animando una jugada; el nuevo estado llega cuando termina. */
-  | { t: 'animando'; jugador: string }
+  | { t: 'animando'; jugador: string; /** Es la escena del final: se acabó, pero todavía no se dice quién ganó. */ fin?: true }
   | { t: 'respuesta'; id: string; ok: boolean; error?: string }
   | { t: 'fuera'; motivo: string }
   | { t: 'conectado' | 'sinTablero' | 'salaNoExiste' | 'lleno' | 'pulso' }
@@ -120,6 +120,8 @@ export interface MesaTablero {
   retirar(asiento: string): void
   /** Desconecta el celular que usa ese asiento y le cambia el código: para cuando no lo tiene su dueño. */
   liberar(asiento: string): void
+  /** Para aquí y cuenta: gana el mayor patrimonio de este momento. */
+  acabar(): void
   /** Cierra la partida actual y vuelve a la sala con la misma gente. */
   otraPartida(): void
   cerrar(): void
@@ -142,6 +144,8 @@ export interface MesaCelular {
   readonly vence: ReadonlySignal<number | null>
   /** El tablero está mostrando la jugada de alguien. */
   readonly animando: ReadonlySignal<string | null>
+  /** La pantalla grande está contando el final y todavía no se sabe quién ganó. */
+  readonly acabando: ReadonlySignal<boolean>
   /** Hay una jugada mía viajando: los botones deben quedar en espera. */
   readonly enviando: ReadonlySignal<boolean>
   alPasar(cb: (eventos: Evento[], vista: Vista) => void): () => void

@@ -1,12 +1,12 @@
 import { signal } from '@preact/signals'
-import { crearPartida, economia, propiedad, type Estado, type Evento, type Trato } from '@soles/motor'
+import { acabarPartida, avisarTiempo, crearPartida, economia, propiedad, type Estado, type Evento, type FaseFin, type Trato } from '@soles/motor'
 import { ACABADOS, COLORES, FICHAS } from '../comun/catalogo.ts'
 import type { Animador, Asiento, InfoSala } from '../comun/contrato.ts'
 import type { MesaTableroRecuperable } from './anfitrion.ts'
 
 /**
  * Tablero sin red, solo en desarrollo: `/tablero?demo=<escena>&n=<jugadores>`.
- * Escenas: sala, turno, compra, pobre, subasta, trato, tratolleno, aparte, suceso, deuda, colocar, fin. `window.mesa.jugada(eventos, cambiar)` anima lo que haga falta.
+ * Escenas: sala, turno, compra, pobre, subasta, trato, tratolleno, aparte, suceso, deuda, colocar, ultima, fin (`window.mesa.terminar(motivo, empate)` lo anima desde el principio). `window.mesa.jugada(eventos, cambiar)` anima lo que haga falta.
  */
 const NOMBRES = ['Gus', 'Rosa María', 'Luis', 'Marisol', 'Beto', 'Maximiliana P.', 'Julio', 'Yola']
 
@@ -34,12 +34,13 @@ export function crearMesaDemo(params: URLSearchParams): MesaTableroRecuperable {
       tratolleno: { tipo: 'trato', id: 1, de: yo.id, para: otro.id, doy: { dinero: 1120, casillas: [1, 3, 19, 21, 22], salvoconductos: 0 }, recibo: { dinero: 0, casillas: [5, 6, 8, 31], salvoconductos: 2 } },
       deuda: { tipo: 'deuda', deudor: yo.id, partes: [{ a: otro.id, monto: 340 }], motivo: 'alquiler' },
       colocar: { tipo: 'colocar', jugador: yo.id, clase: 'casa' },
-      fin: { tipo: 'fin', motivo: 'tiempo', ganadores: [otro.id], clasificacion: [otro.id, yo.id, ...e.jugadores.slice(2).map(j => j.id)] },
     }[escena]
     if (escena === 'compra') yo.casilla = 10
     if (escena === 'pobre') { yo.casilla = 35; yo.efectivo = 95 }
+    if (escena.startsWith('ultima')) { e.tiempoAgotado = true; e.turno = Math.max(0, n - 2) }
     e.fases = fase ? [{ tipo: 'administrar' }, fase as Estado['fases'][number]] : [{ tipo: 'tirar' }]
     if (escena === 'aparte') e.fases.push({ tipo: 'trato', id: 1, de: otro.id, para: id(2), doy: { dinero: 120, casillas: [6], salvoconductos: 0 }, recibo: { dinero: 0, casillas: [12], salvoconductos: 0 } })
+    if (escena === 'fin') { const r = acabarPartida(e); if (r.ok) return r.estado }
     return e
   }
   const enSala = escena === 'sala', estado = signal<Estado | null>(enSala ? null : mesaDe()), animando = signal(false), mostrado = signal(estado.value)
@@ -57,7 +58,20 @@ export function crearMesaDemo(params: URLSearchParams): MesaTableroRecuperable {
     conexion: signal('lista' as const), info, estado, enlaces: signal(['http://192.168.1.5:8080/jugar?s=KTRM']), pines: signal(Object.fromEntries(asientos.map((a, i) => [a.id, String(1357 + i * 911)]))),
     ausentes: signal([]), limites: signal({ decision: escena.startsWith('trato') ? Date.now() + 60_000 : null, partida: null }), animando, mostrado, porContar, contado: (id: number) => { porContar.value = porContar.value.filter(t => t.id !== id) }, guardada: signal(null),
     get escena() { return animador }, usarAnimador(a: Animador) { animador = a }, configurar: (c: object) => { info.value = { ...info.value, config: { ...info.value.config, ...c } } },
-    sacarDeSala: nada, empezar: () => null, pausar: nada, jugarPor: nada, retirar: nada, liberar: nada, otraPartida: nada, cerrar: nada, retomarGuardada: nada, descartarGuardada: nada,
+    sacarDeSala: nada, empezar: () => null, pausar: nada, jugarPor: nada, retirar: nada, liberar: nada, acabar: nada, otraPartida: nada, cerrar: nada, retomarGuardada: nada, descartarGuardada: nada,
+    /** Anima el aviso de última ronda. */
+    async ultimaRonda() { const r = avisarTiempo({ ...estado.value!, tiempoAgotado: false }); if (r.ok) await mesa.jugada(r.eventos, e => Object.assign(e, r.estado)) },
+    /** Anima el final completo. En «bancarrota» quiebran todos menos quien va primero. */
+    async terminar(motivo: FaseFin['motivo'] = 'tiempo', empate = false) {
+      const e = structuredClone(estado.value!)
+      e.fases = [{ tipo: 'administrar' }]
+      const r = acabarPartida(e)
+      const f = r.ok && r.estado.fases[0]
+      if (!f || f.tipo !== 'fin') return
+      const caen = motivo === 'bancarrota' ? f.clasificacion.slice(1) : []
+      const fin: FaseFin = { ...f, motivo, ganadores: f.clasificacion.slice(0, empate ? 2 : 1) }
+      await mesa.jugada([...caen.slice(0, 1).map(jugador => ({ tipo: 'eliminado' as const, jugador, acreedor: fin.ganadores[0]! })), fin], x => { x.fases = [fin]; x.eliminados = [...caen].reverse(); for (const j of x.jugadores) if (caen.includes(j.id)) { j.activo = false; j.efectivo = 0 } })
+    },
     /** Anima `eventos` y deja la mesa como la ponga `cambiar`. */
     async jugada(eventos: Evento[], cambiar: (e: Estado) => void = nada, gesto?: { jugador: string; fuerza: number; angulo: number }) {
       const e = structuredClone(estado.value!)

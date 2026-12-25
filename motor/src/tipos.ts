@@ -93,7 +93,9 @@ export type ObjetoSubasta =
 
 export type FaseSubasta = { tipo: 'subasta'; objeto: ObjetoSubasta; enPie: string[]; lider: string | null; puja: number }
 export type FaseDeuda = { tipo: 'deuda'; deudor: string; partes: Parte[]; motivo: Motivo }
-export type FaseFin = { tipo: 'fin'; motivo: 'bancarrota' | 'tiempo'; ganadores: string[]; clasificacion: string[] }
+/** `acuerdo`: la mesa decidió parar y contar. */
+export type MotivoFin = 'bancarrota' | 'tiempo' | 'acuerdo'
+export type FaseFin = { tipo: 'fin'; motivo: MotivoFin; ganadores: string[]; clasificacion: string[] }
 /** Fases que esperan a alguien. */
 export type FaseDeEspera =
   | { tipo: 'tirar' }
@@ -161,7 +163,7 @@ export type Evento =
   | { tipo: 'deudaPagada'; deudor: string }
   | { tipo: 'eliminado'; jugador: string; acreedor: string | null }
   | { tipo: 'ultimaRonda' }
-  | { tipo: 'fin'; ganadores: string[]; clasificacion: string[]; motivo: 'bancarrota' | 'tiempo' }
+  | { tipo: 'fin'; ganadores: string[]; clasificacion: string[]; motivo: MotivoFin }
 
 /** Devuelve un número en [0, 1), como `Math.random`. Siempre se inyecta. */
 export type Azar = () => number

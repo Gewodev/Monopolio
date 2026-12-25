@@ -1,8 +1,8 @@
 import {
-  Color, DirectionalLight, HemisphereLight, type MeshBasicMaterial, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, Plane, Raycaster,
+  Color, DirectionalLight, Fog, HemisphereLight, type MeshBasicMaterial, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, Plane, Raycaster,
   Scene, type Sprite, Vector2, Vector3, WebGLRenderer,
 } from 'three'
-import { casillas, type Estado, type Evento } from '@soles/motor'
+import { casillas, cima, type Estado, type Evento } from '@soles/motor'
 import { colorDe } from '../../comun/catalogo.ts'
 import type { Animador, Asiento, Gesto } from '../../comun/contrato.ts'
 import { animarEventos } from './animaciones.ts'
@@ -95,6 +95,8 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
 
   const scene = new Scene()
   scene.background = new Color('#0d0a12')
+  // Lejísimos salvo en el podio: así el resto de la mesa se pierde en la oscuridad sin compilar nada en ese momento
+  const niebla = scene.fog = new Fog('#0d0a12', 400, 500)
   scene.environment = crearEntorno(renderer)
   scene.environmentIntensity = LUZ.entorno
 
@@ -147,7 +149,7 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
   let zoom = 1
   let phi = 0
   let dx = 0, dy = 0
-  let luz = 1, sirena = false
+  let luz = 1, sirena = false, velo = 0
   /** Giro que el usuario le da a la mesa arrastrando; vuelve solo. */
   let paseo = { phi: 0, theta: 0, hasta: 0 }
   let tocada: number | null = null
@@ -220,6 +222,8 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
     camara.aspect = tamano.w / tamano.h
     camara.updateProjectionMatrix()
     claveEncuadre = ''
+    // El podio se encuadra a la medida de la pantalla: si cambia, se vuelve a acomodar
+    if (mundo && ultimoEstado && !tiempo.activas && cima(ultimoEstado).tipo === 'fin') tomaDeFase(mundo, ultimoEstado)
     sucio = true
   }
 
@@ -275,7 +279,7 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
     encuadrar()
     const t = m.toma
     if (!calma.matches) t.phi += (dt / 1000) * t.orbita
-    const k = calma.matches ? 1 : 1 - Math.exp(-(dt * Math.max(1, tiempo.velocidad * tiempo.apuro)) / t.rapidez)
+    const k = calma.matches || t.corte ? 1 : 1 - Math.exp(-(dt * Math.max(1, tiempo.velocidad * tiempo.apuro)) / t.rapidez)
     const objetivo = t.sigue ? t.sigue() : t.punto
     if (exhibidos) for (const f of m.fichas.mapa.values()) f.pivote.rotation.y = phi
     const quieta = paseo.hasta < ahora
@@ -287,6 +291,8 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
     phi = lerp(phi, t.phi, k)
     dx = lerp(dx, t.dx, k)
     dy = lerp(dy, t.dy, k)
+    if (Math.abs(velo - t.niebla) > 0.002) { velo = lerp(velo, t.niebla, k); sucio = true }
+    t.corte = false
     if (Math.abs(luz - t.luz) > 0.004 || m.sirena > 0 || sirena) {
       luz = lerp(luz, t.luz, k)
       sol.intensity = LUZ.sol * luz
@@ -296,10 +302,14 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
       sol.color.copy(LAMPARA).lerp(calma.matches || Math.sin(ahora / 190) > 0 ? AZUL : ROJA, m.sirena)
       sucio = true
     }
-    const th = Math.min(1.25, Math.max(0.05, theta + paseo.theta)), fi = phi + paseo.phi
+    const th = Math.min(Math.max(1.25, t.theta ?? 0), Math.max(0.05, theta + paseo.theta)), fi = phi + paseo.phi
     const d = distancia * zoom
     camara.position.set(mirar.x + Math.sin(fi) * Math.sin(th) * d, mirar.y + Math.cos(th) * d, mirar.z + Math.cos(fi) * Math.sin(th) * d)
-    camara.up.set(-Math.sin(fi), 0, -Math.cos(fi))
+    niebla.near = lerp(400, d + 1.6, velo)
+    niebla.far = lerp(500, d + 7.5, velo)
+    // Casi al ras, «arriba» es el cielo; desde lo alto, el fondo de la mesa
+    if (th > 0.8) camara.up.set(0, 1, 0)
+    else camara.up.set(-Math.sin(fi), 0, -Math.cos(fi))
     camara.lookAt(mirar)
     const lejos = Math.min(1, Math.max(0, (zoom - 0.6) / 0.4))
     camara.setViewOffset(tamano.w, tamano.h, -dx * tamano.w, ((-centroY + margen.subir * 2) * tamano.h * lejos) / 2 - dy * tamano.h, tamano.w, tamano.h)
@@ -382,6 +392,7 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
     if (!era || era.movio || !mundo) return
     // En plena escena, un toque la acelera hasta que termine
     if (tiempo.activas) { if (!exhibidos) tiempo.apuro = 3; return }
+    if (ultimoEstado && cima(ultimoEstado).tipo === 'fin') return
     const c = casillaEn(e.clientX, e.clientY)
     if (c === null || c === tocada) return soltarTocada()
     tocada = c
@@ -452,6 +463,7 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
     const dir = new Vector3()
     m.parada = () => camara.aspect < 1
     m.cuadrada = () => camara.aspect >= 1 && camara.aspect <= 1.5
+    m.encuadre = (alto, ancho) => { encuadrar(); return Math.max(alto, ancho / camara.aspect) / (2 * Math.tan((FOV / 2) * (Math.PI / 180))) / distancia }
     m.alFrente = si => alFrente(si)
     m.alRepintar = () => { sucio = true }
     m.acercar = si => alAcercar(si)
@@ -554,6 +566,7 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
     reservar(alto, ancho, subir = 0) {
       margen = { alto, ancho, subir }
       claveEncuadre = ''
+      if (mundo && ultimoEstado && !tiempo.activas && cima(ultimoEstado).tipo === 'fin') tomaDeFase(mundo, ultimoEstado)
       sucio = true
     },
     velocidad(n) {

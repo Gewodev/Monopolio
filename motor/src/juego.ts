@@ -8,7 +8,7 @@ import { casillas, COMISARIA, economia, esPropiedad, grupos, mazoDe, mazos, pred
 import {
   BANCO, POZO,
   type Azar, type Config, type Construccion, type Cuenta, type Efecto, type Estado, type Evento, type Fase, type FaseDeuda, type FaseSubasta,
-  type Jugador, type Lote, type Motivo, type NombreMazo, type ObjetoSubasta, type Parte, type Trato, type Vista,
+  type Jugador, type Lote, type Motivo, type MotivoFin, type NombreMazo, type ObjetoSubasta, type Parte, type Trato, type Vista,
 } from './tipos.ts'
 import { revisar, revisarTrato } from './validar.ts'
 
@@ -363,7 +363,7 @@ function devolverTarjeta(e: Estado, id: string): void {
   e.mazos[mazo].push(id)
 }
 
-function terminar(c: Jugada, motivo: 'bancarrota' | 'tiempo'): void {
+function terminar(c: Jugada, motivo: MotivoFin): void {
   const valor = new Map(activos(c.e).map(j => [j.id, patrimonio(c.e, j.id)]))
   const orden = activos(c.e).sort((a, b) => (valor.get(b.id) ?? 0) - (valor.get(a.id) ?? 0) || b.efectivo - a.efectivo)
   const primero = orden[0]
@@ -564,6 +564,15 @@ export function avisarTiempo(estado: Estado): Resultado {
   e.tiempoAgotado = true
   e.version++
   return { ok: true, estado: e, eventos: [{ tipo: 'ultimaRonda' }] }
+}
+
+/** La mesa decide parar aquí: gana el mayor patrimonio de este momento. */
+export function acabarPartida(estado: Estado): Resultado {
+  if (cima(estado).tipo === 'fin') return { ok: false, error: 'La partida ya terminó.' }
+  const c: Jugada = { e: clonar(estado), ev: [], azar: () => { throw new Error('Terminar no usa azar') } }
+  terminar(c, 'acuerdo')
+  c.e.version++
+  return { ok: true, estado: c.e, eventos: c.ev }
 }
 
 export interface OpcionesPartida {

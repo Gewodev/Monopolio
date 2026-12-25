@@ -32,6 +32,8 @@ describe('la llegada', () => {
   it('es el último movimiento, aunque una carta mande a otra casilla', () => {
     expect(ultimaLlegada([{ tipo: 'dados', jugador: 'a', dados: [2, 4], doble: false }, mover, { tipo: 'tarjeta', jugador: 'a', mazo: 'feria', tarjeta: 'fe01' }, mover, pago])).toBe(3)
     expect(ultimaLlegada([pago])).toBe(-1)
+    // Tres dobles en la última jugada: el celular espera al podio, no se entera con los dados
+    expect(ultimaLlegada([mover, pago, { tipo: 'fin', ganadores: ['a'], clasificacion: ['a', 'b'], motivo: 'tiempo' }])).toBe(2)
   })
   it('dice de quién es el terreno', () => {
     expect(relatarLlegada('a', 21, 'b', false)).toContainEqual({ jugador: 'b' })

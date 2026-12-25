@@ -5,7 +5,6 @@ import {
   SphereGeometry, Sprite, SpriteMaterial, Vector3, type Material, type Texture, type WebGLRenderer,
 } from 'three'
 import { casillas, type NombreMazo } from '@soles/motor'
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { cargarModelo } from '../../comun/modelos.ts'
 import { hoja, MAZO, type Diptico, type Pose } from './cartas.ts'
@@ -15,7 +14,8 @@ import { Fichas } from './fichas.ts'
 import type { Sonido } from './sonido.ts'
 import type { Tiempo } from './tiempo.ts'
 import { Faro } from './faro.ts'
-import { cargarFuentes, Texturas, texturaNumero } from './recursos.ts'
+import { Podio } from './podio.ts'
+import { cargarFuentes, Texturas } from './recursos.ts'
 
 /** Radio del anillo de casillas (centro de las de lado y de las esquinas). */
 const R = 4.8
@@ -231,6 +231,10 @@ export interface Toma {
   orbita: number
   /** Si está, la cámara persigue este punto en cada cuadro. */
   sigue: (() => Vector3) | null
+  /** De 0 a 1: cuánto se pierde en la oscuridad lo que queda detrás del punto mirado. */
+  niebla: number
+  /** Salta a esta toma sin recorrido, como un corte de cine. Vale una sola vez. */
+  corte: boolean
 }
 
 export interface Placa {
@@ -269,7 +273,7 @@ export interface Mundo {
   anillo: Mesh
   martillo: Group
   sobre: Mesh
-  podio: Group
+  podio: Podio
   /** Tarima del remate: ahí se para quien va ganando. */
   tarima: Group
   fichas: Fichas
@@ -305,6 +309,8 @@ export interface Mundo {
   parada: () => boolean
   /** Pantalla de tablet 4:3 acostada: la carta va arriba y la casilla abajo. */
   cuadrada: () => boolean
+  /** El `zoom` con el que caben `alto` y `ancho` del mundo a la distancia del punto mirado, en cualquier pantalla. */
+  encuadre: (alto: number, ancho: number) => number
   banco: Vector3
   pozo: Vector3
   escribirMarcas(): void
@@ -566,23 +572,8 @@ export async function construirMundo(renderer: WebGLRenderer, tiempo: Tiempo, so
   sobre.visible = false
   raiz.add(sobre)
 
-  // Podio: tres bloques de canto redondeado con su puesto al frente y una tapa clara
-  const podio = new Group()
-  const ALTO_PODIO = [0.7, 1.0, 0.45]
-  ALTO_PODIO.forEach((h, k) => {
-    const x = [-1.3, 0, 1.3][k]!
-    const bloque = new Mesh(new RoundedBoxGeometry(1.27, h, 1.3, 4, 0.07), new MeshStandardMaterial({ color: ['#2f6be0', '#e23640', '#0e9290'][k]!, roughness: 0.42 }))
-    bloque.position.set(x, h / 2 + Y_MAPA - 0.02, 0)
-    const tapa = new Mesh(new CylinderGeometry(0.52, 0.52, 0.03, 56), new MeshStandardMaterial({ color: '#fffaf0', roughness: 0.6 }))
-    tapa.position.set(x, h + Y_MAPA - 0.015, 0)
-    const alto = Math.min(0.62, h * 0.86)
-    const puesto = new Mesh(new PlaneGeometry(alto * 1.25, alto), new MeshBasicMaterial({ map: texturaNumero(['2', '1', '3'][k]!, '#ffffff', tex), transparent: true, toneMapped: false }))
-    puesto.position.set(x, h / 2 + Y_MAPA - 0.02, 0.656)
-    bloque.castShadow = bloque.receiveShadow = tapa.receiveShadow = true
-    podio.add(bloque, tapa, puesto)
-  })
-  podio.visible = false
-  raiz.add(podio)
+  const podio = new Podio(tex, Y_MAPA)
+  raiz.add(podio.grupo)
 
   const tarima = new Group()
   for (const [r, h, y, c] of [[0.66, 0.1, 0.05, '#e5323f'], [0.54, 0.08, 0.13, '#ffc42e']] as const) {
@@ -656,7 +647,7 @@ export async function construirMundo(renderer: WebGLRenderer, tiempo: Tiempo, so
     podio,
     tarima,
     fichas: new Fichas(raiz),
-    toma: { punto: new Vector3(), zoom: 1, theta: null, phi: 0, dx: 0, dy: 0, rapidez: 260, luz: 1, orbita: 0, sigue: null },
+    toma: { punto: new Vector3(), zoom: 1, theta: null, phi: 0, dx: 0, dy: 0, rapidez: 260, luz: 1, orbita: 0, sigue: null, niebla: 0, corte: false },
     sirena: 0,
     filete,
     expuesta: null,
@@ -671,6 +662,7 @@ export async function construirMundo(renderer: WebGLRenderer, tiempo: Tiempo, so
     presentar: () => ({ p: new Vector3(0, 3, 0), q: new Quaternion(), s: 3 }),
     parada: () => false,
     cuadrada: () => false,
+    encuadre: () => 0.3,
     // La pareja huanca impresa junto al logotipo hace de banco: de él sale y a él vuelve el dinero
     banco: new Vector3(-2.4, 0.35, 1.8),
     pozo: enCasilla(18, 0, 0, 0.35),

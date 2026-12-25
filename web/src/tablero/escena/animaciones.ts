@@ -1,20 +1,21 @@
-import { cima, economia, faseDelTurno, propiedad, propiedadesDe, tarjetas, tieneGrupo, titulo, type Estado, type Evento, type NombreMazo, type Trato } from '@soles/motor'
+import { cima, economia, faltanPorJugar, faseDelTurno, propiedad, propiedadesDe, tarjetas, tieneGrupo, titulo, type Estado, type Evento, type NombreMazo, type Trato } from '@soles/motor'
 import { Color, Euler, Matrix4, Quaternion, Vector3, type Group, type InstancedMesh, type MeshBasicMaterial, type SpriteMaterial } from 'three'
 import { colorDe, soles } from '../../comun/catalogo.ts'
 import type { Asiento } from '../../comun/contrato.ts'
 import {
-  cercano, escalaRemate, exponer, poseCompra, poseRemate, postores, puestoRemate, TARIMA, tomaCasilla, tomaCompra, tomaGeneral, tomaPodio, tomar, tomaRemate,
+  cercano, escalaRemate, exponer, poseCompra, poseRemate, postores, puestoRemate, TARIMA, tomaCasilla, tomaCompra, tomaGeneral, tomar, tomaRemate,
 } from './camara.ts'
 import { crearCarta, crearDiptico, DIPTICO, lectura, MAZO, type Diptico, mover, sostener, tendida, voltear, volteada, type Pose } from './cartas.ts'
 import { destinoDe, detalleAlquiler, type Destino, relatar, relatarLlegada, ultimaLlegada } from './anuncios.ts'
 import { LUZ_SIGNO } from './faro.ts'
 import { ESCALA_DADO, MEDIO_DADO, orientacionDado, tirarDados } from './dados.ts'
-import { APAGADA, ponerEstado, subirAlPodio } from './estado.ts'
+import { APAGADA, ponerEstado } from './estado.ts'
+import { avisarUltimaJugada, avisarUltimaRonda, escenaFinal } from './final.ts'
 import type { Ficha } from './fichas.ts'
 import { COLOR_ORO, COLOR_PLATA, enCasilla, etiquetaSprite, mira, ubicar, Y_MAPA, Y_SUPERFICIE, type Mundo } from './mundo.ts'
 import { pagosJuntos, type Pago } from './pagos.ts'
 import { ROJO, SOL, texturaEtiqueta, TINTA, VERDE } from './recursos.ts'
-import { ease, lerp } from './tiempo.ts'
+import { ease, enCalma, lerp } from './tiempo.ts'
 
 /** Hasta este monto el alquiler se cobra sin mostrar la carta. */
 const ALQUILER_CORTO = 50
@@ -55,9 +56,6 @@ function polvo(m: Mundo, p: Vector3, n: number, color?: Color, fuerza = 1): void
     m.polvo.emitir(p.clone(), v, 0.5 + Math.random() * 0.3, 0.7 + 0.5 * fuerza, color)
   }
 }
-
-/** Quien pidió menos movimiento no ve sacudidas ni giros. */
-const enCalma = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /** Sacudida corta del encuadre: golpes de martillo y choques de fichas. */
 async function sacudir(m: Mundo, fuerza: number, ms = 260): Promise<void> {
@@ -658,8 +656,9 @@ export async function animarEventos(m: Mundo, eventos: Evento[], despues: Estado
       const cine = ev.tipo === 'construccion' || ev.tipo === 'entraComisaria' || ev.tipo === 'orden' || ev.tipo === 'fin' || (ev.tipo === 'propiedad' && ev.de === null)
       if (cine) m.alFrente(true)
       m.acercar(ev.tipo === 'dados' || ev.tipo === 'mover' || ev.tipo === 'turno' || ev.tipo === 'deuda')
-      await manejar(m, ev, asientos, despues, eventos.slice(i + 1))
-      if (cine && eventos[i + 1]?.tipo !== ev.tipo) m.alFrente(false)
+      await manejar(m, ev, asientos, despues, eventos.slice(i + 1), alLlegar)
+      // Del podio se pasa a la tabla final: los marcadores ya no vuelven
+      if (cine && ev.tipo !== 'fin' && eventos[i + 1]?.tipo !== ev.tipo) m.alFrente(false)
     } catch (err) {
       m.alFrente(false)
       console.error('[escena] evento', ev.tipo, err)
@@ -685,7 +684,7 @@ let sumaVista: { dados: [number, number]; doble: boolean } | null = null
 /** Eventos ya mostrados dentro de otro anterior. */
 const hechos = new WeakSet<Evento>()
 
-async function manejar(m: Mundo, ev: Evento, asientos: Asiento[], despues: Estado, siguen: Evento[]): Promise<void> {
+async function manejar(m: Mundo, ev: Evento, asientos: Asiento[], despues: Estado, siguen: Evento[], alLlegar?: () => void): Promise<void> {
   const nombre = (id: string) => asientos.find(a => a.id === id)?.nombre ?? ''
   switch (ev.tipo) {
     case 'orden': {
@@ -721,14 +720,18 @@ async function manejar(m: Mundo, ev: Evento, asientos: Asiento[], despues: Estad
     case 'turno': {
       const f = ficha(m, ev.jugador)
       if (!f) return
+      const faltan = faltanPorJugar(despues)
+      const ultima = faltan.length === 1 && faltan[0] === ev.jugador
+      if (ultima) await avisarUltimaJugada(m, ev.jugador)
       m.anillo.visible = true
       ;(m.anillo.material as MeshBasicMaterial).color.copy(colorDeJugador(asientos, ev.jugador))
       m.anillo.position.set(f.pivote.position.x, Y_SUPERFICIE + 0.012, f.pivote.position.z)
+      const tono = m.filete.color.clone(), suyo = colorDeJugador(asientos, ev.jugador)
+      void m.tiempo.anima(700, k => { m.filete.color.lerpColors(tono, suyo, k) })
+      if (ultima) return // su escena ya dijo de quién es el turno
       tomaCasilla(m, f.casilla, { zoom: 0.44, theta: 0.95, rapidez: 230 })
       m.relatar([])
       m.anunciar({ tipo: 'turno', jugador: ev.jugador })
-      const tono = m.filete.color.clone(), suyo = colorDeJugador(asientos, ev.jugador)
-      void m.tiempo.anima(700, k => { m.filete.color.lerpColors(tono, suyo, k) })
       void latir(m, ev.jugador)
       await m.tiempo.espera(260)
       m.sonido.reproducir('pase')
@@ -990,28 +993,7 @@ async function manejar(m: Mundo, ev: Evento, asientos: Asiento[], despues: Estad
       f.pivote.visible = f.visible = false
       return
     }
-    case 'ultimaRonda': {
-      tomaGeneral(m)
-      m.sonido.reproducir('ultima')
-      return flotar(m, 'Última ronda', new Vector3(0, 1.2, 0), ROJO, '#ffffff', 1900, 2.2)
-    }
-    case 'fin': {
-      await exponer(m, null)
-      m.alFrente(true)
-      m.dados.forEach(d => (d.visible = false))
-      m.anillo.visible = false
-      tomaPodio(m)
-      subirAlPodio(m, ev.clasificacion)
-      m.sonido.reproducir('victoria')
-      const colores = [SOL, ROJO, '#ee3a86', '#12a7a6', '#2f6be0', '#2fa24a'].map(c => new Color(c))
-      for (let i = 0; i < 220; i++) m.confeti.emitir(new Vector3((Math.random() - 0.5) * 2, 1.2, 0), new Vector3((Math.random() - 0.5) * 4.4, 2.2 + Math.random() * 2.8, (Math.random() - 0.5) * 4), 3 + Math.random() * 2, 1, colores[i % colores.length]!)
-      const f = ficha(m, ev.clasificacion[0] ?? '')
-      // La cámara da una vuelta completa alrededor del podio mientras quien ganó festeja
-      const phi0 = m.toma.phi
-      if (!enCalma()) void m.tiempo.anima(4600, k => { m.toma.phi = phi0 + Math.PI * 2 * ease.suave(k) })
-      for (let n = 0; n < 4 && f; n++) { await brincar(m, f, f.pivote.position.clone(), 0, 1.25, 620, 0.7, 1); await m.tiempo.espera(360) }
-      await m.tiempo.espera(700)
-      return
-    }
+    case 'ultimaRonda': return avisarUltimaRonda(m, faltanPorJugar(despues))
+    case 'fin': return escenaFinal(m, ev, despues, asientos, alLlegar)
   }
 }
