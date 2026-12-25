@@ -68,7 +68,7 @@
 @keyframes golpe { from { transform: scale(1.7); opacity: 0; } }
 .rotulo-cobro { right: var(--seguro); top: 50%; translate: 0 -50%; width: min(27vw, 30rem); padding: clamp(18px, 2vw, 2rem); border-radius: var(--r-l); background: var(--c); color: var(--t); box-shadow: 0 30px 60px -20px rgb(0 0 0 / 0.8); animation: entra-final 420ms var(--salir); }
 .cobro-lugar { font: 800 clamp(1.3rem, 2.3vw, 2.4rem)/1.1 var(--titulo); font-stretch: 108%; text-wrap: balance; } .cobro-detalle { margin-top: 4px; font-size: clamp(1rem, 1.4vw, 1.4rem); font-weight: 700; }
-.rotulo-cobro > b { display: block; margin: 0.16em 0 0.24em; font: 900 clamp(3rem, 6.4vw, 6.2rem)/1 var(--titulo); letter-spacing: -0.04em; white-space: nowrap; animation: golpe 360ms 160ms var(--rebote) backwards; }
+.rotulo-cobro > b { display: block; margin: 0.16em 0 0.24em; font: 900 clamp(2.4rem, 5.6vw, 6.2rem)/1 var(--titulo); letter-spacing: -0.04em; white-space: nowrap; animation: golpe 360ms 160ms var(--rebote) backwards; }
 .rotulo-cobro > div { display: grid; grid-template-columns: auto 1fr auto auto 1fr; align-items: center; gap: 10px; padding-top: 14px; border-top: 2px solid color-mix(in srgb, currentColor 30%, transparent); font-size: clamp(0.95rem, 1.2vw, 1.2rem); font-weight: 800; line-height: 1.2; }
 .rotulo-cobro > div span { min-width: 0; overflow: hidden; text-overflow: ellipsis; } .rotulo-cobro small { display: block; font-size: 0.82em; font-weight: 600; }
 .rotulo-cobro .retrato { width: clamp(38px, 3.6vw, 3.6rem); aspect-ratio: 1; } .rotulo-cobro .retrato::before { box-shadow: 0 0 0 2px var(--papel); }
