@@ -42,9 +42,15 @@ export type DelCelular =
   | { t: 'salir' }
   | { t: 'jugada'; s: Omit<Solicitud, 'jugador'>; gesto?: Gesto }
 
-/** Lo que recibe un celular. Los cuatro últimos los manda el relevo, no el tablero. */
+/** Lo que recibe un celular. Los de la última línea los manda el relevo, no el tablero. */
 export type AlCelular =
   | { t: 'sala'; info: InfoSala }
+  /** Durante la partida: cambió quién está conectado, la pausa o un perfil. No toca la jugada en curso. */
+  | { t: 'mesa'; info: InfoSala }
+  /** El reloj de la decisión arrancó con `quedan` milisegundos, o se detuvo (`null`). */
+  | { t: 'reloj'; quedan: number | null }
+  /** La clave guardada en el celular ya no vale en esta mesa: hay que entrar de nuevo. */
+  | { t: 'sinAsiento' }
   /** Ya tiene asiento. La clave se guarda en el celular para volver a entrar. */
   | { t: 'bienvenido'; asiento: string; clave: string; pin: string }
   | { t: 'noEntra'; motivo: string; campo?: 'nombre' | 'ficha' | 'color' | 'pin' }
@@ -63,7 +69,7 @@ export type AlCelular =
   | { t: 'animando'; jugador: string }
   | { t: 'respuesta'; id: string; ok: boolean; error?: string }
   | { t: 'fuera'; motivo: string }
-  | { t: 'conectado' | 'sinTablero' | 'salaNoExiste' | 'lleno' }
+  | { t: 'conectado' | 'sinTablero' | 'salaNoExiste' | 'lleno' | 'pulso' }
 
 /** Lo que el anfitrión necesita de la escena 3D. */
 export interface Animador {

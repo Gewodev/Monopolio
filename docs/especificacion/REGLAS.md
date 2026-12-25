@@ -32,19 +32,19 @@ Lanzar, avanzar, resolver la casilla, administrar y terminar. Con dobles se lanz
 **Mostrar:** la fila exacta de la carta que se está cobrando y, en servicios, la cuenta: "9 en los dados × 4 = S/ 36".
 
 ## Subasta
-Participan todos, también quien no quiso comprar. Empieza en S/ 10 y sube al menos S/ 5. Nadie ofrece más que su efectivo; puede vender o hipotecar antes de ofertar si el botón está disponible. Termina cuando los demás se retiran; sin ofertas, queda en el banco.
-**Mostrar:** quién va ganando, quién sigue en pie y el mínimo siguiente.
+Participan todos, también quien no quiso comprar. Empieza en S/ 10 y sube al menos S/ 5. Nadie ofrece más que su efectivo; puede vender o hipotecar antes de ofertar si el botón está disponible. Termina cuando los demás se retiran o cuando vence el reloj: 20 s al abrir, y cada oferta deja al menos 10 s. El reloj se cambia o se apaga en los ajustes de la sala. Sin ofertas, queda en el banco.
+**Mostrar:** la cuenta regresiva, quién va ganando, quién sigue en pie y el mínimo siguiente.
 
 ## Comisaría
 Antes de lanzar puede pagar S/ 50 o usar un salvoconducto. Si no, intenta sacar dobles: si salen, avanza sin lanzar de nuevo. Al tercer intento fallido paga S/ 50 y avanza. Sigue cobrando alquiler.
 **Mostrar:** "Intento 2 de 3" y las tres salidas con su costo.
 
 ## Casas y hoteles
-Con el grupo completo y sin hipotecas en él. Se construye y se vende parejo. El hotel pide 4 casas en todo el grupo y las devuelve al banco. Vender paga la mitad. Si queda una sola pieza y otro también la puede poner, se subasta. Si el banco no tiene 4 casas para bajar un hotel, solo se puede vender el grupo entero.
+Con el grupo completo y sin hipotecas en él. Se construye y se vende parejo. El hotel pide 4 casas en todo el grupo y las devuelve al banco. Vender paga la mitad. Si queda una sola pieza y otro también la puede poner, se subasta. Si el banco no tiene 4 casas para bajar un hotel, se baja el grupo parejo hasta donde alcancen las casas, o se vende entero.
 **Mostrar:** en qué lugar toca construir ahora y, si no se puede, por qué.
 
 ## Hipoteca
-Sin construcciones en el grupo. No cobra alquiler. Levantarla cuesta su valor más 10 %. Quien recibe una hipotecada paga el 10 % en el momento.
+Sin construcciones en el grupo. No cobra alquiler. Levantarla cuesta su valor más 10 %. Quien recibe una hipotecada paga el 10 % en el momento; si la levanta antes de terminar su siguiente turno, paga solo el valor.
 
 ## Tratos
 Lugares, terminales, servicios, salvoconductos y dinero de un solo lado. Los dos deben dar algo. Nada de un grupo con construcciones. Hasta 5 propuestas por turno.

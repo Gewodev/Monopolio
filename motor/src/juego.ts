@@ -1,13 +1,13 @@
 import type { Accion } from './acciones.ts'
 import { esquemaSolicitud } from './acciones.ts'
 import {
-  activos, alquiler, cima, costoLevantar, deTurno, HOTEL, interes, jugador, MAX_INTENTOS_COMISARIA, minimoPuja, nivelesDe,
+  activos, alquiler, bajada, cima, costoLevantarDe, deTurno, HOTEL, interes, jugador, MAX_INTENTOS_COMISARIA, minimoPuja, nivelesDe,
   liquidable, patrimonio, precioVenta, propiedadesDe, sitiosPara, titulo,
 } from './consultas.ts'
 import { casillas, COMISARIA, economia, esPropiedad, grupos, mazoDe, mazos, prediosDe, propiedad, propiedades, tarjetas } from './datos.ts'
 import {
   BANCO, POZO,
-  type Azar, type Config, type Construccion, type Cuenta, type Efecto, type Estado, type Evento, type Fase, type FaseSubasta,
+  type Azar, type Config, type Construccion, type Cuenta, type Efecto, type Estado, type Evento, type Fase, type FaseDeuda, type FaseSubasta,
   type Jugador, type Lote, type Motivo, type NombreMazo, type ObjetoSubasta, type Parte, type Vista,
 } from './tipos.ts'
 import { revisar } from './validar.ts'
@@ -168,6 +168,7 @@ function entregar(c: Jugada, casilla: number, a: string | null): void {
   const t = titulo(c.e, casilla)
   c.ev.push({ tipo: 'propiedad', casilla, de: t.dueno, a })
   t.dueno = a
+  delete t.interesPagado
 }
 function nivelar(c: Jugada, casilla: number, nivel: number): void {
   const t = titulo(c.e, casilla)
@@ -197,6 +198,14 @@ function venderGrupo(c: Jugada, id: string, grupo: Parameters<typeof prediosDe>[
   const total = nivelesDe(c.e, grupo).reduce((s, n) => s + n, 0) * precioVenta(grupo)
   for (const p of prediosDe(grupo)) if (titulo(c.e, p.id).nivel > 0) nivelar(c, p.id, 0)
   pagar(c, BANCO, id, total, 'ventaConstruccion')
+}
+
+/** Baja hoteles aunque el banco no tenga cuatro casas: el grupo queda parejo con las que haya. */
+function bajarGrupo(c: Jugada, id: string, grupo: Parameters<typeof prediosDe>[0]): void {
+  const b = bajada(c.e, grupo)
+  if (!b) return
+  for (const [casilla, nivel] of b.niveles) if (titulo(c.e, casilla).nivel !== nivel) nivelar(c, casilla, nivel)
+  pagar(c, BANCO, id, b.pago, 'ventaConstruccion')
 }
 
 // ───────────────────────────── Subastas
@@ -254,6 +263,7 @@ function cerrarTrato(c: Jugada, como: 'aceptado' | 'rechazado' | 'retirado' | 'a
 /** Quien recibe propiedades hipotecadas paga el 10 % en el momento. */
 function cobrarIntereses(c: Jugada, id: string, recibidas: number[]): void {
   const monto = recibidas.reduce((s, x) => s + (titulo(c.e, x).hipotecada ? interes(propiedad(x)) : 0), 0)
+  for (const x of recibidas) if (titulo(c.e, x).hipotecada) titulo(c.e, x).interesPagado = true
   exigir(c, id, [{ a: BANCO, monto }], 'interesHipoteca')
 }
 
@@ -288,7 +298,12 @@ function eliminar(c: Jugada, id: string, partes: Parte[]): void {
       titulo(e, p.id).hipotecada = false
       entregar(c, p.id, null)
     }
-    if (suyas.length && e.config.subastas) e.fases.push({ tipo: 'remate', casillas: suyas.map(p => p.id) })
+    if (suyas.length && e.config.subastas) {
+      // Debajo de lo que esté en curso: si no, quien va ganando una subasta podría gastar aquí lo que ya ofreció,
+      // y quien debe, lo que debe. Pero antes de que nadie avance hacia una de estas casillas.
+      const base = e.fases.findLastIndex((f, i) => i === 0 || f.tipo === 'avanzar' || f.tipo === 'remate')
+      e.fases.splice(base + 1, 0, { tipo: 'remate', casillas: suyas.map(p => p.id) })
+    }
   }
 }
 /** Quita de la pila todo lo que dependía de quien sale. */
@@ -312,7 +327,10 @@ function limpiarFases(c: Jugada, id: string): void {
         return []
       }
       case 'subasta': {
-        if (f.objeto.clase !== 'propiedad' && (f.objeto.solicitante === id || f.lider === id)) return []
+        if (f.objeto.clase !== 'propiedad' && (f.objeto.solicitante === id || f.lider === id)) {
+          c.ev.push({ tipo: 'subastaCierra', objeto: f.objeto, ganador: null, monto: 0 })
+          return []
+        }
         if (f.lider !== id) return [{ ...f, enPie: f.enPie.filter(x => x !== id) }]
         c.ev.push({ tipo: 'subastaAbre', objeto: f.objeto, enPie: [...quedan] })
         return [{ ...f, enPie: quedan, lider: null, puja: 0 }]
@@ -348,6 +366,7 @@ function pasarTurno(c: Jugada): void {
   } while (!e.jugadores[i]?.activo)
   if (vuelta) e.ronda++
   if (vuelta && e.tiempoAgotado) return terminar(c, 'tiempo')
+  for (const p of propiedadesDe(e, deTurno(e).id)) delete titulo(e, p.id).interesPagado
   e.turno = i
   e.numeroTurno++
   e.dobles = 0
@@ -432,13 +451,16 @@ function ejecutar(c: Jugada, id: string, a: Accion): void {
       return pagar(c, BANCO, id, precioVenta(p.grupo), 'ventaConstruccion')
     }
     case 'venderGrupo': return venderGrupo(c, id, a.grupo)
+    case 'bajarGrupo': return bajarGrupo(c, id, a.grupo)
     case 'hipotecar':
     case 'levantarHipoteca': {
       const p = propiedad(a.casilla)
       const hipotecada = a.tipo === 'hipotecar'
+      const costo = costoLevantarDe(e, a.casilla)
       titulo(e, a.casilla).hipotecada = hipotecada
+      delete titulo(e, a.casilla).interesPagado
       c.ev.push({ tipo: 'hipoteca', casilla: a.casilla, hipotecada })
-      return hipotecada ? pagar(c, BANCO, id, p.hipoteca, 'hipoteca') : pagar(c, id, BANCO, costoLevantar(p), 'levantarHipoteca')
+      return hipotecada ? pagar(c, BANCO, id, p.hipoteca, 'hipoteca') : pagar(c, id, BANCO, costo, 'levantarHipoteca')
     }
     case 'proponerTrato': return proponer(c, id, a.para, a.doy, a.recibo)
     case 'contraofertar':
@@ -505,7 +527,8 @@ export function retirarJugador(estado: Estado, id: string): Resultado {
   const f = cima(estado)
   if (f.tipo === 'fin') return { ok: false, error: 'La partida ya terminó.' }
   const c: Jugada = { e: clonar(estado), ev: [], azar: () => { throw new Error('Retirar no usa azar') } }
-  eliminar(c, id, f.tipo === 'deuda' && f.deudor === id ? f.partes : [])
+  // Su deuda puede estar debajo de otra cosa: un trato que propuso para pagarla o la deuda de alguien más.
+  eliminar(c, id, estado.fases.findLast((x): x is FaseDeuda => x.tipo === 'deuda' && x.deudor === id)?.partes ?? [])
   continuar(c)
   c.e.version++
   return { ok: true, estado: c.e, eventos: c.ev }
@@ -528,6 +551,7 @@ export interface OpcionesPartida {
 }
 export const configInicial: Config = {
   inicial: economia.inicial, vuelta: economia.vuelta, subastas: true, pozoMirador: false, limiteMinutos: null, segundosPorDecision: null,
+  segundosSubasta: 20,
 }
 
 export function crearPartida(opciones: OpcionesPartida, azar: Azar): { estado: Estado; eventos: Evento[] } {
@@ -542,6 +566,7 @@ export function crearPartida(opciones: OpcionesPartida, azar: Azar): { estado: E
   if (!entre(config.vuelta, 0, 10_000)) throw new Error('El pago por vuelta debe ir de 0 a 10 000.')
   if (config.limiteMinutos !== null && !entre(config.limiteMinutos, 5, 600)) throw new Error('El límite debe ir de 5 a 600 minutos.')
   if (config.segundosPorDecision !== null && !entre(config.segundosPorDecision, 10, 600)) throw new Error('El tiempo por decisión debe ir de 10 a 600 segundos.')
+  if (config.segundosSubasta !== null && !entre(config.segundosSubasta, 10, 120)) throw new Error('El reloj del remate debe ir de 10 a 120 segundos.')
 
   const ordenMazos = { chasqui: barajar(mazos.chasqui.map(t => t.id), azar), feria: barajar(mazos.feria.map(t => t.id), azar) }
   const { orden, rondas } = sortearOrden(jugadores.map(j => j.id), azar)

@@ -1,6 +1,6 @@
 import type { Accion } from './acciones.ts'
 import {
-  activos, cima, costoLevantar, deTurno, grupoConstruido, HOTEL, interes, jugador, liquidable, MAX_TRATOS_POR_TURNO,
+  activos, bajada, cima, costoLevantarDe, deTurno, grupoConstruido, HOTEL, interes, jugador, liquidable, MAX_TRATOS_POR_TURNO,
   minimoPuja, nivelesDe, propiedadesDe, sitiosPara, tieneGrupo, titulo,
 } from './consultas.ts'
 import { casillas, economia, esPropiedad, grupos, nombresGrupos, propiedad } from './datos.ts'
@@ -137,6 +137,12 @@ export function revisar(e: Vista, id: string, a: Accion): string | null {
       if (!tieneGrupo(e, id, a.grupo)) return 'Ese grupo no es tuyo.'
       return nivelesDe(e, a.grupo).some(n => n > 0) ? null : 'No hay construcciones que vender.'
     }
+    case 'bajarGrupo': {
+      const no = reunir(e, id)
+      if (no) return no
+      if (!tieneGrupo(e, id, a.grupo)) return 'Ese grupo no es tuyo.'
+      return bajada(e, a.grupo) ? null : 'Ese grupo se vende casa por casa.'
+    }
     case 'hipotecar': {
       const no = reunir(e, id)
       if (no) return no
@@ -151,7 +157,7 @@ export function revisar(e: Vista, id: string, a: Accion): string | null {
       const p = propiedadEn(a.casilla)
       if (!p || titulo(e, a.casilla).dueno !== id) return 'Esa propiedad no es tuya.'
       if (!titulo(e, a.casilla).hipotecada) return 'No está hipotecada.'
-      return j.efectivo >= costoLevantar(p) ? null : SIN_EFECTIVO
+      return j.efectivo >= costoLevantarDe(e, a.casilla) ? null : SIN_EFECTIVO
     }
     case 'proponerTrato':
       return puedeProponer(e, id) ?? revisarTrato(e, id, a.para, a.doy, a.recibo)
@@ -204,7 +210,7 @@ export function accionesPermitidas(e: Vista, id: string): Opcion[] {
       { tipo: 'colocar', casilla }, { tipo: 'construir', casilla }, { tipo: 'venderConstruccion', casilla },
       { tipo: 'hipotecar', casilla }, { tipo: 'levantarHipoteca', casilla },
     ]),
-    ...nombresGrupos.map((grupo): AccionLista => ({ tipo: 'venderGrupo', grupo })),
+    ...nombresGrupos.flatMap((grupo): AccionLista[] => [{ tipo: 'venderGrupo', grupo }, { tipo: 'bajarGrupo', grupo }]),
   ]
   const opciones: Opcion[] = candidatas.filter(a => revisar(e, id, a) === null)
   if (f.tipo === 'subasta') {
@@ -232,7 +238,7 @@ export function accionPorDefecto(e: Vista, id: string): Accion | null {
     case 'deuda': {
       if (f.deudor !== id) return null
       const ops = accionesPermitidas(e, id)
-      for (const tipo of ['pagarDeuda', 'declararBancarrota', 'hipotecar', 'venderConstruccion', 'venderGrupo'] as const) {
+      for (const tipo of ['pagarDeuda', 'declararBancarrota', 'hipotecar', 'venderConstruccion', 'bajarGrupo', 'venderGrupo'] as const) {
         const op = ops.find((o): o is AccionLista => o.tipo === tipo)
         if (op) return op
       }

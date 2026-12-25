@@ -7,6 +7,7 @@ import {
 import { z } from 'zod'
 import { ACABADOS, COLORES, FICHAS } from '../comun/catalogo.ts'
 import type { AlCelular, Animador, Asiento, EstadoConexion, Gesto, InfoSala, MesaTablero, Perfil } from '../comun/contrato.ts'
+import { crearPulso } from '../comun/pulso.ts'
 import { leerDelCelular, revisarNombre } from './logica/mensajes.ts'
 
 /** Transporte mínimo: lo justo para probar sin navegador. */
@@ -43,6 +44,8 @@ const BLOQUEO_PIN = 60_000
 const MAX_ASIENTOS = 8
 const MIN_ASIENTOS = 2
 const TICK = 250
+/** Con reloj de remate, cada puja deja al menos este tiempo para responder. */
+const MINIMO_TRAS_PUJA = 10_000
 const VERSION_GUARDADO = 1
 const CLAVE_GUARDADO = 'soles.partida.tablero'
 const ANIMADOS = new Set<Evento['tipo']>(['dados', 'mover', 'tarjeta', 'entraComisaria'])
@@ -70,6 +73,7 @@ const esquemaGuardado = z.strictObject({
     pozoMirador: z.boolean(),
     limiteMinutos: z.number().nullable(),
     segundosPorDecision: z.number().nullable(),
+    segundosSubasta: z.number().nullable().default(configInicial.segundosSubasta), // no estaba en las partidas guardadas antes
   }),
   plazas: z.array(z.strictObject({
     id: z.string(), nombre: z.string(), ficha: z.string(), color: z.string(), acabado,
@@ -127,7 +131,9 @@ function leerGuardado(texto: string): Guardado | null {
     const d = leido.data
     if (d.partida !== null) {
       if (!objeto(d.partida) || !Array.isArray(d.partida.jugadores)) return null
-      comprobarInvariantes(d.partida as unknown as Estado)
+      const p = d.partida as unknown as Estado
+      p.config = { ...configInicial, ...p.config } // reglas que aún no existían cuando se guardó
+      comprobarInvariantes(p)
     }
     return { ...d, partida: d.partida as Estado | null }
   } catch {
@@ -169,7 +175,12 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
   let partidaMs: number | null = null
   let ultimoTick = reloj.ahora()
   let animacionesEnCurso = 0
-  let ultimaVersionEnviada = -1
+  /** Lo último que los celulares ya pueden saber. Va detrás de `estadoSig` mientras el tablero anima. */
+  let enCelulares: Estado | null = null
+  /** Jugadas con animación propia aún en la fila: hasta que pasen, los celulares esperan. */
+  const enSuspenso: string[] = []
+  /** Si los celulares creen que el reloj de decisión corre. */
+  let relojAnunciado = false
   let pendiente: Guardado | null = null
   let cerrada = false
   let socket: Socket | null = null
@@ -180,8 +191,12 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
   const conectados = new Map<string, string>()
   /** Todos los celulares conectados al relevo, identificados o no. */
   const llegadas = new Set<string>()
+  /** Claves presentadas mientras hay una partida guardada por retomar. */
+  const enEspera = new Map<string, string>()
   /** Una sola fila: cada animación espera a la anterior. Nunca rechaza. */
   let fila: Promise<void> = Promise.resolve()
+
+  const pulso = crearPulso({ reloj, enviar: () => socket?.enviar(JSON.stringify({ t: 'pulso' })), alMorir: () => darPorMuerta() })
 
   const conexion = signal<EstadoConexion>('conectando')
   const info = signal<InfoSala>({ sala: '', partida: null, etapa: 'sala', asientos: [], config: { ...config }, pausada: false })
@@ -218,8 +233,14 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
     pines.value = Object.fromEntries(plazas.map(p => [p.id, p.pin]))
     ausentes.value = ausentesActuales()
     // Publicado en internet la dirección es la misma de la página; en casa, la de esta máquina en el Wi-Fi.
-    enlaces.value = !sala ? [] : protocolo() === 'https:' ? [`${location.origin}/jugar?s=${sala.codigo}`] : ips.map(ip => `${protocolo()}//${ip}:${puerto()}/jugar?s=${sala?.codigo ?? ''}`)
+    enlaces.value = !sala ? [] : protocolo() === 'https:' ? [`${location.origin}/jugar?s=${sala.codigo}`] : direccionesDeCasa().map(ip => `${protocolo()}//${ip}:${puerto()}/jugar?s=${sala?.codigo ?? ''}`)
     animando.value = animacionesEnCurso > 0
+  }
+
+  /** Primero la dirección con la que se abrió este tablero: ya se sabe que en esta red funciona. */
+  function direccionesDeCasa(): string[] {
+    const propia = typeof location !== 'undefined' && /^\d+(\.\d+){3}$/.test(location.hostname) && !location.hostname.startsWith('127.') ? [location.hostname] : []
+    return [...new Set([...propia, ...ips])]
   }
 
   function refrescarLimites(): void {
@@ -259,9 +280,22 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
   /** Manda a cada celular lo suyo. `eventos` son los de la jugada más reciente. */
   function difundir(eventos: Evento[] = []): void {
     publicarInfo()
-    const e = estadoActual()
-    if (e) ultimaVersionEnviada = Math.max(ultimaVersionEnviada, e.version)
-    for (const conn of llegadas) aCelular(conn, mensajePara(conn, eventos, e))
+    for (const conn of llegadas) aCelular(conn, mensajePara(conn, eventos, enCelulares))
+  }
+
+  /** Cambió la mesa pero no la jugada: quién está, la pausa, un perfil. No interrumpe lo que cada uno mira. */
+  function avisarMesa(): void {
+    publicarInfo()
+    for (const conn of llegadas) aCelular(conn, { t: enCelulares && conectados.has(conn) ? 'mesa' : 'sala', info: info.value })
+  }
+
+  /** Todo lo que necesita un celular que acaba de identificarse. */
+  function ponerAlDia(conn: string): void {
+    aCelular(conn, mensajePara(conn, [], enCelulares))
+    if (!enCelulares || !conectados.has(conn)) return
+    aCelular(conn, { t: 'mesa', info: info.value })
+    if (enSuspenso.length) aCelular(conn, { t: 'animando', jugador: enSuspenso[0]! })
+    else if (decisionMs !== null) aCelular(conn, { t: 'reloj', quedan: relojAnunciado ? decisionMs : null })
   }
 
   // ───────────── Animaciones: en fila, con tope, sin poder detener el juego
@@ -275,27 +309,31 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
     })
   }
 
-  /** Manda el estado de una jugada animada cuando su animación termina; si ya salió uno más nuevo, lo omite. */
-  function enviarDiferido(foto: Estado, eventos: Evento[]): void {
-    if (foto.version < ultimaVersionEnviada) return
-    ultimaVersionEnviada = foto.version
-    for (const conn of llegadas) aCelular(conn, mensajePara(conn, eventos, foto))
+  /** Los celulares ya pueden ver esta jugada. */
+  function mostrarEnCelulares(foto: Estado, eventos: Evento[]): void {
+    if (estadoActual()?.partida !== foto.partida) return // se cerró la partida mientras se animaba
+    enCelulares = foto
+    difundir(eventos)
   }
 
   function emitir(eventos: Evento[]): void {
     const e = estadoActual()
     if (!e) return difundir(eventos)
     const conAnimacion = eventos.some(ev => ANIMADOS.has(ev.tipo))
-    if (!conAnimacion) difundir(eventos)
+    // Con dados en el aire, lo que venga después también espera su turno: si no, contaría el resultado antes de verlo.
+    const espera = conAnimacion || enSuspenso.length > 0
+    if (!espera) mostrarEnCelulares(e, eventos)
     if (eventos.length === 0) return
     if (conAnimacion) {
       const actor = eventos.flatMap(ev => ('jugador' in ev ? [ev.jugador] : []))[0] ?? ''
       aTodos({ t: 'animando', jugador: actor })
-    }
+      enSuspenso.push(actor)
+    } else if (espera) enSuspenso.push(enSuspenso[0]!)
     const asientos: Asiento[] = info.value.asientos
     animacionesEnCurso++
     animando.value = true
     fila = fila.then(async () => {
+      if (espera && !conAnimacion) { enSuspenso.shift(); mostrarEnCelulares(e, eventos) }
       try {
         await animarConTope(eventos, e, asientos)
       } finally {
@@ -303,16 +341,34 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
         if (estadoActual()?.partida === e.partida) mostrado.value = animacionesEnCurso ? e : estadoActual()
         animando.value = animacionesEnCurso > 0
       }
-      if (conAnimacion) enviarDiferido(e, eventos)
+      if (conAnimacion) { enSuspenso.shift(); mostrarEnCelulares(e, eventos) }
+      if (espera && enSuspenso.length) aTodos({ t: 'animando', jugador: enSuspenso[0]! })
     })
+  }
+
+  /** Tiempo para lo que toca ahora. En el remate, el reloj es uno para todos y cada puja lo estira. */
+  function tiempoPara(nuevo: Estado, antes: Estado | null): number | null {
+    const f = cima(vistaDe(nuevo))
+    if (f.tipo === 'fin') return null
+    const { segundosSubasta, segundosPorDecision } = nuevo.config
+    if (f.tipo !== 'subasta' || segundosSubasta === null) return presupuesto(segundosPorDecision)
+    const previa = antes ? cima(vistaDe(antes)) : null
+    const sigue = previa?.tipo === 'subasta' && previa.objeto.clase === f.objeto.clase && previa.objeto.casilla === f.objeto.casilla
+    // Si se retiró a quien iba ganando, el remate empieza de nuevo
+    if (!sigue || decisionMs === null || (previa.lider !== null && f.lider === null)) return segundosSubasta * 1000
+    // Quien va ganando no gana tiempo por pujar, ni nadie por retirarse; sí quien junta dinero para subir.
+    return f.enPie.length < previa.enPie.length ? decisionMs : Math.max(decisionMs, MINIMO_TRAS_PUJA)
   }
 
   /** Cambia la partida: reinicia el reloj de decisión, anima y guarda. */
   function alCambiar(nuevo: Estado, eventos: Evento[]): void {
+    const etapaAntes = etapa
+    decisionMs = tiempoPara(nuevo, estadoSig.value)
+    relojAnunciado = decisionMs !== null
     estadoSig.value = nuevo
     etapa = cima(vistaDe(nuevo)).tipo === 'fin' ? 'fin' : 'jugando'
-    decisionMs = etapa === 'fin' ? null : presupuesto(config.segundosPorDecision)
     emitir(eventos)
+    if (etapa !== etapaAntes) avisarMesa()
     guardar()
     publicarInfo()
     refrescarLimites()
@@ -321,7 +377,23 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
   // ───────────── Reloj de decisión y de partida
 
   const corre = (): boolean =>
-    etapa === 'jugando' && !pausada && !cerrada && animacionesEnCurso === 0 && ausentesActuales().length === 0
+    etapa === 'jugando' && !pausada && !cerrada && animacionesEnCurso === 0 && presentes()
+
+  /** El remate con reloj no espera a un ausente, salvo que no quede nadie más. Lo demás sí. */
+  function presentes(): boolean {
+    const e = estadoActual()
+    const f = e && cima(vistaDe(e))
+    if (e && f?.tipo === 'subasta' && e.config.segundosSubasta !== null) return conectados.size > 0
+    return ausentesActuales().length === 0
+  }
+
+  /** Avisa a los celulares cuando el reloj se detiene o sigue, para que su cuenta no se adelante. */
+  function anunciarReloj(): void {
+    const va = decisionMs !== null && corre()
+    if (va === relojAnunciado) return
+    relojAnunciado = va
+    if (enSuspenso.length === 0) aTodos({ t: 'reloj', quedan: va ? decisionMs : null })
+  }
 
   function tick(): void {
     const ahora = reloj.ahora()
@@ -333,22 +405,28 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
       if (decisionMs !== null && decisionMs <= 0) venceDecision()
       if (partidaMs !== null && partidaMs <= 0) venceTiempo()
     }
+    anunciarReloj()
     refrescarLimites()
     if (!cerrada) cancelarTick = reloj.tras(TICK, tick)
   }
 
   function venceDecision(): void {
     const e = estadoActual()
-    decisionMs = presupuesto(config.segundosPorDecision)
     if (!e) return
-    const v = vistaDe(e)
-    for (const id of esperandoA(v)) {
-      const accion = accionPorDefecto(v, id)
-      if (!accion) continue
-      const r = aplicar(e, id, accion, azar)
-      if (r.ok) alCambiar(r.estado, r.eventos)
-      return
+    const f = cima(vistaDe(e))
+    const eventos: Evento[] = []
+    let nuevo = e
+    // En el remate el tiempo es de todos: salen juntos quienes no van ganando. Nada más vence de a uno.
+    for (const id of f.tipo === 'subasta' ? esperandoA(vistaDe(e)) : esperandoA(vistaDe(e)).slice(0, 1)) {
+      if (!esperandoA(vistaDe(nuevo)).includes(id) || (f.tipo === 'subasta' && cima(vistaDe(nuevo)).tipo !== 'subasta')) break
+      const accion = accionPorDefecto(vistaDe(nuevo), id)
+      const r = accion && aplicar(nuevo, id, accion, azar)
+      if (!r || !r.ok) continue
+      nuevo = r.estado
+      eventos.push(...r.eventos)
     }
+    if (nuevo === e) decisionMs = tiempoPara(e, null)
+    else alCambiar(nuevo, eventos)
   }
 
   function venceTiempo(): void {
@@ -371,17 +449,21 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
   function hola(conn: string, clave: string | undefined): void {
     const plaza = clave ? plazas.find(p => p.clave === clave) : undefined
     if (!plaza) {
-      aCelular(conn, mensajePara(conn, [], estadoActual()))
-      return
+      // Con una partida guardada por retomar, su clave puede volver a valer: no se le dice que la olvide.
+      if (clave && pendiente) enEspera.set(conn, clave)
+      else if (clave) aCelular(conn, { t: 'sinAsiento' })
+      return ponerAlDia(conn)
     }
+    const nuevo = conectados.get(conn) !== plaza.id
     vincular(conn, plaza)
     aCelular(conn, { t: 'bienvenido', asiento: plaza.id, clave: plaza.clave, pin: plaza.pin })
-    difundir()
-    guardar()
+    if (nuevo) avisarMesa()
+    ponerAlDia(conn)
   }
 
   function entrar(conn: string, p: Perfil): void {
     if (conectados.has(conn)) return noEntra(conn, 'Ya tienes asiento en esta mesa.')
+    if (pendiente) return noEntra(conn, 'En el tablero hay una partida por continuar. Entra cuando decidan.')
     if (etapa !== 'sala') return noEntra(conn, 'La partida ya empezó. Entra con tu PIN.')
     if (plazas.length >= MAX_ASIENTOS) return noEntra(conn, 'La mesa ya tiene 8 jugadores.')
     const rev = revisarPerfil(p, plazas)
@@ -392,7 +474,8 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
     plazas = [...plazas, plaza]
     vincular(conn, plaza)
     aCelular(conn, { t: 'bienvenido', asiento: plaza.id, clave: plaza.clave, pin: plaza.pin })
-    difundir()
+    avisarMesa()
+    ponerAlDia(conn)
     guardar()
   }
 
@@ -416,9 +499,13 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
     plaza.acabado = rev.perfil.acabado
     const e = estadoActual()
     if (e) {
-      estadoSig.value = { ...e, jugadores: e.jugadores.map(j => (j.id === plaza.id ? { ...j, nombre: plaza.nombre } : j)) }
+      const renombrar = (x: Estado): Estado => ({ ...x, jugadores: x.jugadores.map(j => (j.id === plaza.id ? { ...j, nombre: plaza.nombre } : j)) })
+      estadoSig.value = renombrar(e)
+      if (mostrado.value) mostrado.value = renombrar(mostrado.value)
+      if (enCelulares) enCelulares = renombrar(enCelulares)
     }
-    difundir()
+    avisarMesa()
+    if (e) for (const c of conectados.keys()) ponerAlDia(c)
     guardar()
   }
 
@@ -443,7 +530,8 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
     }
     vincular(conn, plaza)
     aCelular(conn, { t: 'bienvenido', asiento: plaza.id, clave: plaza.clave, pin: plaza.pin })
-    difundir()
+    avisarMesa()
+    ponerAlDia(conn)
     guardar()
   }
 
@@ -456,7 +544,7 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
         if (s === seat) { conectados.delete(otra); aCelular(otra, { t: 'fuera', motivo: 'Saliste de la mesa.' }) }
       }
     }
-    difundir()
+    avisarMesa()
     guardar()
   }
 
@@ -482,11 +570,17 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
     let m: unknown
     try { m = JSON.parse(texto) } catch { return }
     if (!objeto(m)) return
-    if (typeof m.llega === 'string') { llegadas.add(m.llega); return difundir() }
+    pulso.vivo(m.t === 'pulso')
+    if (typeof m.llega === 'string') {
+      llegadas.add(m.llega)
+      publicarInfo()
+      return ponerAlDia(m.llega)
+    }
     if (typeof m.seva === 'string') {
       llegadas.delete(m.seva)
-      conectados.delete(m.seva)
-      return difundir()
+      enEspera.delete(m.seva)
+      if (conectados.delete(m.seva)) avisarMesa()
+      return
     }
     if (typeof m.de === 'string') return alCelular(m.de, m.m)
     switch (m.t) {
@@ -499,7 +593,8 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
         // Al reabrir, el relevo vuelve a anunciar a los que siguen; los que se fueron en el corte no deben quedar como presentes
         llegadas.clear()
         conectados.clear()
-        return difundir()
+        enEspera.clear()
+        return publicarInfo()
       case 'claveIncorrecta':
         sala = null
         socket?.cerrar()
@@ -542,10 +637,21 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
       cerrado() {
         if (socket !== ws) return
         socket = null
+        pulso.parar()
         programarReconexion()
       },
     })
     socket = ws
+    pulso.abrir()
+  }
+
+  /** La red se fue sin avisar: se reconecta ya, sin esperar a que el navegador lo note. */
+  function darPorMuerta(): void {
+    const viejo = socket
+    if (!viejo) return
+    socket = null
+    programarReconexion()
+    viejo.cerrar()
   }
 
   function programarReconexion(): void {
@@ -631,7 +737,8 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
     pausar(si) {
       if (etapa !== 'jugando') return
       pausada = si
-      difundir()
+      anunciarReloj()
+      avisarMesa()
       guardar()
     },
 
@@ -655,6 +762,7 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
 
     otraPartida() {
       estadoSig.value = null
+      enCelulares = null
       etapa = 'sala'
       pausada = false
       decisionMs = null
@@ -667,6 +775,7 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
       cerrada = true
       cancelarTick?.()
       cancelarReconexion?.()
+      pulso.parar()
       socket?.cerrar()
       socket = null
       conexion.value = 'caida'
@@ -683,12 +792,24 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
       decisionMs = g.decisionMs
       partidaMs = g.partidaMs
       estadoSig.value = g.partida
+      enCelulares = g.partida
+      mostrado.value = g.partida
       etapa = g.partida ? (cima(vistaDe(g.partida)).tipo === 'fin' ? 'fin' : 'jugando') : 'sala'
       pendiente = null
       guardada.value = null
       if (g.partida) seguro(() => animador.poner(g.partida as Estado, info.value.asientos))
+      for (const [conn, clave] of enEspera) {
+        const plaza = plazas.find(p => p.clave === clave)
+        if (plaza) {
+          vincular(conn, plaza)
+          aCelular(conn, { t: 'bienvenido', asiento: plaza.id, clave: plaza.clave, pin: plaza.pin })
+        } else aCelular(conn, { t: 'sinAsiento' })
+      }
+      enEspera.clear()
+      relojAnunciado = false
       guardar()
-      difundir()
+      publicarInfo()
+      for (const conn of llegadas) ponerAlDia(conn)
     },
 
     descartarGuardada() {
@@ -696,11 +817,14 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
       guardada.value = null
       plazas = []
       estadoSig.value = null
+      enCelulares = null
       etapa = 'sala'
       pausada = false
       decisionMs = null
       partidaMs = null
       seguro(() => almacen.borrar())
+      for (const conn of enEspera.keys()) aCelular(conn, { t: 'sinAsiento' })
+      enEspera.clear()
       difundir()
     },
   }

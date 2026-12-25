@@ -5,7 +5,7 @@ const puerto = Number(process.env.PUERTO ?? 8080)
 const web = fileURLToPath(new URL('../../web/dist', import.meta.url))
 try {
   const r = await crearRelevo({ puerto, web })
-  console.log(`\n  Soles y Solares está listo.\n\n  En esta laptop:            http://localhost:${r.puerto}`)
+  console.log(`\n  PERUPOLY está listo.\n\n  En esta laptop:            http://localhost:${r.puerto}`)
   for (const ip of direcciones()) console.log(`  En la tablet o el celular: http://${ip}:${r.puerto}`)
   console.log('\n  Todos deben estar en el mismo Wi-Fi o hotspot. Deja esta ventana abierta mientras juegan.\n')
 } catch (x) {

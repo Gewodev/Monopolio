@@ -23,6 +23,7 @@ export const esquemaAccion = z.discriminatedUnion('tipo', [
   z.strictObject({ tipo: z.literal('colocar'), casilla }),
   z.strictObject({ tipo: z.literal('venderConstruccion'), casilla }),
   z.strictObject({ tipo: z.literal('venderGrupo'), grupo }),
+  z.strictObject({ tipo: z.literal('bajarGrupo'), grupo }),
   z.strictObject({ tipo: z.literal('hipotecar'), casilla }),
   z.strictObject({ tipo: z.literal('levantarHipoteca'), casilla }),
   z.strictObject({ tipo: z.literal('proponerTrato'), para: z.string().max(64), doy: lote, recibo: lote }),
