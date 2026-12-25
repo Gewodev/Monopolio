@@ -1,5 +1,5 @@
 import { useEffect } from 'preact/hooks'
-import { propiedad, type Evento, type Vista } from '@soles/motor'
+import { cima, propiedad, type Evento, type Vista } from '@soles/motor'
 import type { Asiento } from '../comun/contrato.ts'
 import { soles } from '../comun/catalogo.ts'
 import { Icono } from './iconos.tsx'
@@ -27,7 +27,7 @@ export function cierreDe(ev: Evento, v: Vista, yo: string): Cierre | null {
     return null
   }
   if (ev.tipo === 'eliminado' && ev.jugador !== yo) {
-    return { id, tipo: 'quiebra', sello: 'En quiebra', texto: `${nombre(ev.jugador)} sale. ${ev.acreedor ? (ev.acreedor === yo ? 'Recibes sus cartas' : `Sus cartas pasan a ${nombre(ev.acreedor)}`) : 'Sus cartas vuelven al banco'}`, quienes: [ev.jugador] }
+    return { id, tipo: 'quiebra', sello: 'En quiebra', texto: `${nombre(ev.jugador)} sale. ${ev.acreedor ? (ev.acreedor === yo ? 'Recibes sus cartas' : `Sus cartas pasan a ${nombre(ev.acreedor)}`) : cima(v).tipo === 'subasta' ? 'El banco subasta sus cartas' : 'Sus cartas vuelven al banco'}`, quienes: [ev.jugador] }
   }
   return null
 }

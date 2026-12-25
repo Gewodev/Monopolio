@@ -66,7 +66,7 @@
   .prenda { min-height: 116px; } .trato-quien .disco { --d: 44px !important; }
 }
 @media (orientation: landscape) and (max-height: 520px) {
-  .lote-carta { display: none; } .lote:has(.lote-carta) { grid-template-columns: 30% minmax(0, 1fr); } .oferta { min-height: 130px; } .oferta strong { font-size: 3rem; } .oferta .huanca-caja { width: 84px; }
+  .lote-carta { display: none; } .lote:has(.lote-carta) { grid-template-columns: 30% minmax(0, 1fr); } .oferta { min-height: 130px; } .lote { flex: 0 0 auto; padding-block: 8px; } .lote-dato { gap: 1px; font-size: var(--t-xs); line-height: 1.2; } .lote-dato b { font-size: 1.0625rem; } .oferta strong { font-size: 3rem; } .oferta .huanca-caja { width: 84px; }
   .escena-lado .mesa-cambio, .escena-lado .cuenta, .escena-lado .quiebra-figura { flex: none; } .escena-lado { justify-content: safe center; } .escena-lado .cuenta { padding: 0; background: none; } .escena-lado .quiebra-figura .huanca-caja { width: 110px; } .escena-lado .quiebra-figura { min-height: 0; } .ofertas .boton { min-height: 50px; } .cierre { left: 50%; right: auto; width: min(460px, 96%); translate: -50% 0; } .prenda { min-height: 110px; }
 }
 .juego.ancho .cierre { left: calc(min(42%, 440px) + 20px); right: 20px; max-width: 580px; margin-inline: auto; }

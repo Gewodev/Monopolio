@@ -143,7 +143,8 @@ function Compra({ mesa, vista, opciones, yo, jugar, alVolver, abrir, casilla }: 
       : <Boton clase="dinero" texto={comprando ? 'Comprando' : 'Comprar'} monto={queda < 0 ? `Te faltan ${soles(-queda)}` : soles(c.precio)} desactivado={!comprar} ocupado={enviando || comprando} alTocar={() => { setComprando(true); vibrar(20); recordarOrigen(document.querySelector('.compra-titulo')?.getBoundingClientRect()); jugar({ tipo: 'comprar' }) }} />}
     </>}>
       <img class="compra-foto" src={foto(casilla)} alt={`Vista de ${c.nombre}`} />
-      <div class="compra-donde"><MiniTablero casilla={casilla} /><p>Está libre</p></div>
+      <p class="compra-libre"><span class="sello">Está libre</span></p>
+      <div class="compra-donde"><MiniTablero casilla={casilla} /></div>
       <div class="compra-dato">
         <div class="compra-titulo"><TituloVolteable id={casilla} /></div>
         {!echado && cuentas}
