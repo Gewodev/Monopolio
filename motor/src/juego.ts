@@ -1,8 +1,8 @@
 import type { Accion } from './acciones.ts'
 import { esquemaSolicitud } from './acciones.ts'
 import {
-  activos, alquiler, bajada, cima, costoLevantarDe, deTurno, HOTEL, interes, jugador, MAX_INTENTOS_COMISARIA, minimoPuja, nivelesDe,
-  liquidable, patrimonio, precioVenta, propiedadesDe, sitiosPara, titulo,
+  activos, alquiler, bajada, cima, costoLevantarDe, deTurno, faseDe, HOTEL, interes, jugador, MAX_INTENTOS_COMISARIA, minimoPuja, nivelesDe,
+  liquidable, patrimonio, precioVenta, propiedadesDe, sitiosPara, titulo, tratoAparte,
 } from './consultas.ts'
 import { casillas, COMISARIA, economia, esPropiedad, grupos, mazoDe, mazos, prediosDe, propiedad, propiedades, tarjetas } from './datos.ts'
 import {
@@ -260,6 +260,18 @@ function cerrarTrato(c: Jugada, como: 'aceptado' | 'rechazado' | 'retirado' | 'a
   }
   for (const [a, lote] of [[f.para, f.doy], [f.de, f.recibo]] as const) cobrarIntereses(c, a, lote.casillas)
 }
+/** Hace una jugada por debajo del trato de otros dos y lo repone encima; si ya no es momento de negociar, se anula. */
+function conTratoAparte(c: Jugada, jugada: () => void): void {
+  const trato = cima(c.e)
+  if (trato.tipo !== 'trato') return jugada()
+  c.e.fases.pop()
+  jugada()
+  const f = cima(c.e)
+  if (f.tipo === 'fin') return
+  if (f.tipo === 'tirar' || f.tipo === 'administrar' || f.tipo === 'decidirCompra') { c.e.fases.push(trato); return }
+  const { tipo: _, ...datos } = trato
+  c.ev.push({ tipo: 'tratoCerrado', trato: datos, como: 'anulado' })
+}
 /** Quien recibe propiedades hipotecadas paga el 10 % en el momento. */
 function cobrarIntereses(c: Jugada, id: string, recibidas: number[]): void {
   const monto = recibidas.reduce((s, x) => s + (titulo(c.e, x).hipotecada ? interes(propiedad(x)) : 0), 0)
@@ -491,8 +503,9 @@ export function aplicar(estado: Estado, id: string, accion: Accion, azar: Azar):
   const error = revisar(estado, id, accion)
   if (error !== null) return { ok: false, error }
   const c: Jugada = { e: clonar(estado), ev: [], azar }
-  ejecutar(c, id, accion)
-  continuar(c)
+  const jugada = (): void => { ejecutar(c, id, accion); continuar(c) }
+  if (faseDe(c.e, id) === cima(c.e)) jugada()
+  else conTratoAparte(c, jugada)
   c.e.version++
   jugador(c.e, id).ultimaVersion = c.e.version
   return { ok: true, estado: c.e, eventos: c.ev }
@@ -528,8 +541,10 @@ export function retirarJugador(estado: Estado, id: string): Resultado {
   if (f.tipo === 'fin') return { ok: false, error: 'La partida ya terminó.' }
   const c: Jugada = { e: clonar(estado), ev: [], azar: () => { throw new Error('Retirar no usa azar') } }
   // Su deuda puede estar debajo de otra cosa: un trato que propuso para pagarla o la deuda de alguien más.
-  eliminar(c, id, estado.fases.findLast((x): x is FaseDeuda => x.tipo === 'deuda' && x.deudor === id)?.partes ?? [])
-  continuar(c)
+  const partes = estado.fases.findLast((x): x is FaseDeuda => x.tipo === 'deuda' && x.deudor === id)?.partes ?? []
+  const salida = (): void => { eliminar(c, id, partes); continuar(c) }
+  if (tratoAparte(c.e) && f.tipo === 'trato' && f.de !== id && f.para !== id) conTratoAparte(c, salida)
+  else salida()
   c.e.version++
   return { ok: true, estado: c.e, eventos: c.ev }
 }

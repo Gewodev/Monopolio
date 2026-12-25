@@ -1,5 +1,5 @@
 import {
-  alquiler, casillas, cima, economia, grupos, nombresGrupos, prediosDe, propiedad, propiedades, tieneGrupo, titulo,
+  alquiler, casillas, economia, faseDe, grupos, nombresGrupos, prediosDe, propiedad, propiedades, tieneGrupo, titulo,
   type Fase, type Opcion, type Propiedad, type Vista,
 } from '@soles/motor'
 import { soles } from '../comun/catalogo.ts'
@@ -121,12 +121,12 @@ export function turnosHasta(vista: Vista, yo: string): number {
 
 /** La situación que pide una pantalla propia. Cambia de clave cuando es otra decisión, no mientras se resuelve la misma. */
 export function claveEscena(vista: Vista, yo: string, esperando: string[]): string | null {
-  const f = cima(vista)
+  const f = faseDe(vista, yo)
   switch (f.tipo) {
     case 'tirar': return esperando.includes(yo) ? `tirar-${vista.numeroTurno}-${vista.dobles}` : null
     case 'decidirCompra': return esperando.includes(yo) ? `compra-${vista.numeroTurno}-${f.casilla}` : null
     case 'colocar': return f.jugador === yo ? `colocar-${f.clase}-${vista.version}` : null
-    case 'deuda': return f.deudor === yo ? `deuda-${vista.numeroTurno}` : null
+    case 'deuda': return f.deudor === yo ? `deuda-${vista.numeroTurno}-${f.motivo}-${f.partes.map(p => p.a + p.monto).join()}` : null
     case 'subasta': return f.enPie.includes(yo) ? `subasta-${vista.numeroTurno}-${f.objeto.clase}-${f.objeto.casilla}` : null
     case 'trato': return f.para === yo || f.de === yo ? `trato-${f.id}-${f.de}` : null
     case 'fin': return 'fin'

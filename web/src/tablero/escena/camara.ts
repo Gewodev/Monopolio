@@ -1,4 +1,4 @@
-import { cima, type Estado, type FaseSubasta } from '@soles/motor'
+import { faseDelTurno, type Estado, type FaseSubasta } from '@soles/motor'
 import { Vector3 } from 'three'
 import { crearDiptico, DIPTICO, type Pose } from './cartas.ts'
 import { ubicar, Y_MAPA, type Mundo, type Toma } from './mundo.ts'
@@ -71,7 +71,7 @@ export async function exponer(m: Mundo, casilla: number | null, pose?: () => Pos
 
 /** Encuadre que le toca a lo que se está esperando. */
 export function tomaDeFase(m: Mundo, e: Estado): void {
-  const f = cima(e)
+  const f = faseDelTurno(e)
   if (f.tipo === 'decidirCompra') {
     tomaCompra(m, f.casilla)
     void exponer(m, f.casilla, poseCompra(m))

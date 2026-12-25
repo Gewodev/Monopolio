@@ -1,5 +1,5 @@
 import {
-  type Accion, accionesPermitidas, cima, costoLevantar, deTurno, grupos, jugador, minimoPuja, nombresGrupos,
+  type Accion, accionesPermitidas, costoLevantar, deTurno, faseDe, grupos, jugador, minimoPuja, nombresGrupos,
   type Opcion, type ObjetoSubasta, type Lote, type Vista, prediosDe, propiedad, propiedadesDe, revisar, titulo,
 } from '../src/index.ts'
 
@@ -62,7 +62,7 @@ function tratoParaCompletar(v: Vista, id: string, yoEfectivo: number): Accion | 
  */
 export function decidir(v: Vista, id: string): Accion | null {
   const yo = jugador(v, id)
-  const f = cima(v)
+  const f = faseDe(v, id)
   const ops = accionesPermitidas(v, id)
   const tiene = (tipo: Opcion['tipo']): boolean => ops.some(o => o.tipo === tipo)
   const de = (tipo: Opcion['tipo']): Accion | null => {
