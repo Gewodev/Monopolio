@@ -46,6 +46,7 @@ function Codigo({ mesa, id, conectado }: { mesa: MesaTablero; id: string; conect
 export function Menu({ mesa, escena, cerrar }: { mesa: MesaTablero; escena: Escena | null; cerrar: () => void }) {
   const [parte, setParte] = useState<'gente' | 'ajustes'>('gente')
   const [salir, setSalir] = useState(false)
+  // La pantalla la ve toda la mesa: el PIN sale solo si se pide, y de una persona a la vez
   const { asientos, sala, etapa } = mesa.info.value
   const estado = mesa.estado.value
   const enlace = mesa.enlaces.value[0]
