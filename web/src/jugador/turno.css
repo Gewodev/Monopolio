@@ -1,7 +1,7 @@
 /* Turno: quién juega, cuándo empieza el mío y cuándo lo termino */
 .juego.mio::after { content: ''; position: absolute; z-index: 60; inset: 0; border: 5px solid var(--dinero); pointer-events: none; }
 .empieza { position: absolute; z-index: 45; inset: 0; width: 100%; display: grid; align-content: center; justify-items: center; gap: 10px; padding: 20px; border: 0; background: var(--c); color: var(--t); text-align: center; animation: entra-turno 280ms var(--salir); } .empieza.sale { transform: translateY(-100%); transition: transform 240ms cubic-bezier(.77, 0, .175, 1); }
-.empieza .disco { max-width: 44dvh; animation: planta-ficha 460ms 80ms var(--rebote) backwards; } .empieza strong { margin-top: 10px; font: 900 clamp(3.25rem, 17vw, 5.5rem)/1 var(--titulo); font-stretch: 125%; letter-spacing: -.04em; } .empieza span:last-child { font: 800 1.375rem var(--titulo); }
+.empieza .disco { max-width: 44dvh; animation: planta-ficha 460ms 80ms var(--rebote) backwards; } .empieza strong { margin-top: 10px; font: 900 clamp(3rem, 15vw, 5.5rem)/1 var(--titulo); font-stretch: 125%; letter-spacing: -.04em; } .empieza span:last-child { font: 800 1.375rem var(--titulo); }
 @keyframes entra-turno { from { transform: translateY(100%); } } @keyframes planta-ficha { from { transform: translateY(-60px) scale(.9); opacity: 0; } }
 .chip-turno { display: inline-block; margin-top: 3px; padding: 4px 9px 5px; border-radius: 7px; background: var(--tinta); color: var(--dinero); font: 800 var(--t-s)/1.1 var(--titulo); }
 
