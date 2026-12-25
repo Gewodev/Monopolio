@@ -8,6 +8,8 @@ interface Tarea {
 
 export class Tiempo {
   velocidad = 1
+  /** Apuro pasajero: alguien tocó la pantalla para no esperar la escena. */
+  apuro = 1
   private tareas = new Set<Tarea>()
 
   get activas(): boolean {
@@ -29,7 +31,7 @@ export class Tiempo {
 
   avanzar(dtMs: number): void {
     if (this.tareas.size === 0) return
-    const d = Math.min(dtMs, 80) * this.velocidad
+    const d = Math.min(dtMs, 80) * this.velocidad * this.apuro
     for (const tarea of [...this.tareas]) {
       tarea.t += d
       const k = Math.min(1, tarea.t / tarea.dur)

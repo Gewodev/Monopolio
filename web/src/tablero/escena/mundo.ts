@@ -288,6 +288,8 @@ export interface Mundo {
   contador(n: number): { objeto: Sprite; soltar: () => void }
   /** Si la pantalla es más alta que ancha. */
   parada: () => boolean
+  /** Pantalla de tablet 4:3 acostada: la carta va arriba y la casilla abajo. */
+  cuadrada: () => boolean
   banco: Vector3
   pozo: Vector3
   escribirMarcas(): void
@@ -476,8 +478,8 @@ export async function construirMundo(renderer: WebGLRenderer, tiempo: Tiempo, so
   // Billetes impresos: una malla por valor
   const billetes = new Map<number, InstancedMesh>()
   await Promise.all([10, 20, 50, 100, 200].map(async v => {
-    const geo = new BoxGeometry(0.62, 0.008, 0.283)
-    const malla = new InstancedMesh(geo, new MeshStandardMaterial({ map: await tex.impreso(`billete-${v}-mini`), roughness: 0.65 }), 10)
+    const geo = new BoxGeometry(0.68, 0.008, 0.34)
+    const malla = new InstancedMesh(geo, new MeshStandardMaterial({ map: await tex.carta(`billete-${v}-mini`), roughness: 0.65 }), 10)
     malla.count = 0
     malla.castShadow = true
     malla.frustumCulled = false
@@ -632,8 +634,9 @@ export async function construirMundo(renderer: WebGLRenderer, tiempo: Tiempo, so
     lanzamiento: () => ({ lado: 0, fuerza: 0.5, angulo: 0 }),
     presentar: () => ({ p: new Vector3(0, 3, 0), q: new Quaternion(), s: 3 }),
     parada: () => false,
-    // El Chuto impreso junto al logotipo es el banquero: de él sale y a él vuelve el dinero
-    banco: new Vector3(-2.55, 0.35, 1.5),
+    cuadrada: () => false,
+    // La pareja huanca impresa junto al logotipo hace de banco: de él sale y a él vuelve el dinero
+    banco: new Vector3(-2.4, 0.35, 1.8),
     pozo: enCasilla(18, 0, 0, 0.35),
     escribirMarcas() {
       let i = 0

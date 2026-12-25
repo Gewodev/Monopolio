@@ -147,6 +147,7 @@
   .placas { translate: none; left: var(--seguro) !important; right: var(--seguro) !important; width: auto; grid-auto-flow: column; grid-auto-columns: minmax(0, 18rem); justify-content: center; gap: 14px; }
   .placas.izq { top: max(12px, env(safe-area-inset-top)); right: calc(var(--seguro) + 62px) !important; } .placas.der { top: auto; bottom: max(12px, env(safe-area-inset-bottom)); }
   .placa, .placa.breve { height: 86px; } .placa-bienes { display: none; } .placa { grid-template: 'f d' 1fr / 28% minmax(0, 1fr); } .placas .placa.turno { transform: none; }
+  .rotulo-cobro { right: auto; left: var(--seguro); top: auto; bottom: 11dvh; translate: none; width: 35vw; padding: 16px 20px; }
   .mesa.cerca .placas.izq { transform: translateY(-140%); } .mesa.cerca .placas.der { transform: translateY(140%); }
   .aviso, .relato { bottom: 116px; } .mesa.cerca .aviso:not(.subasta), .mesa.cerca .relato { bottom: 24px; } .aviso.subasta { bottom: auto; }
 }
