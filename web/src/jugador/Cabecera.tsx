@@ -78,10 +78,10 @@ export function Cabecera({ asiento, nombre, estado, efectivo, cuenta, delta, onA
         {delta && <span key={delta.id} class={`delta ${delta.monto > 0 ? 'sube' : 'baja'}`} aria-hidden="true">{delta.monto > 0 ? '+' : '−'} {soles(Math.abs(delta.monto))}</span>}
       </button>
       <dl class="contadores">
-        <Cuenta icono={<Icono nombre="cartas" />} n={cuenta.terrenos} que="Terrenos" />
-        <Cuenta icono={<Casa />} n={cuenta.casas} que="Casas" />
-        <Cuenta icono={<Hotel />} n={cuenta.hoteles} que="Hoteles" />
-        <Cuenta icono={<Icono nombre="llave" />} n={cuenta.salvos} que="Salir libre" />
+        <Cuenta icono={<Icono nombre="cartas" tam={26} />} n={cuenta.terrenos} que="Terrenos" />
+        <Cuenta icono={<Casa alto={26} />} n={cuenta.casas} que="Casas" />
+        <Cuenta icono={<Hotel alto={26} />} n={cuenta.hoteles} que="Hoteles" />
+        <Cuenta icono={<Icono nombre="llave" tam={26} />} n={cuenta.salvos} que="Salir libre" />
       </dl>
     </header>
   )

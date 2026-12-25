@@ -19,15 +19,15 @@ img, svg, canvas { display: block; }
 ::selection { background: var(--sol); color: var(--tinta); }
 :focus-visible { outline: 3px solid var(--sol); outline-offset: 3px; }
 
-/* Botón: plano y firme. `accion` = lo que toca hacer (uno por pantalla); `dinero` = mueve dinero y lleva el monto. */
+/* Botón: una tecla con canto que se hunde al tocarla. `accion` = lo que toca hacer (uno por pantalla); `dinero` = mueve dinero y lleva el monto. */
 .boton {
   --cara: var(--noche-3); --baja: #251e38; --letra-b: var(--claro);
   position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 10px;
-  min-height: 56px; padding: 8px var(--e5); border: 0; border-radius: var(--r-m); box-shadow: inset 0 -3px 0 var(--baja); background: var(--cara); color: var(--letra-b);
+  min-height: 56px; padding: 7px var(--e5) 12px; border: 0; border-radius: var(--r-m); box-shadow: inset 0 -5px 0 var(--baja), inset 0 2px 0 rgb(255 255 255 / .2); background: linear-gradient(rgb(255 255 255 / .1), transparent 55%) var(--cara); color: var(--letra-b);
   font: 800 var(--t-m)/1.15 var(--texto); text-decoration: none; text-align: center; text-wrap: balance;
   transition: transform var(--rapido) var(--salir), background-color var(--rapido);
 }
-.boton:active:not(:disabled) { transform: scale(.97); background: var(--baja); box-shadow: none; }
+.boton:active:not(:disabled) { transform: translateY(3px) scale(.985); box-shadow: inset 0 -2px 0 var(--baja); filter: brightness(.94); }
 .boton .icono { flex: none; }
 /* El monto va en su propia etiqueta: <button class="boton dinero">Comprar <em>S/ 140</em></button> */
 .boton em { margin: 0 -10px 0 4px; padding: 7px 10px; border-radius: 9px; background: rgb(0 0 0 / .22); font: 800 1rem/1 var(--texto); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -37,9 +37,10 @@ img, svg, canvas { display: block; }
 .boton.dinero, .boton.sol { --cara: var(--dinero); --baja: var(--dinero-baja); --letra-b: var(--tinta); }
 .boton.verde { --cara: var(--verde); --baja: var(--verde-2); --letra-b: #fff; }
 .boton.azul, .boton.noche, .boton.oscuro { --cara: var(--noche-3); --baja: #251e38; --letra-b: var(--claro); }
-.boton.contorno { --cara: transparent; --baja: rgb(255 251 240 / .1); --letra-b: inherit; box-shadow: inset 0 0 0 2px currentColor; }
+.boton.contorno { --cara: transparent; --baja: rgb(255 251 240 / .1); --letra-b: inherit; padding-block: 8px; background: var(--cara); box-shadow: inset 0 0 0 2px currentColor; }
+.boton.contorno:active:not(:disabled) { background: var(--baja); box-shadow: inset 0 0 0 2px currentColor; }
 .boton.grande { min-height: 60px; font: 800 1.25rem/1.15 var(--titulo); font-stretch: var(--titulo-ancho); }
-.boton:disabled { --cara: var(--noche-2); --letra-b: var(--claro-2); box-shadow: inset 0 0 0 1px var(--linea); cursor: not-allowed; }
+.boton:disabled { --cara: var(--noche-2); --letra-b: var(--claro-2); padding-block: 8px; background: var(--cara); box-shadow: inset 0 0 0 1px var(--linea); cursor: not-allowed; }
 .boton.contorno:disabled { box-shadow: inset 0 0 0 2px var(--linea); }
 /* Enviando: el texto no se mueve y una franja recorre el botón. */
 .boton[aria-busy='true'] { pointer-events: none; overflow: hidden; }
@@ -48,6 +49,9 @@ img, svg, canvas { display: block; }
 @media (max-height: 660px) and (orientation: portrait) { .boton { min-height: 52px; } }
 @media (hover: hover) { .boton:hover:not(:disabled) { filter: brightness(1.07); } }
 .enlace { min-height: 44px; padding: 0 var(--e2); border: 0; background: none; color: inherit; font-weight: 650; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
+
+/* Logotipo: --logo es el alto de sus letras */
+.logo-relieve { width: calc(var(--logo, 4rem) * 5.3); max-width: 100%; height: auto; }
 
 /* Figura recortada, de pie sobre un aro del color de su dueño. Sin fondo: se integra a cualquier superficie. */
 .retrato { position: relative; display: grid; place-items: center; isolation: isolate; color: var(--t); }
