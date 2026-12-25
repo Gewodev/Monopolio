@@ -4,7 +4,7 @@ import { Billete, CartaMazo, DorsoMazo, Moneda } from '../comun/Cartas.tsx'
 import type { Asiento } from '../comun/contrato.ts'
 import { soles } from '../comun/catalogo.ts'
 import { sonar, vibrar } from '../comun/sonido.ts'
-import { desglosar } from './Dinero.tsx'
+import { piezas } from './piezasDinero.ts'
 import { Icono } from './iconos.tsx'
 import { Disco, foto, Obras, tono } from './piezas.tsx'
 import { filaAlquiler, motivoAlquiler, serieDe } from './util.ts'
@@ -29,13 +29,6 @@ export function pasosDe(eventos: Evento[], vista: Vista, yo: string): Paso[] {
   })
 }
 
-/** Hasta seis piezas que suman o resumen el monto, de mayor a menor. */
-export function piezas(monto: number, tope = 6): number[] {
-  const out: number[] = []
-  let resto = Math.abs(monto)
-  for (const v of [200, 100, 50, 20, 10, 5, 2, 1]) while (resto >= v && out.length < tope) { out.push(v); resto -= v }
-  return out.length ? out : [...desglosar(monto).keys()].slice(0, tope)
-}
 export const Pieza = ({ v }: { v: number }) => (v >= 10 ? <Billete valor={v} /> : <Moneda valor={v} />)
 
 /** Cobro, pago o carta sacada, a pantalla completa. Sigue solo si nadie toca. */

@@ -263,7 +263,7 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
     return (
       <p class="espera" role="status">
         <Disco a={info.asientos.find(a => a.id === (animando ?? quien))} tam={40} />
-        <span><b>{animando !== null ? 'Mira el tablero' : `${nombreDe(vista, quien, yo)} ${haciendo(f, vista)}`}</b>{faltan > 0 && <small>{faltan === 1 ? 'Vas después' : `Faltan ${faltan} turnos para el tuyo`}</small>}</span>
+        <span><b>{animando !== null ? 'Mira el tablero' : miTurno ? 'Te toca decidir' : `${nombreDe(vista, quien, yo)} ${haciendo(f, vista)}`}</b>{faltan > 0 && <small>{faltan === 1 ? 'Vas después' : `Faltan ${faltan} turnos para el tuyo`}</small>}</span>
       </p>
     )
   }

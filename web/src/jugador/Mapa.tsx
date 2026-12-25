@@ -36,7 +36,7 @@ export function Mapa({ vista, yo, asientos, recientes, abrir }: { vista: Vista; 
           return (
             <button key={x.id} type="button" class={`mapa-casilla l${Math.floor(x.id / LADO)}${x.id % LADO === 0 ? ' esquina' : ''}${d ? ' con-dueno' : ''}${x.id === ver ? ' vista' : ''}`} aria-pressed={x.id === ver} aria-label={x.nombre}
               style={{ ...sitio(x.id), '--g': esPropiedad(x) ? serieDe(x.id).color : 'transparent', ...(d ? tono(d) : {}) }} onClick={() => setVer(x.id)}>
-              {aqui.length > 0 && <span class={`mapa-gente n${Math.min(4, aqui.length)}`}>{aqui.map(j => <Disco key={j.id} a={asientos.find(a => a.id === j.id)} tam={aqui.length > 4 ? 12 : aqui.length > 1 ? 17 : 28} />)}</span>}
+              {aqui.length > 0 && <span class={`mapa-gente n${Math.min(4, aqui.length)}`}>{aqui.map(j => <Disco key={j.id} a={asientos.find(a => a.id === j.id)} />)}</span>}
             </button>
           )
         })}

@@ -1,5 +1,6 @@
 import { soles } from '../comun/catalogo.ts'
-import { Pieza, piezas } from './Paso.tsx'
+import { Pieza } from './Paso.tsx'
+import { piezas } from './piezasDinero.ts'
 
 export interface Vuelo { id: number; monto: number }
 
