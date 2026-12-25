@@ -42,6 +42,7 @@ Juego de mesa digital de compra y alquiler de propiedades, ambientado en el Per�
 - `JUGAR.cmd` compila lo necesario y enciende el servidor en el puerto 8080. Desarrollo: `pnpm --filter @soles/relevo start` y `pnpm --filter @soles/web dev` (5173).
 - Pruebas: `pnpm test`. Tipos: `pnpm typecheck`. Economía: `pnpm simular`.
 - Pantallas del celular sin red: `/jugar?demo=compra|subasta|deuda|trato|comisaria|colocar|rica|sala|fin|partida|cobro|pago|carta|espera|cambio` (solo en desarrollo). Tablero sin red: `/tablero?demo=sala|turno|compra|pobre|subasta|trato|deuda|colocar|fin&n=0..8`, y `mesa.jugada(eventos, cambiar)` en la consola anima lo que haga falta. Escena 3D: `/escena-demo.html`. Mesa llena de verdad: `web/pruebas/mesa-llena.ts`.
+- La guía «Cómo se juega» está en `web/src/guia/`: montos y prácticas salen del motor, pero sus frases no. Si cambias una regla en `motor/`, revisa `Capitulos.tsx`.
 - `web/src/comun/contrato.ts` es el contrato entre tablero, celular y escena: cambiarlo afecta a los tres.
 - Fichas: `sh arte/ver.sh <ficha> [--hornear | --cara]`. Tablero, casas, dados y mesa: `sh herramientas/blender.sh -b --factory-startup -P arte/hacer_tablero.py -- [tablero] [piezas] [mesa]`.
 - Cartas: el HTML está en `web/src/arte/cartas.ts` y las medidas (en mm de la carta real) en `cartas.css`; lo usan la interfaz (`web/src/comun/Cartas.tsx`) y la imprenta. Todas a la vista: `/cartas-demo.html?ancho=300`.

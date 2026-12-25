@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks'
 import type { Config } from '@soles/motor'
 import { colorDe, soles } from '../comun/catalogo.ts'
+import { BotonGuia } from '../guia/BotonGuia.tsx'
 import { Icono } from '../comun/Icono.tsx'
 import { Logo } from '../comun/Logo.tsx'
 import type { MesaTablero } from '../comun/contrato.ts'
@@ -56,6 +57,7 @@ export function Sala({ mesa, alEmpezar }: { mesa: MesaTablero; alEmpezar: () => 
 
       {reglas && (
         <section class="reglas" aria-label="Reglas de la partida">
+          <div class="regla"><div><b>¿Alguien juega por primera vez?</b><span>La guía cuenta las reglas con ejemplos para tocar.</span></div><BotonGuia config={config} clase="boton accion" /></div>
           {FILA.map(f => {
             const i = f.valores.indexOf(config[f.campo])
             return (

@@ -4,6 +4,7 @@ import { ACABADOS, COLORES, FICHAS, colorDe, fichaDe } from '../comun/catalogo.t
 import { Anfitrion } from '../comun/Anfitrion.tsx'
 import { Logo } from '../comun/Logo.tsx'
 import { diferido } from '../comun/diferido.tsx'
+import { BotonGuia } from '../guia/BotonGuia.tsx'
 import { Icono } from './iconos.tsx'
 import { Disco, tono } from './piezas.tsx'
 import { Retrato } from './retrato.tsx'
@@ -104,6 +105,7 @@ export function Entrada({ mesa, info }: { mesa: MesaCelular; info: InfoSala }) {
       <footer>
         <button class="boton accion principal" type="submit" disabled={!!falta || ocupado}>{ocupado ? 'Entrando' : falta ?? 'Sentarme a jugar'}</button>
         {info.etapa === 'jugando' && <button class="enlace" type="button" onClick={() => setVolver(true)}>Ya tenía asiento: volver con mi PIN</button>}
+        <BotonGuia config={info.config} clase="boton oscuro bajo" />
       </footer>
     </form>
   )
