@@ -4,11 +4,14 @@ import type { Asiento } from '../comun/contrato.ts'
 import { ajustes } from '../comun/ajustes.ts'
 import { Disco, tono } from './piezas.tsx'
 
+/** Lo justo para leerlo: después, los dados ya están en la mano. */
+const DURA = 1000
+
 /** Mi turno empieza a pantalla llena: se nota aunque el celular estuviera sobre la mesa. */
 export function EmpiezaTurno({ asiento, alTerminar }: { asiento: Asiento | undefined; alTerminar: () => void }) {
   const [sale, setSale] = useState(false)
   useEffect(() => {
-    const a = setTimeout(() => setSale(true), 1300), b = setTimeout(alTerminar, 1300 + (ajustes.value.movimiento ? 0 : 240))
+    const a = setTimeout(() => setSale(true), DURA), b = setTimeout(alTerminar, DURA + (ajustes.value.movimiento ? 0 : 240))
     return () => { clearTimeout(a); clearTimeout(b) }
   }, [])
   return (

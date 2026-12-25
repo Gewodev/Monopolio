@@ -211,6 +211,7 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
   const limites = signal<{ decision: number | null; partida: number | null }>({ decision: null, partida: null })
   const animando = signal(false)
   const mostrado = signal<Estado | null>(null)
+  const turno = signal<string | null>(null)
   const porContar = signal<Trato[]>([])
   /** Los que se aceptaron en este turno sin que los viera la mesa: se cuentan cuando termine. */
   let callados: Trato[] = []
@@ -325,6 +326,7 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
   function mostrarEnCelulares(foto: Estado, eventos: Evento[]): void {
     if (estadoActual()?.partida !== foto.partida) return // se cerró la partida mientras se animaba
     enCelulares = foto
+    turno.value = foto.jugadores[foto.turno]?.id ?? null
     difundir(eventos)
   }
 
@@ -753,6 +755,7 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
     limites,
     animando,
     mostrado,
+    turno,
     porContar,
     guardada,
 
@@ -850,6 +853,7 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
       olvidarCuentos()
       estadoSig.value = null
       enCelulares = null
+      turno.value = null
       etapa = 'sala'
       pausada = false
       decisionMs = null
@@ -883,6 +887,7 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
       partidaMs = g.partidaMs
       estadoSig.value = g.partida
       enCelulares = g.partida
+      turno.value = g.partida?.jugadores[g.partida.turno]?.id ?? null
       mostrado.value = g.partida
       etapa = g.partida ? (cima(vistaDe(g.partida)).tipo === 'fin' ? 'fin' : 'jugando') : 'sala'
       pendiente = null
@@ -908,6 +913,7 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
       plazas = []
       estadoSig.value = null
       enCelulares = null
+      turno.value = null
       etapa = 'sala'
       pausada = false
       decisionMs = null

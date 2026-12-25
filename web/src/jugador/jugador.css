@@ -1,6 +1,9 @@
 /* ───────── Celular de PERUPOLY: mesa de noche, el color vive en las cartas, los billetes y cada jugador.
    Todo valor sale de estilos/tokens.css. Aquí: panel, archivador, pestañas, entrada y sala. Las situaciones, en escenas.css. */
+/* En el celular los títulos van en ancho normal: caben más grandes y se leen de un vistazo. Las cartas conservan el suyo. */
 .app { height: 100dvh; background: var(--noche); --lomo: 52px; --lado: 16px; }
+.app, .pantalla { --titulo-ancho: 100%; }
+:is(.app, .pantalla) :is(h1, h2, h3), .nombre, .cifra b, .escena-saldo { letter-spacing: -.015em; word-spacing: .06em; }
 .texto-grande { font-size: 18.5px; }
 .juego { position: relative; height: 100dvh; max-width: 480px; margin: 0 auto; overflow: hidden; background: var(--noche); }
 .panel { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
