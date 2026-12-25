@@ -10,7 +10,7 @@ import { diferido } from '../comun/diferido.tsx'
 import { empuje } from './empuje.ts'
 import { Icono } from './iconos.tsx'
 import { Boton, Disco, Escena, foto, FotoLugar, Obras, TituloVolteable, tono } from './piezas.tsx'
-import { cobraHoy, lugar, nombreDe, opcion, opcionEn, serieDe, SERIES, unir } from './util.ts'
+import { cobraHoy, contar, lugar, nombreDe, opcion, opcionEn, serieDe, SERIES, unir } from './util.ts'
 import { TratoLlegado } from './Cambiar.tsx'
 
 /** El módulo de los dados se carga aparte para que la entrada pese poco. */
@@ -269,9 +269,11 @@ export function Construir({ clave, mesa, vista, opciones, yo, jugar, alVolver }:
 
 function Fin({ vista, yo, asientos, alVolver, fase }: PropsEscena & { fase: Extract<Fase, { tipo: 'fin' }> }) {
   const gane = fase.ganadores.includes(yo)
+  const ganador = asientos.find(a => a.id === fase.ganadores[0])
+  const { terrenos } = contar(vista, fase.ganadores[0] ?? yo)
   return (
     <Escena titulo={gane ? '¡Ganaste!' : `Ganó ${unir(fase.ganadores.map(id => nombreDe(vista, id, yo)))}`} clase="fin" pie={<button class="boton oscuro" type="button" onClick={alVolver}>Ver mis cartas</button>}>
-      <div class="fin-figura" style={tono(asientos.find(a => a.id === fase.ganadores[0]))}><Anfitrion pose={gane ? 'gana' : 'saluda'} quien="pareja" /></div>
+      <div class="fin-figura" style={tono(ganador)}><div class="fin-quien"><Disco a={ganador} tam={88} /><p><b>{nombreDe(vista, fase.ganadores[0] ?? yo, yo)}</b><span>{terrenos === 1 ? '1 terreno' : `${terrenos} terrenos`} y {soles(miEfectivo(vista, fase.ganadores[0] ?? yo))}</span></p></div><Anfitrion pose={gane ? 'gana' : 'saluda'} quien="pareja" /></div>
       <ol class="clasificacion">{fase.clasificacion.map((id, i) => (
         <li key={id} class={id === yo ? 'yo' : ''}><b>{i + 1}</b><Disco a={asientos.find(a => a.id === id)} tam={40} /><span>{nombreDe(vista, id, yo)}</span><strong>{soles(miEfectivo(vista, id))}</strong></li>
       ))}</ol>

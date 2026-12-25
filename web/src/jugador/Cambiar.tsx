@@ -1,12 +1,13 @@
 import { useState } from 'preact/hooks'
 import { interes, propiedad, propiedadesDe, revisarTrato, titulo, type Lote, type Opcion, type Trato, type Vista } from '@soles/motor'
 import { Anfitrion } from '../comun/Anfitrion.tsx'
+import { Billete } from '../comun/Cartas.tsx'
 import type { Asiento, MesaCelular } from '../comun/contrato.ts'
 import { soles } from '../comun/catalogo.ts'
 import { Icono } from './iconos.tsx'
 import { Disco, Escena, foto, Lomo, Tacos, tono } from './piezas.tsx'
 import type { PropsEscena } from './Escenas.tsx'
-import { contar, nombreDe, opcion } from './util.ts'
+import { contar, lugar, nombreDe, opcion, serieDe } from './util.ts'
 
 export const VACIO: Lote = { dinero: 0, casillas: [], salvoconductos: 0 }
 /** Lo que se está armando. Vive arriba para no perderse al mirar otra pestaña. */
@@ -18,16 +19,28 @@ const saldo = (v: Vista, id: string) => v.jugadores.find(j => j.id === id)?.efec
 const cargo = (v: Vista, l: Lote) => l.casillas.reduce((t, c) => t + (titulo(v, c).hipotecada ? interes(propiedad(c)) : 0), 0)
 const vacio = (l: Lote) => !l.dinero && !l.casillas.length && !l.salvoconductos
 
-function Contenido({ lote, vista }: { lote: Lote; vista: Vista }) {
+/** Un lado de un trato recibido, carta por carta: qué es, cuánto vale y qué grupo le cierra a quien se la queda. */
+function Lado({ rotulo, lote, vista, para, mio }: { rotulo: string; lote: Lote; vista: Vista; para: string; mio: boolean }) {
   return (
-    <div class="bandeja-lista">
-      {lote.dinero > 0 && <span class="ficha-dinero">{soles(lote.dinero)}</span>}
-      {lote.casillas.map(c => <Lomo key={c} id={c} vista={vista} dato="" />)}
-      {lote.salvoconductos > 0 && <span class="ficha-salvo"><Icono nombre="llave" tam={18} />Salir libre{lote.salvoconductos > 1 ? ` × ${lote.salvoconductos}` : ''}</span>}
-      {vacio(lote) && <p class="nota">Nada</p>}
-    </div>
+    <section class="lado-trato"><h2>{rotulo}</h2>
+      <ul class="filas">
+        {lote.dinero > 0 && <li class="fila de-dinero"><i class="lado-billete"><Billete valor={billeteDe(lote.dinero)} chico /></i><span><b>Dinero</b></span><strong>{soles(lote.dinero)}</strong></li>}
+        {lote.casillas.map(id => {
+          const s = serieDe(id), t = titulo(vista, id)
+          const tiene = s.ids.filter(x => lote.casillas.includes(x) || titulo(vista, x).dueno === para).length
+          const completa = tiene === s.ids.length
+          return <li key={id} class="fila" style={{ '--g': s.color }}><img src={foto(id, true)} alt="" />
+            <span><b>{lugar(id)}</b><small class={completa ? 'completa' : ''}>{completa ? `${mio ? 'Completas' : 'Completa'} ${s.nombre}` : `${mio ? 'Tendrías' : 'Tendría'} ${tiene} de ${s.ids.length} en ${s.nombre}`}</small></span>
+            <strong>{soles(propiedad(id).precio)}<small>{t.hipotecada ? 'hipotecada' : 'precio'}</small></strong></li>
+        })}
+        {lote.salvoconductos > 0 && <li class="fila de-salvo"><Icono nombre="llave" tam={28} /><span><b>Salir libre</b></span><strong>× {lote.salvoconductos}</strong></li>}
+        {vacio(lote) && <li class="nota">Nada</li>}
+      </ul>
+    </section>
   )
 }
+/** El billete más grande que cabe en la suma. */
+const billeteDe = (n: number) => [200, 100, 50, 20].find(b => b <= n) ?? 10
 
 /** Un trato sobre la mesa, visto desde quien lo mira: lo que da y lo que recibe, con el efectivo final. */
 export function TratoLlegado({ mesa, vista, opciones, yo, asientos, jugar, alVolver, contraofertar, trato }: PropsEscena & { trato: Trato }) {
@@ -37,8 +50,6 @@ export function TratoLlegado({ mesa, vista, opciones, yo, asientos, jugar, alVol
   const a = asientos.find(x => x.id === otro)
   const nombre = nombreDe(vista, otro, yo)
   const pago = cargo(vista, recibo)
-  // La carta más valiosa del trato pone la escena.
-  const estrella = [...recibo.casillas, ...doy.casillas].sort((x, y) => propiedad(y).precio - propiedad(x).precio)[0]
   const queda = saldo(vista, yo) - doy.dinero + recibo.dinero - pago
   const enviando = mesa.enviando.value
   const aceptar = opcion(opciones, 'aceptarTrato'), rechazar = opcion(opciones, 'rechazarTrato'), contra = opcion(opciones, 'contraofertar'), retirar = opcion(opciones, 'retirarTrato')
@@ -51,11 +62,9 @@ export function TratoLlegado({ mesa, vista, opciones, yo, asientos, jugar, alVol
       </div>}
       {retirar && <button class="boton contorno" type="button" disabled={enviando} onClick={() => jugar(retirar)}>Retirar mi oferta</button>}
     </>}>
-      <div class={`trato-quien${estrella === undefined ? '' : ' con-foto'}`}>{estrella !== undefined && <img src={foto(estrella)} alt="" />}<Disco a={a} tam={112} /><p>{mio ? `${nombre} está pensando tu oferta.` : 'Mira bien antes de aceptar.'}</p></div>
-      <div class="bandejas">
-        <section class="bandeja"><h2>Recibes</h2><Contenido lote={recibo} vista={vista} /></section>
-        <section class="bandeja"><h2>Das</h2><Contenido lote={doy} vista={vista} /></section>
-      </div>
+      <div class="trato-quien"><Disco a={a} tam={64} /><p>{mio ? `${nombre} está pensando tu oferta.` : 'Mira bien antes de aceptar.'}</p></div>
+      <Lado rotulo="Recibes" lote={recibo} vista={vista} para={yo} mio />
+      <Lado rotulo="Das" lote={doy} vista={vista} para={otro} mio={false} />
       <p class="trato-final">Quedarías con <b>{soles(queda)}</b>{pago > 0 && <small>Incluye {soles(pago)} al banco por recibir cartas hipotecadas.</small>}</p>
     </Escena>
   )
