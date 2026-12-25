@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { BANCO, configInicial, crearPartida, prediosDe, propiedades, vistaPublica, type Estado, type Evento } from '@soles/motor'
-import { conPantalla, pasosDe } from '../../src/jugador/pasos.ts'
+import { conPantalla, pasosDe, queSigue } from '../../src/jugador/pasos.ts'
 
 const casa = prediosDe('selva')[0]!.id
 const luz = propiedades.find(p => p.tipo === 'servicio')!.id
@@ -50,5 +50,11 @@ describe('lo que se cuenta al llegar a un lugar', () => {
     const entran = pasosDe([mover(casa), pago(200)], vista(casa, de('b', casa)), 'a')
     expect(conPantalla('alquiler', entran)).toBe(true)
     expect(conPantalla('vuelta', entran)).toBe(false)
+  })
+  it('dice qué toca después, sin dejar dudas de quién juega', () => {
+    const turnoDe = (id: string, fase: Estado['fases'], dobles = 0) => vista(casa, e => { e.turno = e.jugadores.findIndex(j => j.id === id); e.fases = fase; e.dobles = dobles })
+    expect(queSigue(turnoDe('a', [{ tipo: 'administrar' }]), 'a')).toBe('Después, termina tu turno')
+    expect(queSigue(turnoDe('a', [{ tipo: 'tirar' }], 1), 'a')).toBe('Sacaste dobles: lanzas otra vez')
+    expect(queSigue(turnoDe('b', [{ tipo: 'administrar' }]), 'a')).toBe('No te toca nada más: juega B')
   })
 })
