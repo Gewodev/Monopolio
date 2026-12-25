@@ -5,6 +5,7 @@ import { Sala } from '../sala/Sala.tsx'
 import { crearMesaTablero, type MesaTableroRecuperable } from './anfitrion.ts'
 import type { Escena } from './escena/index.ts'
 import { Icono } from '../comun/Icono.tsx'
+import { sonar } from '../comun/sonido.ts'
 import { Avisos } from './Avisos.tsx'
 import { Final } from './Final.tsx'
 import { aplicarGusto, gusto, Menu } from './Menu.tsx'
@@ -56,6 +57,13 @@ export default function Tablero() {
   // En la sala, el tablero gira de fondo con las fichas de quienes ya entraron.
   const asientos = m.info.value.asientos
   useEffect(() => { escena?.exhibir(enSala ? asientos : null) }, [escena, enSala, enSala && asientos.map(a => `${a.id}${a.ficha}${a.color}${a.acabado}`).join()])
+
+  // Cada persona que se sienta a la mesa se oye.
+  const sentados = useRef(asientos.length)
+  useEffect(() => {
+    if (enSala && asientos.length > sentados.current) sonar('entra')
+    sentados.current = asientos.length
+  }, [asientos.length])
 
   // En la vista general, el tablero cabe entero entre las franjas de jugadores.
   useEffect(() => {

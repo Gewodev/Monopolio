@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
-import { faseDe, type Accion, type Evento, type Vista } from '@soles/motor'
+import { faseDe, type Accion, type Vista } from '@soles/motor'
 import type { EstadoConexion, Gesto, InfoSala, MesaCelular } from '../comun/contrato.ts'
 import { ajustes } from '../comun/ajustes.ts'
 import { Anfitrion, type Pose } from '../comun/Anfitrion.tsx'
 import { Logo } from '../comun/Logo.tsx'
-import { sonar, vibrar, type Sonido } from '../comun/sonido.ts'
+import { iniciarSonido, sonar, vibrar } from '../comun/sonido.ts'
+import { sonidosDe } from './sonidos.ts'
 import { cargarModelo } from '../comun/modelos.ts'
 import { crearMesaCelular } from '../comun/red.ts'
 import { crearMesaDemo } from './demo.ts'
+import { BotonGuia } from '../guia/BotonGuia.tsx'
 import { Ajustes } from './Ajustes.tsx'
 import { Archivador } from './Archivador.tsx'
 import { avisoDe, type Aviso } from './avisos.ts'
@@ -24,13 +26,14 @@ import { Gente } from './Gente.tsx'
 import { Icono, type NombreIcono } from './iconos.tsx'
 import { Mapa } from './Mapa.tsx'
 import { pasosDe, VerPaso, type Paso } from './Paso.tsx'
-import { Disco, Reloj, tono } from './piezas.tsx'
+import { Disco, Reloj, tono, useEchado } from './piezas.tsx'
 import { claveEscena, contar, haciendo, nombreDe, opcion, turnosHasta, type Pestana } from './util.ts'
 import { Vuelos, type Vuelo } from './Vuelos.tsx'
 import './jugador.css'
 import './escenas.css'
 
 vigilarFotos()
+iniciarSonido('celular')
 
 // Demo solo en desarrollo: `/jugar?demo=compra` (ver demo.ts). En producción la sala llega en `?s=ABCD`.
 const escenario = import.meta.env.DEV ? new URLSearchParams(location.search).get('demo') : null
@@ -42,8 +45,6 @@ const PESTANAS: { id: Pestana; texto: string; icono: NombreIcono }[] = [
   { id: 'tablero', texto: 'Tablero', icono: 'tablero' },
   { id: 'jugadores', texto: 'Jugadores', icono: 'gente' },
 ]
-
-const SONIDO_DE: Partial<Record<Evento['tipo'], Sonido>> = { dados: 'dados', deuda: 'alerta', eliminado: 'alerta', tratoCerrado: 'exito', subastaCierra: 'exito' }
 
 const DE_LA_CARTA = new Set(['construccion', 'ventaConstruccion', 'hipoteca', 'levantarHipoteca'])
 
@@ -110,7 +111,7 @@ function SalaEspera({ info, pin, yoId }: { info: InfoSala; pin: string | null; y
         </ul>
         <div class="sala-anfitrion"><Anfitrion pose={otros.length ? 'baile' : 'pututu'} quien="pareja" /></div>
       </section>
-      <footer><p>{otros.length ? 'La partida empieza en la pantalla grande.' : 'Llama a los demás: hacen falta dos para jugar.'}</p><p>Tu PIN para volver: <b>{pin ?? '----'}</b></p></footer>
+      <footer><BotonGuia config={info.config} /><p>{otros.length ? 'La partida empieza en la pantalla grande.' : 'Llama a los demás: hacen falta dos para jugar.'}</p><p>Tu PIN para volver: <b>{pin ?? '----'}</b></p></footer>
     </main>
   )
 }
@@ -129,7 +130,7 @@ function useAncho(): boolean {
 
 /** Todo lo que pasa en la partida: panel, pestañas y, encima, la pantalla de lo que toca decidir. */
 function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo: string; info: InfoSala }) {
-  const [pestana, setPestana] = useState<Pestana>('cartas')
+  const [elegida, setPestana] = useState<Pestana>('cartas')
   const [cerrada, setCerrada] = useState<string | null>(null)
   const [carta, setCarta] = useState<{ id: number; entre: number[] } | null>(null)
   const [obra, setObra] = useState<string | null>(null)
@@ -147,10 +148,13 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
   const [movido, setMovido] = useState(0)
   const reloj = useRef<ReturnType<typeof setTimeout>>(undefined)
 
-  const ancho = useAncho()
+  const ancho = useAncho(), echado = useEchado()
+  // En una tablet el tablero ya está a la vista, al lado.
+  const pestana = ancho && elegida === 'tablero' ? 'cartas' : elegida
 
   const enCola = useRef<Vuelo[]>([])
   const volar = (v: Vuelo) => {
+    sonar(v.monto > 0 ? 'cobrar' : 'pagar')
     setVuelos(prev => [...prev, v].slice(-2))
     setTimeout(() => setVuelos(prev => prev.filter(x => x.id !== v.id)), 1700)
   }
@@ -173,22 +177,19 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
     if (cartas.length) {
       setNuevas(cartas)
       setPestana('cartas')
-      sonar('billete')
       setTimeout(() => setNuevas([]), ARCHIVAR + 300)
     }
+    for (const [sonido, como] of sonidosDe(eventos, v, yo)) sonar(sonido, como)
     for (const ev of eventos) {
-      const sonido = SONIDO_DE[ev.tipo]
-      if (sonido) sonar(sonido)
-      if (ev.tipo === 'turno' && ev.jugador === yo) { vibrar(60); sonar('exito') }
+      if (ev.tipo === 'turno' && ev.jugador === yo) vibrar([45, 70, 45])
       if (ev.tipo === 'dinero' && (ev.a === yo || ev.de === yo)) {
         const monto = ev.a === yo ? ev.monto : -ev.monto
         const id = Date.now() + Math.random()
         setDelta({ id, monto })
         // Lo que hago yo mismo sobre una carta se ve ahí: un cartel encima estorbaría para seguir tocando.
-        if (DE_LA_CARTA.has(ev.motivo) || (ev.motivo === 'compra' && cartas.length)) { sonar('moneda'); continue }
+        if (DE_LA_CARTA.has(ev.motivo) || (ev.motivo === 'compra' && cartas.length)) { sonar(monto > 0 ? 'moneda' : 'billetes'); continue }
         // El alquiler ya tiene su propia pantalla con billetes.
         if (!entran.some(p => p.tipo !== 'carta' && p.monto === ev.monto)) {
-          sonar('moneda')
           // Si salió una carta, el dinero se mueve cuando ya se leyó.
           if (entran.length) enCola.current.push({ id, monto })
           else volar({ id, monto })
@@ -208,7 +209,7 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
   const asiento = info.asientos.find(a => a.id === yo)
   const cuenta = useMemo(() => contar(vista, yo), [vista, yo])
   const jugar = (a: Accion, gesto?: Gesto): Promise<boolean> => mesa.jugar(a, gesto).then(r => {
-    if (!r.ok) { sonar('alerta'); avisar({ id: Date.now(), texto: r.error ?? 'No se pudo. Prueba de nuevo.', tono: 'mal' }) }
+    if (!r.ok) { sonar('error'); avisar({ id: Date.now(), texto: r.error ?? 'No se pudo. Prueba de nuevo.', tono: 'mal' }) }
     else if ('trato' in a) setContestado(a.trato)
     return r.ok
   })
@@ -251,8 +252,9 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
         </div>
         <div class="pie">
           <Accionar />
+          {echado && recientes.length > 0 && <ul class="lo-ultimo" aria-hidden="true">{recientes.slice(-2).reverse().map(r => <li key={r.id} class={r.tono}>{r.texto}</li>)}</ul>}
           <nav class="pestanas" aria-label="Secciones">
-            {PESTANAS.map(p => (
+            {PESTANAS.filter(p => !ancho || p.id !== 'tablero').map(p => (
               <button key={p.id} type="button" class={pestana === p.id ? 'activa' : ''} aria-current={pestana === p.id ? 'page' : undefined} onClick={() => setPestana(p.id)}>
                 <Icono nombre={p.icono} /><span>{p.texto}</span>
               </button>

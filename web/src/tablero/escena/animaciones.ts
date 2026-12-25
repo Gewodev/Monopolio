@@ -76,7 +76,7 @@ async function lanzar(m: Mundo, dados: [number, number], quien: string, prisa = 
   const t = tirarDados(dados, suelo, m.lanzamiento(quien))
   m.dados.forEach(d => (d.visible = true))
   let golpe = 0
-  m.sonido.reproducir('zumbido')
+  m.sonido.reproducir('aire')
   const n = t.pistas[0].length
   await m.tiempo.anima((t.segundos * 1000) / prisa, k => {
     const x = k * (n - 1), i = Math.floor(x), r = x - i
@@ -89,7 +89,7 @@ async function lanzar(m: Mundo, dados: [number, number], quien: string, prisa = 
     const s = k * t.segundos
     let fuerza = 0
     while (golpe < t.golpes.length && t.golpes[golpe]!.t <= s) fuerza = Math.max(fuerza, t.golpes[golpe++]!.fuerza)
-    if (fuerza > 0.12) m.sonido.reproducir('golpe', fuerza)
+    if (fuerza > 0.12) m.sonido.reproducir('dado', fuerza)
   })
   // Quedan perfectamente asentados
   m.dados.forEach((d, j) => {
@@ -191,7 +191,7 @@ async function recorrer(m: Mundo, id: string, desde: number, hasta: number, paso
     huella.set(sig, 0.5)
     m.estela(huella)
     if (sig === 0 && sentido > 0) {
-      m.sonido.reproducir('moneda')
+      m.sonido.reproducir('salida')
       polvo(m, enCasilla(0, 0, 0, Y_SUPERFICIE + 0.2), 18, COLOR_ORO, 1.7)
       pago = alPasarSalida?.()
     }
@@ -281,7 +281,7 @@ async function pagar(m: Mundo, de: string, a: string, monto: number, conCamara =
   tomar(m, { punto: medio, zoom: Math.min(0.95, 0.42 + desde.distanceTo(hasta) * 0.055), theta: 0.8, phi: cercano(0, m.toma.phi), rapidez: 250 })
   await m.tiempo.espera(160)
   const d = desglose(monto)
-  m.sonido.reproducir('moneda')
+  m.sonido.reproducir(d.billetes.length ? 'billetes' : 'moneda')
   const cerca = (p: Vector3, r: number) => p.clone().add(new Vector3((Math.random() - 0.5) * r, Math.random() * 0.1, (Math.random() - 0.5) * r))
   const vuelos = d.billetes.map((v, i) => volar(m, m.billetes.get(v)!, cerca(desde, 0.3), cerca(hasta, 0.25), null, 620, 1.1, i * 60))
   for (let i = 0; i < d.monedas; i++) vuelos.push(volar(m, m.monedas, cerca(desde, 0.4), cerca(hasta, 0.35), i % 2 ? COLOR_PLATA : COLOR_ORO, 560, 1.3, d.billetes.length * 45 + i * 45))
@@ -291,7 +291,7 @@ async function pagar(m: Mundo, de: string, a: string, monto: number, conCamara =
   const carteles: Promise<void>[] = []
   if (fd) carteles.push(flotar(m, `− ${soles(monto)}`, desde.clone().setY(1.45), ROJO, '#ffffff', 950))
   if (fa) carteles.push(m.tiempo.espera(260).then(() => {
-    m.sonido.reproducir('moneda')
+    m.sonido.reproducir('cobrar', monto >= 100 ? 1 : 0.6)
     void brincar(m, fa, fa.pivote.position.clone(), fa.pivote.rotation.y, fa.cuerpo.scale.x, 360, 0.3)
     return flotar(m, `+ ${soles(monto)}`, hasta.clone().setY(1.45), VERDE, '#ffffff', 950)
   }))
@@ -303,7 +303,7 @@ async function repartir(m: Mundo, pagos: Pago[]): Promise<void> {
   const recibeUno = pagos.every(p => p.a === pagos[0]!.a)
   tomaGeneral(m, 260)
   await m.tiempo.espera(240)
-  m.sonido.reproducir('moneda')
+  m.sonido.reproducir('billetes')
   const vuelos = pagos.map(async (p, i) => {
     const desde = puntoCuenta(m, p.de), hasta = puntoCuenta(m, p.a)
     await m.tiempo.espera(i * 110)
@@ -313,7 +313,7 @@ async function repartir(m: Mundo, pagos: Pago[]): Promise<void> {
   })
   await m.tiempo.espera(520)
   for (const p of pagos) { m.pagado(p.de, -p.monto); m.pagado(p.a, p.monto) }
-  m.sonido.reproducir('moneda')
+  m.sonido.reproducir('cobrar')
   const carteles: Promise<void>[] = []
   if (recibeUno) {
     carteles.push(flotar(m, `+ ${soles(pagos.reduce((n, p) => n + p.monto, 0))}`, puntoCuenta(m, pagos[0]!.a).setY(1.6), VERDE, '#ffffff', 1500, 1.5))
@@ -334,7 +334,7 @@ async function construccion(m: Mundo, casilla: number, nivel: number, antes: num
   const quitar = async (pred: (c: Mundo['construcciones'][number]) => boolean, alto: number) => {
     const sel = m.construcciones.filter(c => c.casilla === casilla && pred(c))
     if (sel.length === 0) return
-    m.sonido.reproducir('zumbido')
+    m.sonido.reproducir('quitar')
     await Promise.all(sel.map((c, i) => m.tiempo.espera(i * 60).then(() => m.tiempo.anima(360, k => {
       c.esc = 1 - ease.salida(k)
       c.dy = ease.suave(k) * alto
@@ -359,7 +359,7 @@ async function construccion(m: Mundo, casilla: number, nivel: number, antes: num
       c.dy = dy0 * (1 - ease.rebote(k))
       if (!toco && k > 0.36) {
         toco = true
-        m.sonido.reproducir(c.kind === 'hotel' ? 'martillo' : 'construccion')
+        m.sonido.reproducir(c.kind, 1, c.kind === 'casa' ? 1 + c.idx * 0.06 : 1)
         polvo(m, enCasilla(casilla, 1.15, c.kind === 'casa' ? (c.idx - 1.5) * 0.228 : 0, Y_SUPERFICIE + 0.05), c.kind === 'hotel' ? 16 : 7)
       }
       m.escribirConstrucciones()
@@ -373,7 +373,7 @@ async function construccion(m: Mundo, casilla: number, nivel: number, antes: num
 
 /** La carta sale de la pantalla hacia el lado de su dueño: en su celular aparece en el archivador. */
 const alCelular = (m: Mundo, g: Group, desde: () => Pose, jugador: string, alto: number, razon: number): Promise<void> => {
-  m.sonido.reproducir('tarjeta')
+  m.sonido.reproducir('carta')
   return mover(m, g, desde, () => m.presentar(alto, (m.lado(jugador) || 1) * 1.7, -0.15, razon, true), 560, 0.12)
 }
 
@@ -388,13 +388,13 @@ async function sacarTarjeta(m: Mundo, mazo: NombreMazo, id: string, jugador: str
   const enMazo = (): Pose => ({ p: new Vector3(mesa.x, mesa.y + 0.2, mesa.z), q: tendida(false), s: 0.84 })
   const alFrente = (): Pose => (m.parada() ? m.presentar(0.6, 0, 0.12, MAZO) : m.presentar(0.66, 0, 0.06, MAZO))
   const deEspaldas = (): Pose => { const p = alFrente(); return { ...p, q: volteada(p.q) } }
-  m.sonido.reproducir('tarjeta')
+  m.sonido.reproducir('carta')
   await mover(m, c.grupo, enMazo, () => ({ p: new Vector3(mesa.x, 1.5, mesa.z), q: tendida(false, 0.15), s: 1.1 }), 420)
   tomar(m, { punto: new Vector3(0, 0.2, -0.6), zoom: 0.8, phi: cercano(0, m.toma.phi), rapidez: 340, luz: 0.5 })
   await mover(m, c.grupo, () => ({ p: new Vector3(mesa.x, 1.5, mesa.z), q: tendida(false, 0.15), s: 1.1 }), deEspaldas, 560, 0.3)
-  m.sonido.reproducir('tension')
+  m.sonido.reproducir('suerte')
   await m.tiempo.anima(260, () => { const p = deEspaldas(); c.grupo.position.copy(p.p); c.grupo.quaternion.copy(p.q); c.grupo.scale.setScalar(p.s) })
-  m.sonido.reproducir('tarjeta')
+  m.sonido.reproducir('voltear')
   await voltear(m, c, alFrente, 560)
   await sostener(m, c.grupo, alFrente, lectura(datos.texto))
   // Las que se guardan vuelan a su dueño; las demás vuelven al mazo
@@ -428,9 +428,9 @@ function decirDueno(m: Mundo, jugador: string, casilla: number, despues: Estado,
   void flotar(m, texto, enCasilla(casilla, 0.2, 0, 1.5), c.hex, c.tinta, 1300, 1.1)
 }
 
-async function marcarDueno(m: Mundo, casilla: number, id: string, color: Color): Promise<void> {
+async function marcarDueno(m: Mundo, casilla: number, id: string, color: Color, compra = false): Promise<void> {
   m.marcasEstado.set(casilla, { id, color, esc: 0 })
-  m.sonido.reproducir('sello')
+  m.sonido.reproducir(compra ? 'compra' : 'sello', compra ? 1 : 0.8)
   await m.tiempo.anima(420, k => {
     const s = m.marcasEstado.get(casilla)
     if (s) s.esc = k < 0.6 ? 1.35 * ease.entrada(k / 0.6) : lerp(1.35, 1, (k - 0.6) / 0.4)
@@ -455,13 +455,13 @@ async function cruzarTitulos(m: Mundo, trato: Trato): Promise<void> {
   }
   const enMesa = (casilla: number) => (): Pose => ({ p: enCasilla(casilla, 0, 0, 0.3), q: tendida(true, mira(casilla)), s: 0.6 })
   await Promise.all(cartas.map((x, n) => m.tiempo.espera(n * 110).then(async () => {
-    m.sonido.reproducir('tarjeta')
+    m.sonido.reproducir('carta')
     await mover(m, x.c.grupo, enMesa(x.casilla), pose(x, x.lado), 620, 0.5)
     await sostener(m, x.c.grupo, pose(x, x.lado), 900 + (cartas.length - 1 - n) * 110)
   })))
-  m.sonido.reproducir('zumbido')
+  m.sonido.reproducir('aire')
   await Promise.all(cartas.map(x => mover(m, x.c.grupo, pose(x, x.lado), pose(x, -x.lado), 700, x.lado * s > 0 ? 0.35 : -0.2)))
-  m.sonido.reproducir('victoria')
+  m.sonido.reproducir('trato')
   await Promise.all(cartas.map(x => sostener(m, x.c.grupo, pose(x, -x.lado), 450)))
   await Promise.all(cartas.map(x => alCelular(m, x.c.grupo, pose(x, -x.lado), x.a, 0.3, 50 / 80)))
   cartas.forEach(x => x.c.soltar())
@@ -483,6 +483,9 @@ async function volarSobre(m: Mundo, de: string, para: string): Promise<void> {
 
 // ───────────── Remate con pelea
 
+/** Cuántas pujas van en este remate. */
+let pujas = 0
+
 /** Quien puja embiste a quien estaba en la tarima, lo saca volando y ocupa su lugar. */
 async function embestir(m: Mundo, id: string, lider: string | null, orden: string[], monto: number, asientos: Asiento[]): Promise<void> {
   const f = ficha(m, id)
@@ -493,20 +496,20 @@ async function embestir(m: Mundo, id: string, lider: string | null, orden: strin
   const ini = f.pivote.position.clone()
   // Toma impulso
   const atras = ini.clone().sub(arriba).setY(0).normalize()
-  m.sonido.reproducir('zumbido')
+  m.sonido.reproducir('aire', 0.8)
   await m.tiempo.anima(170, k => f.pivote.position.copy(ini).addScaledVector(atras, 0.32 * ease.entrada(k)))
   const golpe = brincar(m, f, arriba, 0, ESCALA_REMATE, 330, otro ? 0.35 : 0.8)
   if (otro && lider) {
     const lugar = puestoRemate(orden.indexOf(lider), orden.length)
     await m.tiempo.espera(190)
-    m.sonido.reproducir('golpe', 1)
-    m.sonido.reproducir('martillo', 0.6)
+    m.sonido.reproducir('choque')
     polvo(m, arriba.clone().setY(0.6), 16, colorDeJugador(asientos, id), 2)
     void sacudir(m, 1.4)
     void brincar(m, otro, lugar, Math.atan2(TARIMA.x - lugar.x, TARIMA.z - lugar.z) * 0.35, ESCALA_REMATE, 620, 1.1, 1)
   } else polvo(m, arriba, 12, colorDeJugador(asientos, id), 1.4)
   await golpe
-  m.sonido.reproducir('sello')
+  // Cada puja suena un tono más arriba que la anterior
+  m.sonido.reproducir('puja', 1, 2 ** (Math.min(12, pujas++) / 12))
   await flotar(m, soles(monto), arriba.clone().add(new Vector3(1.55, 0.35, 0.2)), `#${colorDeJugador(asientos, id).getHexString()}`, colorDe(asientos.find(a => a.id === id)?.color ?? '').tinta, 820, 1.25)
 }
 
@@ -516,10 +519,10 @@ async function embestir(m: Mundo, id: string, lider: string | null, orden: strin
 async function levantar(m: Mundo, d: Diptico, casilla: number, pose: () => Pose): Promise<void> {
   const suelo = (): Pose => ({ p: enCasilla(casilla, 0, 0, 0.2), q: tendida(true, mira(casilla)), s: 0.55 })
   d.abrir(0)
-  m.sonido.reproducir('tarjeta')
+  m.sonido.reproducir('carta')
   await Promise.all([
     mover(m, d.grupo, suelo, pose, 620, 0.35),
-    m.tiempo.espera(330).then(() => { m.sonido.reproducir('tarjeta'); return m.tiempo.anima(430, k => d.abrir(ease.entrada(k))) }),
+    m.tiempo.espera(330).then(() => { m.sonido.reproducir('voltear', 0.7); return m.tiempo.anima(430, k => d.abrir(ease.entrada(k))) }),
   ])
 }
 
@@ -627,7 +630,7 @@ async function manejar(m: Mundo, ev: Evento, asientos: Asiento[], despues: Estad
           let toco = false
           await m.tiempo.anima(560, k => {
             f.pivote.position.y = suelo + 4 * (1 - ease.rebote(k))
-            if (!toco && k > 0.36) { toco = true; m.sonido.reproducir('golpe', 0.8); polvo(m, f.pivote.position.clone().setY(suelo), 6) }
+            if (!toco && k > 0.36) { toco = true; m.sonido.reproducir('caida', 0.8); polvo(m, f.pivote.position.clone().setY(suelo), 6) }
           })
         })))
         await m.tiempo.espera(300)
@@ -655,7 +658,7 @@ async function manejar(m: Mundo, ev: Evento, asientos: Asiento[], despues: Estad
       void m.tiempo.anima(700, k => { m.filete.color.lerpColors(tono, suyo, k) })
       void latir(m, ev.jugador)
       await m.tiempo.espera(260)
-      m.sonido.reproducir('zumbido', 0.4)
+      m.sonido.reproducir('pase')
       await brincar(m, f, f.pivote.position.clone(), f.pivote.rotation.y, f.cuerpo.scale.x, 460, 0.55, 1)
       await m.tiempo.espera(220)
       m.anunciar(null)
@@ -680,11 +683,11 @@ async function manejar(m: Mundo, ev: Evento, asientos: Asiento[], despues: Estad
       tomar(m, { punto: c.clone().setY(0.35), zoom: Math.min(0.62, 0.25 + separados * (m.parada() ? 0.11 : 0.055)), theta: 0.34, phi: cercano(0, m.toma.phi), dy: -0.15, rapidez: 170 })
       m.relatar(relatar(ev)!)
       m.anunciar({ tipo: 'suma', jugador: ev.jugador, dados: ev.dados, doble: ev.doble })
-      m.sonido.reproducir('sello')
+      if (!ev.doble) m.sonido.reproducir('sello', 0.5)
       polvo(m, m.dados[0].position.clone().setY(0.2), 4)
       if (ev.doble) {
         await m.tiempo.espera(300)
-        m.sonido.reproducir('moneda')
+        m.sonido.reproducir('doble')
         for (const d of m.dados) polvo(m, d.position.clone().setY(0.3), 10, COLOR_ORO, 1.4)
         const y0 = m.dados.map(d => d.position.y)
         await m.tiempo.anima(460, k => m.dados.forEach((d, i) => { d.position.y = y0[i]! + 0.42 * ease.arco(clamp01(k * 1.3 - i * 0.2)) }))
@@ -706,7 +709,7 @@ async function manejar(m: Mundo, ev: Evento, asientos: Asiento[], despues: Estad
       const f = ficha(m, ev.jugador)
       if (!f) return
       tomaCasilla(m, ev.desde, { zoom: 0.4 })
-      m.sonido.reproducir('tension')
+      m.sonido.reproducir('alto')
       await flotar(m, '¡Alto!', f.pivote.position.clone().setY(1.4), '#2f6be0', '#ffffff', 800)
       tomaCasilla(m, 9, { zoom: 0.36, theta: 1.02, rapidez: 380, luz: 0.6 })
       void m.tiempo.anima(2300, k => { m.sirena = k < 1 ? 0.75 * Math.sin(k * Math.PI) : 0 })
@@ -723,7 +726,7 @@ async function manejar(m: Mundo, ev: Evento, asientos: Asiento[], despues: Estad
     case 'saleComisaria': {
       tomaCasilla(m, 9, { zoom: 0.4 })
       await m.tiempo.espera(350)
-      m.sonido.reproducir('reja')
+      m.sonido.reproducir('libre')
       const base = enCasilla(9, 0, 0)
       await m.tiempo.anima(480, k => m.rejas.position.set(base.x, base.y + 3 * ease.suave(k), base.z))
       m.rejas.visible = false
@@ -763,7 +766,7 @@ async function manejar(m: Mundo, ev: Evento, asientos: Asiento[], despues: Estad
         await alCelular(m, c.grupo, desde, ev.a, 0.34, DIPTICO)
         c.soltar()
         const col = colorDe(asientos.find(a => a.id === ev.a)?.color ?? '')
-        await Promise.all([marcarDueno(m, ev.casilla, ev.a, color), flotar(m, `De ${nombre(ev.a)}`, enCasilla(ev.casilla, 0.2, 0, 1.35), col.hex, col.tinta, 800)])
+        await Promise.all([marcarDueno(m, ev.casilla, ev.a, color, true), flotar(m, `De ${nombre(ev.a)}`, enCasilla(ev.casilla, 0.2, 0, 1.35), col.hex, col.tinta, 800)])
         return
       }
       return marcarDueno(m, ev.casilla, ev.a, color)
@@ -789,7 +792,8 @@ async function manejar(m: Mundo, ev: Evento, asientos: Asiento[], despues: Estad
       m.dados.forEach(d => (d.visible = false))
       tomaRemate(m)
       m.tarima.visible = true
-      m.sonido.reproducir('tension')
+      pujas = 0
+      m.sonido.reproducir('subasta')
       if (casilla !== null) {
         const previa = m.expuesta?.casilla === casilla
         await exponer(m, casilla, poseRemate(m))
@@ -816,7 +820,7 @@ async function manejar(m: Mundo, ev: Evento, asientos: Asiento[], despues: Estad
     case 'seRetira': {
       const f = ficha(m, ev.jugador)
       if (!f) return
-      m.sonido.reproducir('zumbido')
+      m.sonido.reproducir('aire')
       await Promise.all([saltarA(m, ev.jugador, f.casilla, 640, 1.5, -1), flotar(m, `${nombre(ev.jugador)} se retira`, f.pivote.position.clone().setY(1.3), TINTA, '#ffffff', 900)])
       return
     }
@@ -837,7 +841,7 @@ async function manejar(m: Mundo, ev: Evento, asientos: Asiento[], despues: Estad
       if (ev.ganador) {
         const f = ficha(m, ev.ganador)
         const col = colorDe(asientos.find(a => a.id === ev.ganador)?.color ?? '')
-        m.sonido.reproducir('victoria')
+        m.sonido.reproducir('adjudicada')
         if (f) await Promise.all([brincar(m, f, f.pivote.position.clone(), 0, f.cuerpo.scale.x, 700, 0.9, 2), flotar(m, `¡${nombre(ev.ganador)}, ${soles(ev.monto)}!`, TARIMA.clone().add(new Vector3(1.9, 0.9, 0.2)), col.hex, col.tinta, 1300, 1.35)])
       } else await flotar(m, 'Nadie la quiso', TARIMA.clone().setY(1.2), TINTA, '#ffffff', 1100, 1.2)
       // Cada quien vuelve a su casilla
@@ -848,13 +852,14 @@ async function manejar(m: Mundo, ev: Evento, asientos: Asiento[], despues: Estad
       return
     }
     case 'tratoPropuesto': {
-      m.sonido.reproducir('sello')
+      m.sonido.reproducir('propuesta')
       return volarSobre(m, ev.trato.de, ev.trato.para)
     }
     case 'tratoCerrado': {
       if (ev.como === 'anulado') return
       if (ev.como !== 'aceptado') {
         await volarSobre(m, ev.trato.para, ev.trato.de)
+        m.sonido.reproducir('sintrato')
         const f = ficha(m, ev.trato.de)
         if (f) await flotar(m, ev.como === 'rechazado' ? 'No hay trato' : 'Trato retirado', f.pivote.position.clone().setY(1.4), TINTA, '#ffffff', 900)
         return
@@ -866,7 +871,7 @@ async function manejar(m: Mundo, ev: Evento, asientos: Asiento[], despues: Estad
         await cruzarTitulos(m, ev.trato)
         m.alFrente(false)
         m.toma.luz = 1
-      } else m.sonido.reproducir('victoria')
+      } else m.sonido.reproducir('trato')
       await flotar(m, '¡Trato hecho!', new Vector3(0, 1.2, 0), SOL, TINTA, 1100, 2)
       return
     }
@@ -874,7 +879,7 @@ async function manejar(m: Mundo, ev: Evento, asientos: Asiento[], despues: Estad
       const f = ficha(m, ev.deudor)
       if (!f) return
       tomaCasilla(m, f.casilla, { zoom: 0.4 })
-      m.sonido.reproducir('tension')
+      m.sonido.reproducir('deuda')
       const x0 = f.pivote.position.x
       await Promise.all([flotar(m, `Debe ${soles(ev.partes.reduce((s, p) => s + p.monto, 0))}`, f.pivote.position.clone().setY(1.4), ROJO, '#ffffff', 1300),
         m.tiempo.anima(620, k => { f.pivote.position.x = x0 + Math.sin(k * Math.PI * 9) * 0.07 * (1 - k) })])
@@ -890,9 +895,9 @@ async function manejar(m: Mundo, ev: Evento, asientos: Asiento[], despues: Estad
       const f = ficha(m, ev.jugador)
       if (!f) return
       tomaCasilla(m, f.casilla, { zoom: 0.4, rapidez: 420 })
-      m.sonido.reproducir('tension')
+      m.sonido.reproducir('quiebra')
       await flotar(m, `${nombre(ev.jugador)} quebró`, f.pivote.position.clone().setY(1.45), TINTA, '#ffffff', 1200, 1.1)
-      m.sonido.reproducir('martillo')
+      m.sonido.reproducir('caida')
       const esc = f.cuerpo.scale.x
       await m.tiempo.anima(900, k => {
         f.pivote.rotation.z = (Math.PI / 2) * ease.rebote(Math.min(1, k * 1.5))
@@ -903,7 +908,7 @@ async function manejar(m: Mundo, ev: Evento, asientos: Asiento[], despues: Estad
     }
     case 'ultimaRonda': {
       tomaGeneral(m)
-      m.sonido.reproducir('tension')
+      m.sonido.reproducir('ultima')
       return flotar(m, 'Última ronda', new Vector3(0, 1.2, 0), ROJO, '#ffffff', 1900, 2.2)
     }
     case 'fin': {
