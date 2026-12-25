@@ -90,7 +90,8 @@ export function Avisos({ mesa, estado }: { mesa: MesaTablero; estado: Estado }) 
     <>
       {aviso && <div class={`aviso ${f.tipo}`} key={`${f.tipo}-${estado.turno}`} role="status">{aviso}{quedan !== null && <span class={`cuenta${quedan <= 10 ? ' apura' : ''}`} aria-label={`Quedan ${quedan} segundos`}>{quedan}</span>}</div>}
       {(resto !== null || estado.tiempoAgotado) && <p class="reloj-mesa">{estado.tiempoAgotado ? 'Última ronda' : `${resto} min`}</p>}
-      {ausente && ausente === falta && !animando && (
+      {/* En un remate con reloj nadie espera al ausente: sale solo al vencer el tiempo */}
+      {ausente && ausente === falta && !animando && !(f.tipo === 'subasta' && limites.decision !== null) && (
         <section class="ausente" role="alertdialog" aria-label="Jugador sin conexión">
           <p>Esperamos a <Nombre id={ausente} />, que perdió la conexión. Al abrir su celular vuelve solo.</p>
           <div>

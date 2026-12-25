@@ -40,7 +40,7 @@ export function Relato({ escena, asientos, activo }: { escena: Escena; asientos:
           <div><Cara id={anuncio.de} /><span><small>Paga</small>{de(anuncio.de)?.nombre}</span><i aria-hidden="true" /><Cara id={anuncio.a} /><span><small>Cobra</small>{de(anuncio.a)?.nombre}</span></div>
         </div>
       )}
-      {frase && activo && <p class="relato" key={frase.n} role="status">{frase.t.map((x, i) => (typeof x === 'string' ? x : <strong key={i} style={tinte(x.jugador)}>{de(x.jugador)?.nombre ?? 'Alguien'}</strong>))}</p>}
+      {!!frase?.t.length && activo && <p class="relato" key={frase.n} role="status">{frase.t.map((x, i) => (typeof x === 'string' ? x : <strong key={i} style={tinte(x.jugador)}>{de(x.jugador)?.nombre ?? 'Alguien'}</strong>))}</p>}
     </>
   )
 }

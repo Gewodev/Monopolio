@@ -404,7 +404,7 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
         for (let i = 0; i < 14; i++) m.polvo.emitir(new Vector3(x, 0.25, z), new Vector3((Math.random() - 0.5) * 2.4, 0.5 + Math.random(), (Math.random() - 0.5) * 2.4), 0.7, 1.3)
       }).then(() => { rotulo.visible = true })
     })
-    Object.assign(m.toma, { punto: new Vector3(0, 0, 0), zoom: camara.aspect > 1 ? 0.62 : 0.8, theta: 0.98, dx: camara.aspect > 1 ? 0.15 : 0, dy: camara.aspect > 1 ? -0.03 : 0.1, sigue: null, rapidez: 700, luz: 1, orbita: 0.06 })
+    Object.assign(m.toma, { punto: new Vector3(0, 0, 0), zoom: (camara.aspect > 1 ? 0.62 : 0.8) + Math.max(0, exhibidos.length - 3) * 0.045 * Math.max(1, 1.6 / camara.aspect), theta: 0.98, dx: camara.aspect > 1 ? 0.15 : 0, dy: camara.aspect > 1 ? 0.01 : 0.1, sigue: null, rapidez: 700, luz: 1, orbita: 0.06 })
   }
 
   let cola: Promise<void> = Promise.resolve()

@@ -95,8 +95,8 @@ export function ponerEstado(m: Mundo, e: Estado, asientos: Asiento[]): void {
   if (f.tipo !== 'fin') {
     m.podio.visible = false
     m.confeti.limpiar()
-    tomaDeFase(m, e)
   } else subirAlPodio(m, f.clasificacion)
+  tomaDeFase(m, e)
   m.polvo.limpiar()
 }
 

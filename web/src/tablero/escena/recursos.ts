@@ -47,7 +47,8 @@ export class Texturas {
   }
   /** Carta de `/cartas/<nombre>.webp`. No hay que liberarla: se reutiliza toda la partida. */
   carta(nombre: string): Promise<Texture> {
-    return this.pedir(`/cartas/${nombre}.webp`)
+    // Mientras no exista la lámina nueva, sirve la impresa de antes
+    return this.pedir(`/cartas/${nombre}.webp`).catch(() => this.impreso(nombre.replace('postal-', 'foto-').replace(/^titulo-(\d+)-reves$/, 'hipoteca-$1')))
   }
   /** Lámina de `/impreso/<nombre>.webp`. No hay que liberarla: se reutiliza toda la partida. */
   impreso(nombre: string): Promise<Texture> {

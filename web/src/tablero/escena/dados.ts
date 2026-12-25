@@ -5,6 +5,8 @@ export const ESCALA_DADO = 1.3
 /** Medio lado del dado y radio de sus cantos. */
 export const MEDIO_DADO = 0.22 * ESCALA_DADO
 const H = MEDIO_DADO, R = 0.085 * ESCALA_DADO, N = H - R
+/** Hasta dónde ruedan hacia el fondo: ahí empiezan los mazos. */
+const FONDO = 1.9
 const G = 16, PASO = 1 / 300, REBOTE = 0.38, ROCE = 0.34
 /** Inercia de un cubo macizo de masa 1. */
 const INERCIA = (2 / 3) * H * H
@@ -101,7 +103,7 @@ function simular(suelo: number, limite: number, l: Lanzamiento): Tirada | null {
   // Salen de la esquina de quien lanza hacia el centro del mapa, desviados según cómo soltó
   const x0 = l.lado * 3.4, z0 = 5.1
   const rumbo = Math.atan2(-x0, z0 + 0.4) + (l.angulo * Math.PI) / 180 * 0.7
-  const rapidez = 5.8 + 3.6 * l.fuerza
+  const rapidez = 5.2 + 3.2 * l.fuerza
   const ax = Math.cos(rumbo), az = Math.sin(rumbo)
   const cuerpos = [0, 1].map((k): Cuerpo => ({
     p: new Vector3(x0 + ax * (k - 0.5) * 1.1 + al(-0.1, 0.1), suelo + al(1.7, 2.2), z0 + az * (k - 0.5) * 1.1 + k * 0.3),
@@ -124,10 +126,10 @@ function simular(suelo: number, limite: number, l: Lanzamiento): Tirada | null {
           c.p.y += hondo * 0.6
           choque = Math.max(choque, chocar(c, r.clone().addScaledVector(UP, -R), UP))
         }
-        // Topes invisibles: los dados no salen del mapa
+        // Topes invisibles: los dados no salen del mapa ni tocan los mazos del fondo
         for (const [eje, s] of [['x', 1], ['x', -1], ['z', -1], ['z', 1]] as const) {
           if (s * c.v[eje] < 0) continue
-          const fuera = s * (c.p[eje] + r[eje]) + R - limite
+          const fuera = s * (c.p[eje] + r[eje]) + R - (eje === 'z' && s < 0 ? FONDO : limite)
           if (fuera > 0) {
             c.p[eje] -= s * fuera
             chocar(c, r.clone(), new Vector3().setComponent(eje === 'x' ? 0 : 2, -s))

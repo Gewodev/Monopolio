@@ -46,6 +46,10 @@ export function tomaCompra(m: Mundo, casilla: number): void {
 export function tomaRemate(m: Mundo): void {
   tomar(m, { punto: new Vector3(0, 0.5, 1.0), zoom: m.parada() ? 0.62 : 0.50, theta: 0.98, phi: cercano(0, m.toma.phi), dx: m.parada() ? 0 : -0.13, dy: m.parada() ? 0.02 : 0.15, rapidez: 320, luz: 0.85 })
 }
+/** El podio, a la izquierda de la tabla final. */
+export function tomaPodio(m: Mundo): void {
+  tomar(m, { punto: new Vector3(0, 0.9, 0), zoom: m.parada() ? 0.44 : 0.34, theta: 1.05, phi: cercano(0, m.toma.phi), dx: m.parada() ? 0 : -0.24, dy: m.parada() ? -0.2 : 0, rapidez: 520 })
+}
 
 /** Deja una carta a la vista (o la quita). Mientras está, la escena la mantiene frente a la cámara. */
 export async function exponer(m: Mundo, casilla: number | null, pose?: () => Pose): Promise<void> {
@@ -75,6 +79,7 @@ export function tomaDeFase(m: Mundo, e: Estado): void {
     void exponer(m, null)
     const deudor = f.tipo === 'deuda' ? m.fichas.mapa.get(f.deudor) : undefined
     if (deudor) tomaCasilla(m, deudor.casilla, { zoom: 0.46, dy: 0.04 })
+    else if (f.tipo === 'fin') tomaPodio(m)
     else tomaGeneral(m)
   }
 }
