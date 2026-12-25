@@ -5,6 +5,7 @@ import { Anfitrion } from '../comun/Anfitrion.tsx'
 import { Logo } from '../comun/Logo.tsx'
 import { perfilRecordado, recordarPerfil, ultimaMesa } from '../comun/memoria.ts'
 import { diferido } from '../comun/diferido.tsx'
+import { BotonGuia } from '../guia/BotonGuia.tsx'
 import { Icono } from './iconos.tsx'
 import { Disco, tono } from './piezas.tsx'
 import { Retrato } from './retrato.tsx'
@@ -113,6 +114,7 @@ export function Entrada({ mesa, info }: { mesa: MesaCelular; info: InfoSala }) {
       {error && <p class="error" role="alert">{error}</p>}
       <footer>
         <button class="boton accion principal" type="submit" disabled={!!falta || ocupado}>{ocupado ? 'Entrando' : falta ?? 'Sentarme a jugar'}</button>
+        <BotonGuia config={info.config} clase="boton oscuro bajo" />
       </footer>
     </form>
   )

@@ -108,3 +108,4 @@
   .invitacion { padding: 10px 16px; gap: 5px; } .invitacion .logo { --logo: 1.5rem; } .invitacion-ayuda { font-size: 0.86rem; } .invitacion-codigo { font-size: 3rem; } .invitacion-qr { width: min(100%, 50dvh); }
   .sala-titulo h2 { font-size: 1.5rem; } .asientos { gap: 5px; } .asiento > b { display: none; } .sala-empezar p { display: none; } .sala-empezar .boton { min-height: 52px; font-size: 1.1rem; padding-inline: 16px; }
 }
+.acciones-enlaces { column-gap: 18px; align-items: baseline; } .acciones-enlaces .enlace { padding-inline: 4px; white-space: nowrap; }
