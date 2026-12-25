@@ -69,7 +69,7 @@ export function VerPaso({ paso, asientos, efectivo, alSeguir }: { paso: Paso; as
       <div class="paso-billetes" aria-hidden="true">{piezas(paso.monto).map((v, i) => <span key={i} style={{ '--i': i }}><Pieza v={v} /></span>)}</div>
       <footer>
         <p>Tu dinero<s>{soles(cobras ? efectivo : efectivo + paso.monto)}</s><b>{soles(cobras ? efectivo + paso.monto : efectivo)}</b></p>
-        <button type="button" class={`boton con-monto ${cobras ? 'dinero' : 'oscuro'}`} onClick={seguir}><Icono nombre="monedas" /><span>{cobras ? 'Cobrar' : 'Pagar'}</span><span class="etiqueta">{soles(paso.monto)}</span></button>
+        <button type="button" class="boton con-monto dinero" onClick={seguir}><Icono nombre="monedas" /><span>{cobras ? 'Cobrar' : 'Pagar'}</span><span class="etiqueta">{soles(paso.monto)}</span></button>
       </footer>
     </section>
   )
