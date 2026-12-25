@@ -105,6 +105,21 @@ export function sitiosPara(e: Vista, id: string, clase: Construccion): number[] 
   })
 }
 
+/**
+ * La fase que le toca a este jugador. Un trato entre otros dos no detiene a quien tiene el turno:
+ * para él sigue valiendo lo que hay debajo.
+ */
+export function faseDe(e: Vista, id: string): Fase {
+  const f = cima(e)
+  if (f.tipo !== 'trato' || f.de === id || f.para === id || deTurno(e).id !== id) return f
+  const debajo = e.fases.at(-2)
+  return debajo?.tipo === 'tirar' || debajo?.tipo === 'administrar' || debajo?.tipo === 'decidirCompra' ? debajo : f
+}
+/** Lo que se decide en el turno, aunque otros dos estén negociando. */
+export const faseDelTurno = (e: Vista): Fase => faseDe(e, deTurno(e).id)
+/** ¿Hay un trato pendiente que no detiene el turno? */
+export const tratoAparte = (e: Vista): boolean => cima(e).tipo === 'trato' && faseDelTurno(e).tipo !== 'trato'
+
 /** A quiénes les toca hacer algo ahora mismo. */
 export function esperandoA(e: Vista): string[] {
   const f = cima(e)
@@ -112,7 +127,7 @@ export function esperandoA(e: Vista): string[] {
     case 'tirar': case 'administrar': case 'decidirCompra': return [deTurno(e).id]
     case 'subasta': return f.enPie.filter(id => id !== f.lider)
     case 'deuda': return [f.deudor]
-    case 'trato': return [f.para]
+    case 'trato': return tratoAparte(e) ? [f.para, deTurno(e).id] : [f.para]
     case 'colocar': return [f.jugador]
     default: return []
   }

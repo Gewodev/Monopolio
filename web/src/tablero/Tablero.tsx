@@ -1,6 +1,6 @@
 import { computed } from '@preact/signals'
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { cima, type Estado } from '@soles/motor'
+import { cima, faseDelTurno, type Estado } from '@soles/motor'
 import { Sala } from '../sala/Sala.tsx'
 import { crearMesaTablero, type MesaTableroRecuperable } from './anfitrion.ts'
 import type { Escena } from './escena/index.ts'
@@ -93,7 +93,7 @@ export default function Tablero() {
   const fin = estado && !m.animando.value ? cima(estado) : null
 
   // En primeros planos los marcadores se apartan para dejar ver la carta y la ficha.
-  const cerca = carta || !!estado && ['decidirCompra', 'subasta', 'fin'].includes(cima(estado).tipo) && !m.animando.value
+  const cerca = carta || !!estado && ['decidirCompra', 'subasta', 'fin'].includes(faseDelTurno(estado).tipo) && !m.animando.value
   // Los marcadores cambian cuando los billetes salen y llegan, no al final de la escena
   const visto = m.mostrado.value
   const alDia = visto && pagos.base === visto && m.animando.value

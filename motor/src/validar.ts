@@ -1,6 +1,6 @@
 import type { Accion } from './acciones.ts'
 import {
-  activos, bajada, cima, costoLevantarDe, deTurno, grupoConstruido, HOTEL, interes, jugador, liquidable, MAX_TRATOS_POR_TURNO,
+  activos, bajada, cima, costoLevantarDe, deTurno, faseDe, grupoConstruido, HOTEL, interes, jugador, liquidable, MAX_TRATOS_POR_TURNO,
   minimoPuja, nivelesDe, propiedadesDe, sitiosPara, tieneGrupo, titulo,
 } from './consultas.ts'
 import { casillas, economia, esPropiedad, grupos, nombresGrupos, propiedad } from './datos.ts'
@@ -16,7 +16,7 @@ const propiedadEn = (casilla: number): Propiedad | null => {
 
 /** ¿Puede ahora vender casas e hipotecar? En su turno, para su deuda o para pujar por una propiedad. */
 function reunir(e: Vista, id: string): string | null {
-  const f = cima(e)
+  const f = faseDe(e, id)
   if (f.tipo === 'deuda') return f.deudor === id ? null : 'Espera a que se resuelva la deuda.'
   if (f.tipo === 'subasta') return f.objeto.clase === 'propiedad' && f.enPie.includes(id) ? null : 'Ahora no se puede en esta subasta.'
   if (f.tipo !== 'tirar' && f.tipo !== 'administrar' && f.tipo !== 'decidirCompra') return 'Espera a que se resuelva lo pendiente.'
@@ -24,7 +24,7 @@ function reunir(e: Vista, id: string): string | null {
 }
 function turnoLibre(e: Vista, id: string): string | null {
   if (deTurno(e).id !== id) return 'No es tu turno.'
-  const f = cima(e)
+  const f = faseDe(e, id)
   return f.tipo === 'tirar' || f.tipo === 'administrar' ? null : 'Espera a que se resuelva lo pendiente.'
 }
 
@@ -87,7 +87,7 @@ export function revisarConstruir(e: Vista, id: string, casilla: number): string 
 export function revisar(e: Vista, id: string, a: Accion): string | null {
   const j = e.jugadores.find(x => x.id === id)
   if (!j) return 'No estás en esta partida.'
-  const f = cima(e)
+  const f = faseDe(e, id)
   if (f.tipo === 'fin') return 'La partida ya terminó.'
   if (!j.activo) return 'Ya saliste de la partida.'
   const esTurno = deTurno(e).id === id
@@ -196,7 +196,7 @@ export type Opcion =
 
 export function accionesPermitidas(e: Vista, id: string): Opcion[] {
   const j = e.jugadores.find(x => x.id === id)
-  const f = cima(e)
+  const f = faseDe(e, id)
   if (!j?.activo || f.tipo === 'fin') return []
   const mias = propiedadesDe(e, id).map(p => p.id)
   const trato = f.tipo === 'trato' ? f.id : 1
@@ -224,7 +224,7 @@ export function accionesPermitidas(e: Vista, id: string): Opcion[] {
 
 /** Jugada prudente para quien está ausente o agotó su tiempo. `null` si no le toca nada. */
 export function accionPorDefecto(e: Vista, id: string): Accion | null {
-  const f = cima(e)
+  const f = faseDe(e, id)
   switch (f.tipo) {
     case 'tirar': return deTurno(e).id === id ? { tipo: 'tirar' } : null
     case 'administrar': return deTurno(e).id === id ? { tipo: 'terminarTurno' } : null

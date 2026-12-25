@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import type { Estado, Lote } from '../src/index.ts'
+import { accionesPermitidas, comprobarInvariantes, esperandoA, faseDe, retirarJugador, type Estado, type Lote } from '../src/index.ts'
 import { cima, dados, dar, darGrupo, efectivo, falla, hacer, jug, nivelar, pagos, partida } from './ayuda.ts'
 
 const lote = (x: Partial<Lote> = {}): Lote => ({ dinero: 0, casillas: [], salvoconductos: 0, ...x })
@@ -260,5 +260,44 @@ describe('deuda', () => {
       e = hacer(e, id, { tipo: 'pagarDeuda' }).e
     }
     expect(jug(e, 'a').efectivo).toBe(1860)
+  })
+})
+
+describe('un trato entre otros dos no detiene el turno', () => {
+  const oferta = { tipo: 'proponerTrato', para: 'c', doy: lote({ casillas: [1] }), recibo: lote({ dinero: 50 }) } as const
+  /** Turno de «a»; «b» le propuso un trato a «c». */
+  const mesa = () => { const e = partida(); dar(e, 'b', 1); return hacer(e, 'b', oferta).e }
+
+  test('quien tiene el turno lanza y termina; el trato sigue y se puede aceptar', () => {
+    const e = mesa()
+    expect(esperandoA(e)).toEqual(['c', 'a'])
+    expect(faseDe(e, 'a').tipo).toBe('tirar')
+    expect(faseDe(e, 'c').tipo).toBe('trato')
+    const tiro = hacer(e, 'a', { tipo: 'tirar' }, dados(1, 3)).e // Peaje: paga y sigue
+    expect(cima(tiro)).toMatchObject({ tipo: 'trato', id: 1 })
+    expect(accionesPermitidas(tiro, 'a').some(o => o.tipo === 'proponerTrato')).toBe(false)
+    const cierra = hacer(tiro, 'c', { tipo: 'aceptarTrato', trato: 1 }).e
+    expect(cierra.titulos[1]!.dueno).toBe('c')
+    expect(cierra.fases).toEqual(tiro.fases.slice(0, -1))
+  })
+  test('detiene a quien participa, y a quien le toca después', () => {
+    const e = mesa()
+    falla(e, 'c', { tipo: 'tirar' }, /turno/)
+    let sigue = hacer(e, 'a', { tipo: 'tirar' }, dados(1, 3)).e
+    sigue = hacer(sigue, 'a', { tipo: 'terminarTurno' }).e
+    expect(faseDe(sigue, 'b').tipo).toBe('trato')
+    falla(sigue, 'b', { tipo: 'tirar' }, /toca tirar/)
+    expect(hacer(sigue, 'b', { tipo: 'retirarTrato', trato: 1 }).e.fases).toEqual([{ tipo: 'tirar' }])
+  })
+  test('una subasta lo anula', () => {
+    const r = hacer(hacer(mesa(), 'a', { tipo: 'tirar' }, dados(2, 4)).e, 'a', { tipo: 'rechazarCompra' })
+    expect(cima(r.e).tipo).toBe('subasta')
+    expect(r.ev).toContainEqual(expect.objectContaining({ tipo: 'tratoCerrado', como: 'anulado' }))
+  })
+  test('si se retira a quien tiene el turno, la mesa no se traba', () => {
+    const r = retirarJugador(mesa(), 'a')
+    if (!r.ok) throw new Error(r.error)
+    comprobarInvariantes(r.estado)
+    expect(r.estado.jugadores[r.estado.turno]!.id).toBe('b')
   })
 })

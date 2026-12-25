@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks'
-import { casillas, cima, economia, grupos, propiedad, type Estado, type Lote } from '@soles/motor'
+import { casillas, cima, economia, faseDelTurno, grupos, propiedad, type Estado, type Lote } from '@soles/motor'
 import { colorDe, soles } from '../comun/catalogo.ts'
 import { Anfitrion } from '../comun/Anfitrion.tsx'
 import type { MesaTablero } from '../comun/contrato.ts'
@@ -32,7 +32,9 @@ export function Avisos({ mesa, estado }: { mesa: MesaTablero; estado: Estado }) 
     const t = setTimeout(() => setAusente(falta), 4000)
     return () => clearTimeout(t)
   }, [falta])
-  const f = cima(estado)
+  const f = faseDelTurno(estado)
+  // Dos negocian mientras el turno sigue
+  const encima = cima(estado), aparte = encima.tipo === 'trato' && f.tipo !== 'trato' ? encima : null
   const quien = (id: string) => asientos.find(a => a.id === id)
   const Nombre = ({ id }: { id: string }) => <strong style={{ '--c': colorDe(quien(id)?.color ?? '').hex, '--t': colorDe(quien(id)?.color ?? '').tinta }}>{quien(id)?.nombre ?? 'El banco'}</strong>
   const turno = estado.jugadores[estado.turno]!
@@ -89,6 +91,7 @@ export function Avisos({ mesa, estado }: { mesa: MesaTablero; estado: Estado }) 
   return (
     <>
       {aviso && <div class={`aviso ${f.tipo}`} key={`${f.tipo}-${estado.turno}`} role="status">{aviso}{quedan !== null && <span class={`cuenta${quedan <= 10 ? ' apura' : ''}`} aria-label={`Quedan ${quedan} segundos`}>{quedan}</span>}</div>}
+      {aparte && !animando && <p class="trato-aparte" role="status"><Icono nombre="tratos" tam={24} /><Nombre id={aparte.de} /> y <Nombre id={aparte.para} /> negocian</p>}
       {(resto !== null || estado.tiempoAgotado) && <p class="reloj-mesa">{estado.tiempoAgotado ? 'Última ronda' : `${resto} min`}</p>}
       {/* En una subasta con reloj nadie espera al ausente: sale solo al vencer el tiempo */}
       {ausente && ausente === falta && !animando && !(f.tipo === 'subasta' && limites.decision !== null) && (
