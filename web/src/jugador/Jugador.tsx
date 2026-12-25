@@ -26,7 +26,9 @@ import { vigilarFotos } from './fotos.ts'
 import { Gente } from './Gente.tsx'
 import { Icono, type NombreIcono } from './iconos.tsx'
 import { Mapa } from './Mapa.tsx'
-import { pasosDe, VerPaso, type Paso } from './Paso.tsx'
+import { Llegada } from './Llegada.tsx'
+import { VerPaso } from './Paso.tsx'
+import { conPantalla, pasosDe, type Paso } from './pasos.ts'
 import { Disco, Reloj, tono, useEchado } from './piezas.tsx'
 import { claveEscena, contar, haciendo, nombreDe, opcion, turnosHasta, type Pestana } from './util.ts'
 import { Vuelos, type Vuelo } from './Vuelos.tsx'
@@ -162,7 +164,7 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
     setTimeout(() => setVuelos(prev => prev.filter(x => x.id !== v.id)), 1700)
   }
   useEffect(() => {
-    if (pasos.length || !enCola.current.length) return
+    if (pasos.some(p => p.tipo !== 'llega') || !enCola.current.length) return
     enCola.current.splice(0).forEach(volar)
   }, [pasos.length])
 
@@ -180,7 +182,7 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
     if (cartas.length) {
       setNuevas(cartas)
       setPestana('cartas')
-      setTimeout(() => setNuevas([]), ARCHIVAR + 300)
+      setTimeout(() => setNuevas([]), ARCHIVAR + 100)
     }
     for (const [sonido, como] of sonidosDe(eventos, v, yo)) sonar(sonido, como)
     for (const ev of eventos) {
@@ -191,10 +193,10 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
         setDelta({ id, monto })
         // Lo que hago yo mismo sobre una carta se ve ahí: un cartel encima estorbaría para seguir tocando.
         if (DE_LA_CARTA.has(ev.motivo) || (ev.motivo === 'compra' && cartas.length)) { sonar(monto > 0 ? 'moneda' : 'billetes'); continue }
-        // El alquiler ya tiene su propia pantalla con billetes.
-        if (!entran.some(p => p.tipo !== 'carta' && p.monto === ev.monto)) {
+        // Lo que se paga o cobra por caer en un lugar ya tiene su propia pantalla con billetes.
+        if (!conPantalla(ev.motivo, entran)) {
           // Si salió una carta, el dinero se mueve cuando ya se leyó.
-          if (entran.length) enCola.current.push({ id, monto })
+          if (entran.some(p => p.tipo !== 'llega')) enCola.current.push({ id, monto })
           else volar({ id, monto })
         }
       }
@@ -236,13 +238,16 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
   const alFrente = escenaAbierta ? clave : null
   useEffect(() => { if (alFrente) setBorrador(b => (b.abierto && b.contra === null ? { ...b, abierto: false } : b)) }, [alFrente])
   const tratando = pestana === 'cambiar' && !escenaAbierta && armando(borrador, opciones)
-  const paso = pasos[0]
+  const primero = pasos[0]
+  const seguirPaso = () => setPasos(prev => prev.slice(1))
+  // Lo que solo informa no tapa nada: se sigue jugando debajo.
+  const paso = primero?.tipo === 'llega' ? undefined : primero
   // El dinero de un cobro que todavía no se vio entra en la cuenta cuando se toca «Cobrar».
   const visto = (jugador?.efectivo ?? 0) - pasos.reduce((s, p) => s + (p.tipo === 'cobras' && p.id !== movido ? p.monto : 0), 0)
   const quien = esperando.find(id => id !== yo) ?? vista.jugadores[vista.turno]?.id ?? yo
   const miTurno = esperando.includes(yo)
   const estado = f.tipo === 'fin' ? 'Partida terminada' : !jugador?.activo ? 'Fuera de la partida' : miTurno ? (vista.jugadores[vista.turno]?.id === yo ? 'Es tu turno' : 'Te toca responder') : jugador.comisaria !== null ? 'En la Comisaría' : 'Esperas tu turno'
-  const avisoVisto = paso || (escenaAbierta && aviso?.deFondo) ? null : aviso
+  const avisoVisto = primero || (escenaAbierta && aviso?.deFondo) ? null : aviso
   // Quien quebró ya no tiene cartas ni con qué negociar
   const fuera = !jugador?.activo && (pestana === 'cartas' || pestana === 'cambiar')
   const tapado = escenaAbierta || !!paso || !!carta || !!obra || tratando || capa !== null
@@ -284,7 +289,8 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
       {capa === 'billetera' && <Billetera efectivo={visto} alCerrar={() => setCapa(null)} />}
       {capa === 'ajustes' && <Ajustes mesa={mesa} asiento={asiento} pin={mesa.pin.value} asientos={info.asientos} onCerrar={() => setCapa(null)} />}
       {carta && <CartaAbierta {...carta} vista={vista} opciones={opciones} yo={yo} asientos={info.asientos} ocupado={enviando} jugar={jugar} cambiar={id => setCarta({ ...carta, id })} alCerrar={() => setCarta(null)} />}
-      {paso && <VerPaso key={paso.id} paso={paso} asientos={info.asientos} efectivo={visto} alMover={() => setMovido(paso.id)} alSeguir={() => setPasos(prev => prev.slice(1))} />}
+      {paso && <VerPaso key={paso.id} paso={paso} asientos={info.asientos} yo={yo} efectivo={visto} alMover={() => setMovido(paso.id)} alSeguir={seguirPaso} />}
+      {primero?.tipo === 'llega' && <Llegada key={primero.id} paso={primero} asientos={info.asientos} yo={yo} alSeguir={seguirPaso} />}
       {nuevas[0] !== undefined && !paso && <Archivar key={nuevas[0]} id={nuevas[0]} />}
       <Vuelos items={vuelos} />
       {cierres[0] && !paso && <VerCierre key={cierres[0].id} cierre={cierres[0]} asientos={info.asientos} alTerminar={() => setCierres(prev => prev.slice(1))} />}

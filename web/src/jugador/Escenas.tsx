@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'preact/hooks'
 import {
   bajada, casillas, economia, faseDe, grupos, propiedad, titulo, totalDeuda,
   type Accion, type Fase, type Opcion, type Vista,
@@ -5,10 +6,12 @@ import {
 import { Anfitrion } from '../comun/Anfitrion.tsx'
 import type { Asiento, Gesto, MesaCelular } from '../comun/contrato.ts'
 import { soles } from '../comun/catalogo.ts'
+import { vibrar } from '../comun/sonido.ts'
 import { diferido } from '../comun/diferido.tsx'
 import { empuje } from './empuje.ts'
 import { Icono } from './iconos.tsx'
 import { recordarOrigen } from './Archivar.tsx'
+import { MiniTablero } from './Llegada.tsx'
 import { Boton, Disco, Escena, foto, FotoLugar, Obras, TituloVolteable, tono, useEchado } from './piezas.tsx'
 import { cobraHoy, contar, lugar, nombreDe, opcion, opcionEn, serieDe, SERIES, unir } from './util.ts'
 import { TratoLlegado } from './Cambiar.tsx'
@@ -103,32 +106,44 @@ function DondeCaigo({ vista, desde, asientos, yo }: { vista: Vista; desde: numbe
   )
 }
 
-/** Llegué a un lugar libre: la postal, su título y cómo quedo si lo compro. */
+/** Llegué a un lugar libre: la postal, dónde queda, su título, cómo quedo si lo compro y qué gano con él. */
 function Compra({ mesa, vista, opciones, yo, jugar, alVolver, abrir, casilla }: PropsEscena & { casilla: number }) {
   const c = propiedad(casilla), s = serieDe(casilla)
   const efectivo = miEfectivo(vista, yo), queda = efectivo - c.precio
   const tengo = s.ids.filter(id => titulo(vista, id).dueno === yo).length
   const comprar = opcion(opciones, 'comprar'), dejar = opcion(opciones, 'rechazarCompra')
   const enviando = mesa.enviando.value, echado = useEchado()
+  // El toque responde al instante, aunque el tablero tarde en confirmar. Si no confirma, el botón vuelve.
+  const [comprando, setComprando] = useState(false)
+  useEffect(() => {
+    if (!comprando || enviando) return
+    const t = setTimeout(() => setComprando(false), 500)
+    return () => clearTimeout(t)
+  }, [comprando, enviando])
+  // Sin efectivo suficiente todavía se puede hipotecar: primero la carta que alcanza perdiendo menos.
+  const hipotecas = queda < 0 ? opciones.flatMap(o => (o.tipo === 'hipotecar' ? [propiedad(o.casilla)] : [])).sort((a, b) => a.hipoteca - b.hipoteca) : []
+  const juntar = hipotecas.find(p => p.hipoteca >= -queda) ?? hipotecas.at(-1)
   const cuentas = (
     <div class="compra-cuentas">
       <dl>
         <div><dt>Precio</dt><dd>{soles(c.precio)}</dd></div>
         <div class={queda < 0 ? 'mal' : ''}><dt>{queda < 0 ? 'Te faltan' : 'Te quedan'}</dt><dd>{soles(queda)}</dd></div>
+        <div class="gana"><dt>Otros te pagan</dt><dd>{cobraHoy(vista, casilla)}</dd></div>
       </dl>
-      <div class="compra-grupo">
+      <button type="button" class="compra-grupo" aria-label={`Ver el grupo ${s.nombre}`} onClick={() => abrir(casilla, s.ids)}>
         <span class="tacos grandes"><span style={{ '--g': s.color }}>{s.ids.map((id, i) => <i key={id} class={i < tengo ? 'si' : i === tengo ? 'nuevo' : ''} />)}</span></span>
         <p>{tengo + 1 === s.ids.length ? `Completas ${s.nombre}` : `${tengo + 1} de ${s.ids.length} en ${s.nombre}`}</p>
-      </div>
-      <button type="button" class="enlace" onClick={() => abrir(casilla, s.ids)}>Ver el grupo</button>
+      </button>
     </div>
   )
   return (
-    <Escena titulo={c.nombre} clase="compra" alVolver={alVolver} mesa={mesa} saldo={soles(efectivo)} estilo={{ '--g': s.color }} alLado={echado && cuentas} pie={<>
+    <Escena titulo={c.nombre} clase={`compra${comprando ? ' comprando' : ''}`} alVolver={alVolver} mesa={mesa} saldo={soles(efectivo)} estilo={{ '--g': s.color }} alLado={echado && cuentas} pie={<>
       {dejar && <Boton clase="contorno" {...(vista.config.subastas ? { icono: 'martillo' as const } : {})} texto={vista.config.subastas ? 'Subastar' : 'No comprar'} ocupado={enviando} alTocar={() => jugar(dejar)} />}
-      <Boton clase="dinero" texto="Comprar" monto={queda < 0 ? `Te faltan ${soles(-queda)}` : soles(c.precio)} desactivado={!comprar} ocupado={enviando} alTocar={() => { recordarOrigen(document.querySelector('.compra-titulo')?.getBoundingClientRect()); jugar({ tipo: 'comprar' }) }} />
+      {!comprar && juntar ? <Boton clase="dinero" icono="banco" texto="Hipotecar" ocupado={enviando} alTocar={() => abrir(juntar.id, hipotecas.map(p => p.id))} />
+      : <Boton clase="dinero" texto={comprando ? 'Comprando' : 'Comprar'} monto={queda < 0 ? `Te faltan ${soles(-queda)}` : soles(c.precio)} desactivado={!comprar} ocupado={enviando || comprando} alTocar={() => { setComprando(true); vibrar(20); recordarOrigen(document.querySelector('.compra-titulo')?.getBoundingClientRect()); jugar({ tipo: 'comprar' }) }} />}
     </>}>
       <img class="compra-foto" src={foto(casilla)} alt={`Vista de ${c.nombre}`} />
+      <div class="compra-donde"><MiniTablero casilla={casilla} /><p>Está libre</p></div>
       <div class="compra-dato">
         <div class="compra-titulo"><TituloVolteable id={casilla} /></div>
         {!echado && cuentas}

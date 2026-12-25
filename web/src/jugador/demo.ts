@@ -9,7 +9,7 @@ import type { Acabado, Asiento, Gesto, InfoSala, MesaCelular, Perfil } from '../
  * Mesa de mentira para ver cada situación sin tablero: el motor real corre en memoria.
  * Solo se usa en desarrollo (`/jugar?demo=compra`). Jugador "yo" es quien mira; los demás juegan solos.
  */
-export const ESCENARIOS = ['compra', 'subasta', 'deuda', 'trato', 'comisaria', 'rica', 'sala', 'fin', 'colocar', 'partida', 'cobro', 'pago', 'carta', 'espera', 'cambio', 'puja', 'sinefectivo', 'truque', 'quiebra', 'cierres'] as const
+export const ESCENARIOS = ['compra', 'subasta', 'deuda', 'trato', 'comisaria', 'rica', 'sala', 'fin', 'colocar', 'partida', 'cobro', 'pago', 'carta', 'espera', 'cambio', 'propio', 'peaje', 'debes', 'corto', 'puja', 'sinefectivo', 'truque', 'quiebra', 'cierres'] as const
 export type Escenario = (typeof ESCENARIOS)[number]
 
 const COLOR_DE: Record<string, string> = { yo: 'carmin', rosa: 'anil', bruno: 'maiz', tito: 'hoja' }
@@ -109,6 +109,22 @@ function preparar(escenario: Escenario, e: Estado): void {
       poseer('rosa', [idCasillas[5]!], 0); poseer('yo', [idCasillas[0]!])
       e.fases = [{ tipo: 'administrar' }]
       break
+    // Cayó en lo suyo; en un pago fijo; donde no le alcanza; en uno libre sin efectivo.
+    case 'propio': case 'peaje':
+      e.turno = idx('yo'); yo.casilla = escenario === 'propio' ? idCasillas[5]! : 4
+      poseer('yo', [idCasillas[5]!])
+      e.fases = [{ tipo: 'administrar' }]
+      break
+    case 'debes':
+      e.turno = idx('yo'); yo.casilla = idCasillas[5]!; yo.efectivo = 40
+      poseer('rosa', [idCasillas[5]!], 2); poseer('yo', [idCasillas[0]!, idCasillas[3]!])
+      e.fases = [{ tipo: 'deuda', deudor: 'yo', partes: [{ a: 'rosa', monto: 180 }], motivo: 'alquiler' }]
+      break
+    case 'corto':
+      e.turno = idx('yo'); yo.casilla = idCasillas[1]!; yo.efectivo = 45
+      poseer('yo', [idCasillas[3]!, idCasillas[5]!])
+      e.fases = [{ tipo: 'decidirCompra', casilla: idCasillas[1]! }]
+      break
     case 'colocar':
       e.turno = idx('yo')
       poseer('yo', prediosDe('desierto').map(p => p.id), 4)
@@ -204,7 +220,10 @@ export function crearMesaDemo(escenario: string): MesaCelular {
   if (!enSala && sel !== 'espera') jugarLosDemas()
   // Eventos sueltos para ver las pantallas de cobro, pago y carta sin esperar a que salgan en la partida.
   const fingido: Evento[] = sel === 'cobro' ? [{ tipo: 'dinero', de: 'rosa', a: 'yo', monto: 250, motivo: 'alquiler' }]
-    : sel === 'pago' ? [{ tipo: 'dinero', de: 'yo', a: 'rosa', monto: 60, motivo: 'alquiler' }]
+    : sel === 'pago' ? [{ tipo: 'dinero', de: 'yo', a: 'rosa', monto: 28, motivo: 'alquiler' }]
+    : sel === 'propio' ? [{ tipo: 'mover', jugador: 'yo', desde: 4, hasta: idCasillas[5]!, pasos: 7 }]
+    : sel === 'peaje' ? [{ tipo: 'dinero', de: 'yo', a: 'banco', monto: 80, motivo: 'pago' }]
+    : sel === 'debes' ? [{ tipo: 'deuda', deudor: 'yo', partes: [{ a: 'rosa', monto: 180 }], motivo: 'alquiler' }]
     : sel === 'carta' ? [{ tipo: 'tarjeta', jugador: 'yo', mazo: 'chasqui', tarjeta: 'ch08' }, { tipo: 'dinero', de: 'banco', a: 'yo', monto: 150, motivo: 'tarjeta' }]
     : sel === 'cierres' ? [
       { tipo: 'subastaCierra', objeto: { clase: 'propiedad', casilla: idCasillas[4]! }, ganador: 'rosa', monto: 120 },
