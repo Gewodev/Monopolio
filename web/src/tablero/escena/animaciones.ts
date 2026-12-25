@@ -265,6 +265,7 @@ async function pagar(m: Mundo, de: string, a: string, monto: number, conCamara =
   const fd = ficha(m, de), fa = ficha(m, a)
   if (!conCamara) {
     // La ficha sigue de viaje: los billetes la persiguen
+    void m.tiempo.espera(620).then(() => m.pagado(a, monto))
     const vuelos = desglose(monto).billetes.map((v, i) => volar(m, m.billetes.get(v)!, desde, () => puntoCuenta(m, a), null, 620, 0.9, i * 60))
     await Promise.all([...vuelos, flotar(m, `+ ${soles(monto)}`, hasta.clone().setY(1.7), VERDE, '#ffffff', 1100)])
     return
@@ -279,6 +280,8 @@ async function pagar(m: Mundo, de: string, a: string, monto: number, conCamara =
   const vuelos = d.billetes.map((v, i) => volar(m, m.billetes.get(v)!, cerca(desde, 0.3), cerca(hasta, 0.25), null, 780, 1.1, i * 85))
   for (let i = 0; i < d.monedas; i++) vuelos.push(volar(m, m.monedas, cerca(desde, 0.4), cerca(hasta, 0.35), i % 2 ? COLOR_PLATA : COLOR_ORO, 700, 1.3, d.billetes.length * 60 + i * 60))
   await m.tiempo.espera(420)
+  m.pagado(de, -monto)
+  void m.tiempo.espera(280).then(() => m.pagado(a, monto))
   const carteles: Promise<void>[] = []
   if (fd) carteles.push(flotar(m, `− ${soles(monto)}`, desde.clone().setY(1.45), ROJO, '#ffffff', 1300))
   if (fa) carteles.push(m.tiempo.espera(280).then(() => {
@@ -303,6 +306,7 @@ async function repartir(m: Mundo, pagos: Pago[]): Promise<void> {
     if (f && !recibeUno) void brincar(m, f, f.pivote.position.clone(), f.pivote.rotation.y, f.cuerpo.scale.x, 360, 0.3)
   })
   await m.tiempo.espera(520)
+  for (const p of pagos) { m.pagado(p.de, -p.monto); m.pagado(p.a, p.monto) }
   m.sonido.reproducir('moneda')
   const carteles: Promise<void>[] = []
   if (recibeUno) {
@@ -527,6 +531,7 @@ export async function animarEventos(m: Mundo, eventos: Evento[], despues: Estado
       // En los planos de cine los marcadores se apartan
       const cine = ev.tipo === 'construccion' || ev.tipo === 'entraComisaria' || ev.tipo === 'orden' || ev.tipo === 'fin' || (ev.tipo === 'propiedad' && ev.de === null)
       if (cine) m.alFrente(true)
+      m.acercar(ev.tipo === 'dados' || ev.tipo === 'mover' || ev.tipo === 'turno' || ev.tipo === 'deuda')
       await manejar(m, ev, asientos, despues, eventos.slice(i + 1))
       if (cine && eventos[i + 1]?.tipo !== ev.tipo) m.alFrente(false)
     } catch (err) {
