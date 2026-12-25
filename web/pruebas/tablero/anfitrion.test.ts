@@ -498,21 +498,53 @@ describe('guardado', () => {
 })
 
 describe('volver a entrar desde otro aparato', () => {
-  it('con el PIN, el aparato anterior queda fuera y el nuevo toma el asiento', () => {
+  it('con el PIN se vuelve desde otro aparato, y la clave del anterior deja de valer', () => {
+    const b = abrirMesa()
+    entra(b, 'c1', ALFA)
+    const asiento = asientoDe(b, 'c1')
+    const pin = String(ultimoPara(b, 'c1', 'bienvenido')!.pin)
+    const clave = String(ultimoPara(b, 'c1', 'bienvenido')!.clave)
+    b.tab.entrega({ seva: 'c1' })
+    llega(b, 'c2')
+    dice(b, 'c2', { t: 'retomar', asiento, pin })
+    expect(ultimoPara(b, 'c2', 'bienvenido')).toMatchObject({ asiento })
+    llega(b, 'c3')
+    dice(b, 'c3', { t: 'hola', clave })
+    expect(ultimoPara(b, 'c3', 'sinAsiento')).toBeDefined()
+  })
+
+  it('el código de otro no saca a quien está jugando, ni deja probar PIN mientras tanto', () => {
     const b = abrirMesa()
     entra(b, 'c1', ALFA)
     const asiento = asientoDe(b, 'c1')
     const pin = String(ultimoPara(b, 'c1', 'bienvenido')!.pin)
     llega(b, 'c2')
-    dice(b, 'c2', { t: 'retomar', asiento, pin })
-    expect(ultimoPara(b, 'c2', 'bienvenido')).toMatchObject({ asiento })
+    for (const x of [pin, '0000']) {
+      dice(b, 'c2', { t: 'retomar', asiento, pin: x })
+      expect(String(ultimoPara(b, 'c2', 'noEntra')!.motivo)).toMatch(/otro celular/)
+    }
+    expect(ultimoPara(b, 'c1', 'fuera')).toBeUndefined()
+  })
+
+  it('liberar un asiento saca al celular que lo usa y le cambia el código', () => {
+    const b = abrirMesa()
+    entra(b, 'c1', ALFA)
+    const asiento = asientoDe(b, 'c1')
+    const { clave } = ultimoPara(b, 'c1', 'bienvenido')!
+    b.mesa.liberar(asiento)
     expect(ultimoPara(b, 'c1', 'fuera')).toBeDefined()
+    dice(b, 'c1', { t: 'hola', clave: String(clave) })
+    expect(ultimoPara(b, 'c1', 'sinAsiento')).toBeDefined()
+    llega(b, 'c2')
+    dice(b, 'c2', { t: 'retomar', asiento, pin: b.mesa.pines.value[asiento]! })
+    expect(ultimoPara(b, 'c2', 'bienvenido')).toMatchObject({ asiento })
   })
 
   it('tras cinco PIN incorrectos bloquea un rato', () => {
     const b = abrirMesa()
     entra(b, 'c1', ALFA)
     const asiento = asientoDe(b, 'c1')
+    b.tab.entrega({ seva: 'c1' })
     llega(b, 'c2')
     for (let i = 0; i < 5; i++) dice(b, 'c2', { t: 'retomar', asiento, pin: '0000' })
     dice(b, 'c2', { t: 'retomar', asiento, pin: '0000' })

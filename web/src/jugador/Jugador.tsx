@@ -66,6 +66,15 @@ export default function Jugador() {
     html.classList.toggle('texto-grande', pref.textoGrande)
   }, [pref.movimiento, pref.textoGrande])
   useEffect(() => () => mesa?.cerrar(), [mesa])
+  // Con la pantalla apagada el celular corta la conexión y no avisa cuando llega el turno.
+  useEffect(() => {
+    if (!mesa) return
+    let seguro: WakeLockSentinel | undefined
+    const pedir = () => { if (document.visibilityState === 'visible') navigator.wakeLock?.request('screen').then(x => { seguro = x }, () => {}) }
+    pedir()
+    document.addEventListener('visibilitychange', pedir)
+    return () => { document.removeEventListener('visibilitychange', pedir); void seguro?.release() }
+  }, [mesa])
 
   if (!mesa) return <CodigoSala />
 
@@ -73,13 +82,14 @@ export default function Jugador() {
   const info = mesa.info.value, vista = mesa.vista.value, yo = mesa.yo.value
 
   if (conexion === 'salaNoExiste') return <CodigoSala error="Esa mesa no existe. Revisa el código en la pantalla grande." />
-  if (conexion === 'sinTablero' || conexion === 'lleno' || conexion === 'fuera') {
+  // En plena partida el tablero que se cae no borra la pantalla: el juego sigue ahí para cuando vuelva.
+  if ((conexion === 'sinTablero' && !vista) || conexion === 'lleno' || conexion === 'fuera') {
     const [rotulo, texto] = {
-      sinTablero: ['El tablero no responde', 'Revisa que la pantalla grande siga abierta. Entrarás solo cuando vuelva.'],
+      sinTablero: ['Esperando a la pantalla grande', 'Revisa que siga abierta y, si lo pide, toca Continuar ahí. Entrarás solo.'],
       lleno: ['La mesa está llena', 'Ya hay 8 personas en la partida.'],
-      fuera: ['Saliste de la mesa', 'Puedes volver a tu asiento con tu PIN.'],
+      fuera: ['Saliste de la mesa', mesa.motivoFuera.value ?? 'Tu lugar te espera: vuelve cuando quieras.'],
     }[conexion] as [string, string]
-    return <Pantalla pose="pobre"><h1>{rotulo}</h1><p>{texto}</p>{conexion !== 'lleno' && <button class="boton accion" type="button" onClick={() => location.reload()}>Volver a entrar</button>}</Pantalla>
+    return <Pantalla pose="pobre"><h1>{rotulo}</h1><p>{texto}</p>{conexion !== 'lleno' && <button class="boton accion" type="button" onClick={() => mesa.reintentar()}>Volver a entrar</button>}</Pantalla>
   }
   if (!info) return <Pantalla pose="pututu"><h1>Buscando la mesa {sala}</h1><span class="cargando" role="status" aria-label="Conectando" /></Pantalla>
 

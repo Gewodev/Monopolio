@@ -124,7 +124,7 @@
 .menu-gente { display: grid; grid-template-columns: minmax(180px, 0.75fr) 1.25fr; gap: var(--e5); align-items: start; }
 .menu-gente figure { text-align: center; } .menu-gente figcaption { font-weight: 650; } .menu-gente figcaption b { font-size: 1.5rem; font-weight: 900; letter-spacing: 0.08em; }
 .menu-gente ul { display: grid; gap: 8px; }
-.menu-gente li { display: grid; grid-template-columns: 46px 1fr auto; align-items: center; gap: 12px; padding: 8px 12px 8px 8px; border-radius: 16px; background: var(--papel-2); }
+.menu-gente li { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto auto; align-items: center; gap: 8px 12px; padding: 8px 12px 8px 8px; border-radius: 16px; background: var(--papel-2); }
 .menu-gente li .retrato { width: 42px; height: 42px; }
 .menu-gente li b { display: block; font-weight: 800; line-height: 1.2; } .menu-gente li small { font-size: 0.95rem; color: var(--gris); }
 .menu-gente .boton { min-height: 44px; padding-inline: 16px; font-size: 0.98rem; border-radius: 13px; }

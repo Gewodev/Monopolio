@@ -552,7 +552,7 @@ export function Dudas({ config }: Props) {
     ['¿Y si las casas del banco se acaban?', `Hay ${economia.casasBanco}. Hasta que alguien venda o ponga un hotel, nadie más construye casas.`],
     ['¿Una propiedad hipotecada se puede cambiar?', `Sí. Quien la recibe paga el ${economia.interesHipoteca * 100} % en el momento. Si la levanta antes de terminar su turno, no lo paga otra vez.`],
     ['¿Puedo rendirme cuando quiera?', 'La quiebra solo se declara si no puedes pagar. Si alguien tiene que irse, en la pantalla grande se le puede retirar desde el menú.'],
-    ['Se me apagó el celular, ¿perdí?', 'No. Entra de nuevo con el QR del menú de la pantalla grande y tu PIN de cuatro números. Tu lugar te espera.'],
+    ['Se me apagó el celular, ¿perdí?', 'No. Vuelve a abrir el juego en ese celular y entras directo a tu lugar. Desde otro celular, usa tu código de regreso, o el QR de la pantalla grande y tu PIN.'],
     ['¿Qué pasa si alguien se desconecta?', 'La partida espera cuando le toca. En la pantalla grande pueden jugar por esa persona solo esa vez, o retirarla.'],
   ]
   return <div class="guia-dudas">{lista.map(([q, r]) => <details key={q} name="duda"><summary>{q}<Icono nombre="mas" tam={20} /></summary><p>{r}</p></details>)}</div>

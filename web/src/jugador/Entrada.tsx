@@ -4,6 +4,7 @@ import { ACABADOS, COLORES, FICHAS, colorDe, fichaDe } from '../comun/catalogo.t
 import { Anfitrion } from '../comun/Anfitrion.tsx'
 import { Logo } from '../comun/Logo.tsx'
 import { perfilRecordado, recordarPerfil, ultimaMesa } from '../comun/memoria.ts'
+import { irAMesa, leerRegreso, tomarRegreso } from '../comun/regreso.ts'
 import { diferido } from '../comun/diferido.tsx'
 import { BotonGuia } from '../guia/BotonGuia.tsx'
 import { Icono } from './iconos.tsx'
@@ -12,7 +13,10 @@ import { Retrato } from './retrato.tsx'
 
 const FichaVisor = diferido(() => import('./FichaVisor.tsx').then(m => m.FichaVisor), <div class="ficha-visor" />)
 
-/** Sin código en la dirección: se escribe el de la pantalla grande y entra solo al completarlo. */
+/** Si la página se abrió con el enlace de regreso, el asiento y el PIN que traía. */
+const pedido = tomarRegreso()
+
+/** Sin código en la dirección: se escribe el de la pantalla grande, o se pega el de regreso, y entra solo al completarlo. */
 export function CodigoSala({ error }: { error?: string }) {
   const [codigo, setCodigo] = useState('')
   const campo = useRef<HTMLInputElement>(null)
@@ -20,9 +24,11 @@ export function CodigoSala({ error }: { error?: string }) {
   // Con una mesa a la que volver, el teclado no debe taparla
   useEffect(() => { if (!anterior) campo.current?.focus() }, [])
   const poner = (v: string) => {
+    const pegado = v.length > 4 ? leerRegreso(v) : null
+    if (pegado) { setCodigo(pegado.sala); irAMesa(pegado); return }
     const limpio = v.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 4)
     setCodigo(limpio)
-    if (limpio.length === 4) location.search = `?s=${encodeURIComponent(limpio)}`
+    if (limpio.length === 4) irAMesa({ sala: limpio, asiento: null, pin: null })
   }
   return (
     <main class="pantalla centrada codigo-sala">
@@ -34,7 +40,7 @@ export function CodigoSala({ error }: { error?: string }) {
         <p>Escribe el código que ves en la pantalla grande, o escanea su QR con la cámara.</p>
         <label class={`cuadros${error && !codigo ? ' mal' : ''}`}>
           <span class="solo-lectores">Código de la mesa, cuatro letras o números</span>
-          <input ref={campo} value={codigo} maxLength={4} autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellcheck={false} enterkeyhint="go" onInput={e => poner(e.currentTarget.value)} />
+          <input ref={campo} value={codigo} maxLength={300} autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellcheck={false} enterkeyhint="go" onInput={e => poner(e.currentTarget.value)} />
           {[0, 1, 2, 3].map(i => <i key={i} aria-hidden="true" class={codigo.length === i ? 'aqui' : ''}>{codigo[i] ?? ''}</i>)}
         </label>
         {error && !codigo && <p class="error" role="alert">{error}</p>}
@@ -66,7 +72,7 @@ export function Entrada({ mesa, info }: { mesa: MesaCelular; info: InfoSala }) {
   useEffect(() => { if (tomado && !ocupado) setColor(libre(COLORES, 'color')) }, [tomado?.id])
 
   // Con la partida en marcha ya no se reparten asientos: solo se vuelve al propio.
-  if (info.etapa !== 'sala') return <Retomar mesa={mesa} info={info} alVolver={() => location.assign('/jugar')} />
+  if (info.etapa !== 'sala' || (pedido && info.asientos.length > 0)) return <Retomar mesa={mesa} info={info} alVolver={() => location.assign('/jugar')} />
 
   async function entrar(): Promise<void> {
     setError(null)
@@ -121,10 +127,11 @@ export function Entrada({ mesa, info }: { mesa: MesaCelular; info: InfoSala }) {
 }
 
 function Retomar({ mesa, info, alVolver }: { mesa: MesaCelular; info: InfoSala; alVolver: () => void }) {
-  const [asiento, setAsiento] = useState<string | null>(null)
-  const [pin, setPin] = useState('')
+  const [asiento, setAsiento] = useState<string | null>(pedido?.asiento ?? null)
+  const [pin, setPin] = useState(pedido?.pin ?? '')
   const [error, setError] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState(false)
+  useEffect(() => { if (pedido?.asiento) void entrar() }, [])
   async function entrar(): Promise<void> {
     if (!asiento) return
     setError(null)
@@ -136,7 +143,7 @@ function Retomar({ mesa, info, alVolver }: { mesa: MesaCelular; info: InfoSala; 
   return (
     <form class="pantalla retomar" onSubmit={e => { e.preventDefault(); void entrar() }}>
       <header><button class="redondo" type="button" aria-label="Volver" onClick={alVolver}><Icono nombre="atras" /></button><h1>Vuelve a tu asiento</h1></header>
-      <p>La partida ya empezó. Si juegas en ella, elige tu nombre y escribe tu PIN.</p>
+      <p>{info.etapa === 'sala' ? 'Elige tu nombre y escribe tu PIN.' : 'La partida ya empezó. Si juegas en ella, elige tu nombre y escribe tu PIN.'}</p>
       <ul>{[...info.asientos].sort((a, b) => Number(a.conectado) - Number(b.conectado)).map(a => (
         <li key={a.id}><button type="button" style={tono(a)} aria-pressed={asiento === a.id} onClick={() => setAsiento(a.id)}><Disco a={a} tam={56} /><b>{a.nombre}</b></button></li>
       ))}</ul>
