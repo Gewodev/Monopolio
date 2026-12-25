@@ -13,7 +13,7 @@ import { empuje } from './empuje.ts'
 import { Icono } from './iconos.tsx'
 import { recordarOrigen } from './Archivar.tsx'
 import { MiniTablero } from './Llegada.tsx'
-import { Boton, Escena, foto, Obras, TituloVolteable, useEchado } from './piezas.tsx'
+import { Boton, Escena, foto, fotoViva, Obras, TituloVolteable, useEchado } from './piezas.tsx'
 import { cobraHoy, lugar, opcion, opcionEn, serieDe, SERIES } from './util.ts'
 import { TratoLlegado } from './Cambiar.tsx'
 import { Deuda } from './Deuda.tsx'
@@ -130,7 +130,7 @@ function Compra({ mesa, vista, opciones, yo, jugar, alVolver, abrir, casilla }: 
       {!comprar && juntar ? <Boton clase="dinero" icono="banco" texto="Hipotecar" ocupado={enviando} alTocar={() => abrir(juntar.id, hipotecas.map(p => p.id))} />
       : <Boton clase="dinero" texto={comprando ? 'Comprando' : 'Comprar'} monto={queda < 0 ? `Te faltan ${soles(-queda)}` : soles(c.precio)} desactivado={!comprar} ocupado={enviando || comprando} alTocar={() => { setComprando(true); vibrar(20); recordarOrigen(document.querySelector('.compra-titulo')?.getBoundingClientRect()); jugar({ tipo: 'comprar' }) }} />}
     </>}>
-      <img class="compra-foto" src={foto(casilla)} alt={`Vista de ${c.nombre}`} />
+      <img class="compra-foto" {...fotoViva(casilla)} alt={`Vista de ${c.nombre}`} />
       <p class="compra-libre"><span class="sello">Está libre</span></p>
       <div class="compra-donde"><MiniTablero casilla={casilla} /></div>
       <div class="compra-dato">
@@ -151,7 +151,7 @@ function Colocar({ mesa, vista, opciones, jugar, alVolver, fase }: PropsEscena &
         const p = propiedad(s.casilla), n = titulo(vista, s.casilla).nivel
         const sube = p.tipo === 'predio' ? p.alquiler[n + 1] : undefined
         return <li key={s.casilla}><button type="button" class="sitio" style={{ '--g': serieDe(s.casilla).color }} disabled={mesa.enviando.value} onClick={() => jugar(s)}>
-          <img src={foto(s.casilla)} alt="" />
+          <img {...fotoViva(s.casilla)} alt="" />
           <span class="sitio-pie"><b>{lugar(s.casilla)}</b>{n > 0 && <Obras nivel={n} />}<small>Cobra {cobraHoy(vista, s.casilla)}{sube !== undefined && <> <Icono nombre="flecha" tam={14} /> <em>{soles(sube)}</em></>}</small></span>
         </button></li>
       })}</ul>

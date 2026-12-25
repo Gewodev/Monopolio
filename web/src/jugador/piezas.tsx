@@ -14,12 +14,15 @@ import { cobraHoy, lugar, SERIES, serieDe } from './util.ts'
 /** Foto de un lugar, la misma del tablero. */
 export const foto = fotoDe
 
+/** Foto grande con la chica debajo: el lugar se ve al instante y se afina cuando termina de bajar. */
+export const fotoViva = (id: number) => ({ src: foto(id), decoding: 'async' as const, style: { background: `url(${foto(id, true)}) 50% / cover` } })
+
 /** Foto de cualquier casilla. Los mazos y las esquinas sin foto llevan su dibujo sobre un color pleno. */
-export function FotoLugar({ id }: { id: number }) {
+export function FotoLugar({ id, chica }: { id: number; chica?: boolean }) {
   const c = casillas[id]!
   if (c.tipo === 'tarjeta') return <span class={`foto-lugar mazo-${c.mazo}`}><Icono nombre="cartas" tam={30} /></span>
   if (c.tipo === 'salida' || c.tipo === 'comisaria' || c.tipo === 'control') return <span class={`foto-lugar es-${c.tipo}`}><Icono nombre={c.tipo === 'salida' ? 'bandera' : 'comisaria'} tam={30} /></span>
-  return <img class="foto-lugar" src={foto(id)} alt="" />
+  return chica ? <img class="foto-lugar" src={foto(id, true)} decoding="async" alt="" /> : <img class="foto-lugar" {...fotoViva(id)} alt="" />
 }
 
 /** Color y tinta de un jugador para quien los use dentro. */
