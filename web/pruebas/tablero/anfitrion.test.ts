@@ -494,3 +494,141 @@ describe('volver a entrar desde otro aparato', () => {
     expect(String(ultimoPara(b, 'c2', 'noEntra')?.motivo)).toMatch(/Demasiados/)
   })
 })
+
+describe('lo que ven los celulares mientras el tablero anima', () => {
+  async function conDadosEnElAire() {
+    const ctl = animadorControlado()
+    const b = await partidaCon(3, { animador: ctl.animador })
+    const conn = turnoConn(b)
+    const otro = ['c1', 'c2', 'c3'].find(c => c !== conn)!
+    const antes = estadoDe(b).version
+    ctl.retener(true)
+    jugar(b, conn, 'd', { tipo: 'tirar' })
+    await esperar()
+    return { ctl, b, conn, otro, antes }
+  }
+  const version = (m: Record<string, unknown> | undefined) => (m?.vista as { version: number } | undefined)?.version
+
+  it('quien vuelve a entrar no se entera del resultado antes de tiempo', async () => {
+    const { ctl, b, conn, otro, antes } = await conDadosEnElAire()
+    const clave = String(ultimoPara(b, otro, 'bienvenido')!.clave)
+    b.tab.entrega({ seva: otro })
+    llega(b, 'c9')
+    dice(b, 'c9', { t: 'hola', clave })
+    expect(version(ultimoPara(b, 'c9', 'estado'))).toBe(antes)
+    expect(paraCelular(b, 'c9').at(-1)).toMatchObject({ t: 'animando' })
+    // Y a los demás no les llega un estado repetido, solo quién está
+    expect(paraCelular(b, conn).filter(m => m.t === 'estado')).toHaveLength(1)
+    ctl.soltar()
+    await esperar()
+    expect(version(ultimoPara(b, 'c9', 'estado'))).toBe(antes + 1)
+  })
+
+  it('una jugada hecha durante la animación llega después, con los eventos de las dos', async () => {
+    const { ctl, b, conn, antes } = await conDadosEnElAire()
+    b.mesa.retirar(asientoDe(b, ['c1', 'c2', 'c3'].find(c => c !== conn)!))
+    expect(version(ultimoPara(b, conn, 'estado'))).toBe(antes)
+    ctl.retener(false)
+    ctl.soltar()
+    await esperar()
+    const vistos = paraCelular(b, conn).filter(m => m.t === 'estado').slice(-2)
+    expect(vistos.map(version)).toEqual([antes + 1, antes + 2])
+    expect(vistos.map(m => (m.eventos as Evento[]).some(e => e.tipo === 'dados' || e.tipo === 'eliminado'))).toEqual([true, true])
+  })
+})
+
+describe('asientos y reconexión', () => {
+  it('a quien sacaron mientras dormía se le dice que su clave ya no vale', () => {
+    const b = abrirMesa()
+    entra(b, 'c1', ALFA)
+    const { clave, asiento } = ultimoPara(b, 'c1', 'bienvenido')!
+    b.tab.entrega({ seva: 'c1' })
+    b.mesa.sacarDeSala(String(asiento))
+    llega(b, 'c2')
+    dice(b, 'c2', { t: 'hola', clave: String(clave) })
+    expect(ultimoPara(b, 'c2', 'sinAsiento')).toBeDefined()
+  })
+
+  it('si los celulares vuelven antes de que se retome la partida guardada, recuperan su asiento al continuar', async () => {
+    const b = await partidaCon(2)
+    const clave = String(ultimoPara(b, 'c1', 'bienvenido')!.clave)
+    const c = abrirMesa({ almacen: b.almacen })
+    llega(c, 'x1')
+    dice(c, 'x1', { t: 'hola', clave })
+    expect(ultimoPara(c, 'x1', 'sinAsiento')).toBeUndefined()
+    dice(c, 'x1', { t: 'entrar', ...GAMA })
+    expect(ultimoPara(c, 'x1', 'noEntra')).toBeDefined()
+    c.mesa.retomarGuardada()
+    expect(ultimoPara(c, 'x1', 'bienvenido')).toMatchObject({ asiento: asientoDe(b, 'c1') })
+    expect(ultimoPara(c, 'x1', 'estado')).toBeDefined()
+  })
+
+  it('una partida guardada antes de que existiera el reloj de remate se puede retomar', async () => {
+    const b = await partidaCon(2)
+    const viejo = JSON.parse(String(b.almacen.valor)) as { config: Record<string, unknown>; partida: { config: Record<string, unknown> } }
+    delete viejo.config.segundosSubasta
+    delete viejo.partida.config.segundosSubasta
+    const c = abrirMesa({ almacen: almacenFalso(JSON.stringify(viejo)) })
+    expect(c.mesa.guardada.value).not.toBeNull()
+    c.mesa.retomarGuardada()
+    expect(estadoDe(c).config.segundosSubasta).toBe(20)
+  })
+
+  it('la pausa llega a los celulares sin tocar su jugada', async () => {
+    const b = await partidaCon(2)
+    b.mesa.pausar(true)
+    expect(ultimoPara(b, 'c1', 'mesa')).toMatchObject({ info: { pausada: true, etapa: 'jugando' } })
+  })
+})
+
+describe('reloj del remate', () => {
+  /** Mesa de tres con un remate recién abierto. */
+  async function enRemate(config: Partial<Config> = {}): Promise<{ b: Banco; conn: string; otros: string[] }> {
+    const b = await partidaCon(3, { config })
+    for (let i = 0; i < 40; i++) {
+      const e = estadoDe(b)
+      const f = e.fases.at(-1)!
+      const conn = turnoConn(b)
+      if (f.tipo === 'subasta') return { b, conn, otros: ['c1', 'c2', 'c3'].filter(c => c !== conn) }
+      jugar(b, conn, `r${i}`, { tipo: f.tipo === 'decidirCompra' ? 'rechazarCompra' : f.tipo === 'tirar' ? 'tirar' : 'terminarTurno' })
+      await esperar()
+    }
+    throw new Error('Nadie cayó en una propiedad')
+  }
+
+  it('al vencer, gana quien iba primero sin esperar a los demás', async () => {
+    const { b, conn } = await enRemate()
+    const f = estadoDe(b).fases.at(-1)!
+    if (f.tipo !== 'subasta' || f.objeto.clase !== 'propiedad') throw new Error('No hay remate')
+    jugar(b, conn, 'p', { tipo: 'pujar', monto: 10 })
+    await esperar()
+    b.reloj.avanzar(20_500)
+    expect(estadoDe(b).titulos[f.objeto.casilla]!.dueno).toBe(asientoDe(b, conn))
+  })
+
+  it('cada puja deja al menos 10 segundos', async () => {
+    const { b, conn, otros } = await enRemate()
+    b.reloj.avanzar(18_000)
+    jugar(b, conn, 'p1', { tipo: 'pujar', monto: 10 })
+    await esperar()
+    b.reloj.avanzar(9_000)
+    expect(estadoDe(b).fases.at(-1)!.tipo).toBe('subasta')
+    jugar(b, otros[0]!, 'p2', { tipo: 'pujar', monto: 15 })
+    await esperar()
+    b.reloj.avanzar(10_500)
+    expect(estadoDe(b).fases.at(-1)!.tipo).not.toBe('subasta')
+  })
+
+  it('un ausente no detiene el remate', async () => {
+    const { b, otros } = await enRemate()
+    b.tab.entrega({ seva: otros[0] })
+    b.reloj.avanzar(20_500)
+    expect(estadoDe(b).fases.at(-1)!.tipo).not.toBe('subasta')
+  })
+
+  it('sin reloj, el remate espera a todos', async () => {
+    const { b } = await enRemate({ segundosSubasta: null })
+    b.reloj.avanzar(300_000)
+    expect(estadoDe(b).fases.at(-1)!.tipo).toBe('subasta')
+  })
+})

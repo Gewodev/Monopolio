@@ -3,13 +3,13 @@ import {
   accionesPermitidas, accionPorDefecto, aplicar, COMISARIA, configInicial, crearPartida, cima, esperandoA,
   prediosDe, propiedades, vistaPublica, type Accion, type Estado, type Evento, type Vista,
 } from '@soles/motor'
-import type { Acabado, Asiento, InfoSala, MesaCelular, Perfil } from '../comun/contrato.ts'
+import type { Acabado, Asiento, Gesto, InfoSala, MesaCelular, Perfil } from '../comun/contrato.ts'
 
 /**
  * Mesa de mentira para ver cada situación sin tablero: el motor real corre en memoria.
  * Solo se usa en desarrollo (`/jugar?demo=compra`). Jugador "yo" es quien mira; los demás juegan solos.
  */
-export const ESCENARIOS = ['compra', 'subasta', 'deuda', 'trato', 'comisaria', 'rica', 'sala', 'fin', 'colocar', 'partida'] as const
+export const ESCENARIOS = ['compra', 'subasta', 'deuda', 'trato', 'comisaria', 'rica', 'sala', 'fin', 'colocar', 'partida', 'cobro', 'pago', 'carta', 'espera'] as const
 export type Escenario = (typeof ESCENARIOS)[number]
 
 const COLOR_DE: Record<string, string> = { yo: 'carmin', rosa: 'anil', bruno: 'maiz', tito: 'hoja' }
@@ -71,6 +71,19 @@ function preparar(escenario: Escenario, e: Estado): void {
       poseer('yo', idCasillas.slice(0, 9), 2)
       e.fases = [{ tipo: 'tirar' }]
       break
+    case 'espera':
+    case 'cobro':
+      e.turno = idx('rosa'); yo.efectivo = 942; e.jugadores[idx('rosa')]!.casilla = idCasillas[4]!
+      poseer('yo', prediosDe('norte').map(p => p.id), 2)
+      poseer('yo', [...prediosDe('centro').slice(0, 2).map(p => p.id), 5, prediosDe('capital')[0]!.id])
+      poseer('rosa', [prediosDe('centro')[2]!.id, ...prediosDe('misti').map(p => p.id)])
+      yo.salvoconductos = ['ch07']
+      break
+    case 'pago': case 'carta':
+      e.turno = idx('yo'); yo.casilla = idCasillas[5]!
+      poseer('rosa', [idCasillas[5]!], 0); poseer('yo', [idCasillas[0]!])
+      e.fases = [{ tipo: 'administrar' }]
+      break
     case 'colocar':
       e.turno = idx('yo')
       poseer('yo', prediosDe('desierto').map(p => p.id), 4)
@@ -83,7 +96,7 @@ function preparar(escenario: Escenario, e: Estado): void {
       break
   }
   // El motor espera una fase base bajo las de la escena; sin ella, al resolver la pila queda vacía.
-  if (escenario !== 'fin' && e.fases[0]?.tipo !== 'tirar') e.fases = [{ tipo: 'tirar' }, ...e.fases]
+  if (escenario !== 'fin' && e.fases[0]?.tipo !== 'administrar' && e.fases[0]?.tipo !== 'tirar') e.fases = [{ tipo: 'tirar' }, ...e.fases]
 }
 
 export function crearMesaDemo(escenario: string): MesaCelular {
@@ -163,7 +176,15 @@ export function crearMesaDemo(escenario: string): MesaCelular {
     }
     temporizador = setTimeout(tick, 700)
   }
-  if (!enSala) jugarLosDemas()
+  if (!enSala && sel !== 'espera') jugarLosDemas()
+  // Eventos sueltos para ver las pantallas de cobro, pago y carta sin esperar a que salgan en la partida.
+  const fingido: Evento[] = sel === 'cobro' ? [{ tipo: 'dinero', de: 'rosa', a: 'yo', monto: 250, motivo: 'alquiler' }]
+    : sel === 'pago' ? [{ tipo: 'dinero', de: 'yo', a: 'rosa', monto: 60, motivo: 'alquiler' }]
+    : sel === 'carta' ? [{ tipo: 'tarjeta', jugador: 'yo', mazo: 'chasqui', tarjeta: 'ch08' }, { tipo: 'dinero', de: 'banco', a: 'yo', monto: 150, motivo: 'tarjeta' }] : []
+  if (fingido.length) {
+    if (sel === 'cobro') estado!.jugadores.find(j => j.id === 'rosa')!.casilla = prediosDe('norte')[1]!.id
+    setTimeout(() => emitir(fingido), 500)
+  }
 
   return {
     conexion: signal<'lista'>('lista'),
@@ -196,7 +217,7 @@ export function crearMesaDemo(escenario: string): MesaCelular {
       yo.value = asiento
       return { ok: true as const }
     },
-    async jugar(a: Accion) {
+    async jugar(a: Accion, _gesto?: Gesto) {
       if (!yo.value) return { ok: false, error: 'Todavía no tienes asiento.' }
       enviando.value = true
       await new Promise(r => setTimeout(r, 160))

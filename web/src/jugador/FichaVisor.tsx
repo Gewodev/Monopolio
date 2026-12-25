@@ -1,10 +1,11 @@
-import { useEffect, useRef } from 'preact/hooks'
+import { useEffect, useRef, useState } from 'preact/hooks'
 import {
   ACESFilmicToneMapping, Box3, DirectionalLight, Group, type Object3D, PerspectiveCamera, PMREMGenerator,
   Scene, SRGBColorSpace, Vector3, WebGLRenderer,
 } from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import type { Acabado } from '../comun/contrato.ts'
+import { Retrato } from '../comun/Retrato.tsx'
 import { colorDe } from '../comun/catalogo.ts'
 import { cargarModelo, vestirFicha } from '../comun/modelos.ts'
 import { ajustes } from '../comun/ajustes.ts'
@@ -15,6 +16,7 @@ import { ajustes } from '../comun/ajustes.ts'
  */
 export function FichaVisor({ ficha, color, acabado }: { ficha: string; color: string; acabado: Acabado }) {
   const caja = useRef<HTMLDivElement>(null)
+  const [lista, setLista] = useState(false)
   const estado = useRef<{ pivote: Group; girar: () => void } | null>(null)
 
   useEffect(() => {
@@ -112,6 +114,7 @@ export function FichaVisor({ ficha, color, acabado }: { ficha: string; color: st
       actual.pivote.clear()
       actual.pivote.add(m)
       actual.girar()
+      setLista(true)
     }).catch(() => {
       // Sin modelo, la ficha queda con el retrato de respaldo en la pantalla.
     })
@@ -120,5 +123,6 @@ export function FichaVisor({ ficha, color, acabado }: { ficha: string; color: st
     }
   }, [ficha, color, acabado])
 
-  return <div class="ficha-visor" ref={caja} role="img" aria-label="Ficha en 3D; arrástrala para girarla" />
+  // Mientras baja el modelo se ve su retrato: nunca queda el sitio vacío.
+  return <div class="ficha-visor" ref={caja} role="img" aria-label="Ficha en 3D; arrástrala para girarla">{!lista && <Retrato ficha={ficha} acabado={acabado} color={color} />}</div>
 }

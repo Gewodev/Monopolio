@@ -141,3 +141,49 @@ test('dos celulares nunca comparten identificador, ni siquiera tras reiniciar el
   expect(typeof antes).toBe('string')
   expect(despues).not.toBe(antes)
 })
+
+const cierre = (ws: WebSocket) => new Promise<number>(ok => ws.once('close', codigo => ok(codigo)))
+
+test('contesta los pulsos sin pasarlos al tablero', async () => {
+  const { tablero, sala } = await mesa()
+  const cel = await conectar()
+  cel.enviar({ t: 'pulso' })
+  expect(await cel.recibir()).toEqual({ t: 'pulso' })
+  cel.enviar({ t: 'entrar', sala }); await cel.recibir()
+  await tablero.recibir() // llega
+  cel.enviar({ t: 'pulso' }); cel.enviar({ t: 'hola' })
+  expect(await cel.recibir()).toEqual({ t: 'pulso' })
+  expect(await tablero.recibir()).toMatchObject({ m: { t: 'hola' } })
+  tablero.enviar({ t: 'pulso' })
+  expect(await tablero.recibir()).toEqual({ t: 'pulso' })
+})
+test('corta a quien prueba códigos a ciegas y a los celulares con mensajes enormes', async () => {
+  const { sala } = await mesa()
+  const ciego = await conectar()
+  const cortado = cierre(ciego.ws)
+  for (let i = 0; i < 5; i++) ciego.enviar({ t: 'entrar', sala: 'ZZZZ' })
+  expect(await cortado).toBe(1008)
+  const cel = await conectar()
+  cel.enviar({ t: 'entrar', sala }); await cel.recibir()
+  const grande = cierre(cel.ws)
+  cel.enviar({ t: 'jugada', relleno: 'x'.repeat(17 * 1024) })
+  expect(await grande).toBe(1009)
+})
+test('tras muchos fallos en un minuto, ese aparato espera aunque abra otra conexión', async () => {
+  const { sala } = await mesa()
+  for (let n = 0; n < 18; n++) {
+    const c = await conectar()
+    const fin = cierre(c.ws)
+    for (let i = 0; i < 5; i++) c.enviar({ t: 'entrar', sala: 'ZZZZ' })
+    await fin
+  }
+  const c = await conectar()
+  const fin = cierre(c.ws)
+  c.enviar({ t: 'entrar', sala })
+  expect(await fin).toBe(1008)
+})
+test('la página lleva cabeceras que impiden cargar cosas ajenas o meterla en un marco', async () => {
+  const r = await fetch(`http://127.0.0.1:${relevo.puerto}/`)
+  expect(r.headers.get('content-security-policy')).toMatch(/default-src 'self'.*frame-ancestors 'none'/)
+  expect(r.headers.get('referrer-policy')).toBe('no-referrer')
+})
