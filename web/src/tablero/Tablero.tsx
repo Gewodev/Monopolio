@@ -98,16 +98,11 @@ export default function Tablero() {
     return () => removeEventListener('beforeunload', alSalir)
   }, [])
 
-  // Mientras quien tiene el turno negocia, brillan los terrenos del trato. En uno entre otros dos no: se confundirían con la casilla a la que va la ficha
-  const negocia = m.estado.value && !m.animando.value ? faseDelTurno(m.estado.value) : null
-  const enTrato = negocia?.tipo === 'trato' ? [...negocia.doy.casillas, ...negocia.recibo.casillas].join() : ''
-  useEffect(() => { escena?.resaltar(enTrato ? enTrato.split(',').map(Number) : []) }, [escena, enTrato])
-
   const estado = m.estado.value
   const fin = estado && !m.animando.value ? cima(estado) : null
 
   // En primeros planos los marcadores se apartan para dejar ver la carta y la ficha.
-  const cerca = carta || !!estado && ['decidirCompra', 'subasta', 'trato', 'fin'].includes(faseDelTurno(estado).tipo) && !m.animando.value
+  const cerca = carta || !!estado && ['decidirCompra', 'subasta', 'fin'].includes(faseDelTurno(estado).tipo) && !m.animando.value
   // Los marcadores cambian cuando los billetes salen y llegan, no al final de la escena
   const visto = m.mostrado.value
   const alDia = visto && pagos.base === visto && m.animando.value
@@ -119,7 +114,7 @@ export default function Tablero() {
         <>
           <Placas mesa={alDia} estado={estado} />
           <Avisos mesa={m} estado={estado} />
-          {escena && <Relato escena={escena} asientos={asientos} activo={m.animando.value} />}
+          {escena && <Relato escena={escena} estado={estado} asientos={asientos} activo={m.animando.value} />}
           {etapa === 'jugando' && <Entrada mesa={m} />}
           <button class="boton-menu" onClick={() => setMenu(true)} aria-label="Abrir el menú de la mesa">
             <Icono nombre="ajustes" tam={28} />

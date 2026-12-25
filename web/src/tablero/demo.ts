@@ -1,12 +1,12 @@
 import { signal } from '@preact/signals'
-import { crearPartida, economia, propiedad, type Estado, type Evento } from '@soles/motor'
+import { crearPartida, economia, propiedad, type Estado, type Evento, type Trato } from '@soles/motor'
 import { ACABADOS, COLORES, FICHAS } from '../comun/catalogo.ts'
 import type { Animador, Asiento, InfoSala } from '../comun/contrato.ts'
 import type { MesaTableroRecuperable } from './anfitrion.ts'
 
 /**
  * Tablero sin red, solo en desarrollo: `/tablero?demo=<escena>&n=<jugadores>`.
- * Escenas: sala, turno, compra, pobre, subasta, trato, tratolleno, aparte, deuda, colocar, fin. `window.mesa.jugada(eventos, cambiar)` anima lo que haga falta.
+ * Escenas: sala, turno, compra, pobre, subasta, trato, tratolleno, aparte, suceso, deuda, colocar, fin. `window.mesa.jugada(eventos, cambiar)` anima lo que haga falta.
  */
 const NOMBRES = ['Gus', 'Rosa María', 'Luis', 'Marisol', 'Beto', 'Maximiliana P.', 'Julio', 'Yola']
 
@@ -47,13 +47,17 @@ export function crearMesaDemo(params: URLSearchParams): MesaTableroRecuperable {
     sala: 'KTRM', partida: enSala ? null : 'demo', etapa: enSala ? 'sala' : escena === 'fin' ? 'fin' : 'jugando', asientos, pausada: false,
     config: { inicial: economia.inicial, vuelta: economia.vuelta, subastas: true, pozoMirador: false, limiteMinutos: null, segundosPorDecision: null } as InfoSala['config'],
   })
+  // Tres ofertas de una misma negociación, para «¡Alto! Ocurrió algo mientras jugaban»
+  const lote = (dinero: number, casillas: number[] = []) => ({ dinero, casillas, salvoconductos: 0 })
+  const oferta = (id: number, de: number, para: number, doy: Trato['doy'], recibo: Trato['doy']): Trato => ({ id, de: `a${de}`, para: `a${para}`, doy, recibo })
+  const porContar = signal<Trato[]>(escena !== 'suceso' ? [] : [{ ...oferta(3, 2, 3, lote(150, [6]), lote(0, [12])), previas: [oferta(1, 2, 3, lote(120), lote(0, [12])), oferta(2, 3, 2, lote(0, [12]), lote(150, [6]))] }])
   let animador: Animador | null = null
   const nada = () => undefined
   const mesa = {
     conexion: signal('lista' as const), info, estado, enlaces: signal(['http://192.168.1.5:8080/jugar?s=KTRM']), pines: signal(Object.fromEntries(asientos.map((a, i) => [a.id, String(1357 + i * 911)]))),
-    ausentes: signal([]), limites: signal({ decision: escena.startsWith('trato') ? Date.now() + 60_000 : null, partida: null }), animando, mostrado, guardada: signal(null),
+    ausentes: signal([]), limites: signal({ decision: escena.startsWith('trato') ? Date.now() + 60_000 : null, partida: null }), animando, mostrado, porContar, contado: (id: number) => { porContar.value = porContar.value.filter(t => t.id !== id) }, guardada: signal(null),
     get escena() { return animador }, usarAnimador(a: Animador) { animador = a }, configurar: (c: object) => { info.value = { ...info.value, config: { ...info.value.config, ...c } } },
-    sacarDeSala: nada, empezar: () => null, pausar: nada, jugarPor: nada, retirar: nada, liberar: nada, contado: nada, porContar: signal([]), otraPartida: nada, cerrar: nada, retomarGuardada: nada, descartarGuardada: nada,
+    sacarDeSala: nada, empezar: () => null, pausar: nada, jugarPor: nada, retirar: nada, liberar: nada, otraPartida: nada, cerrar: nada, retomarGuardada: nada, descartarGuardada: nada,
     /** Anima `eventos` y deja la mesa como la ponga `cambiar`. */
     async jugada(eventos: Evento[], cambiar: (e: Estado) => void = nada, gesto?: { jugador: string; fuerza: number; angulo: number }) {
       const e = structuredClone(estado.value!)

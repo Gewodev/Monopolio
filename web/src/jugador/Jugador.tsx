@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
-import { faseDe, type Accion, type Vista } from '@soles/motor'
+import { cima, faseDe, type Accion, type Vista } from '@soles/motor'
 import type { EstadoConexion, Gesto, InfoSala, MesaCelular } from '../comun/contrato.ts'
 import { ajustes } from '../comun/ajustes.ts'
 import { Anfitrion, type Pose } from '../comun/Anfitrion.tsx'
@@ -16,7 +16,7 @@ import { avisoDe, type Aviso } from './avisos.ts'
 import { Cabecera } from './Cabecera.tsx'
 import { ARCHIVAR, Archivar } from './Archivar.tsx'
 import { BORRADOR, borradorVigente, type Borrador } from './borrador.ts'
-import { armando, ArmarTrato, Cambiar } from './Cambiar.tsx'
+import { armando, ArmarTrato, CambioEnEspera, Cambiar } from './Cambiar.tsx'
 import { CartaAbierta } from './CartaAbierta.tsx'
 import { cierreDe, VerCierre, type Cierre } from './Cierres.tsx'
 import { Billetera } from './Dinero.tsx'
@@ -256,7 +256,7 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
     return r.ok
   })
   const abrir = (id: number, entre: number[]) => setCarta({ id, entre })
-  const f = faseDe(vista, yo)
+  const f = faseDe(vista, yo), encima = cima(vista)
   const clave = claveEscena(vista, yo, esperando)
   // Mientras el tablero cuenta una jugada, solo siguen abiertas la pantalla de quien lanzó, la subasta y el trato que no la detiene.
   const vigente = clave !== null && !(f.tipo === 'trato' && f.id === contestado) && (animando === null || f.tipo === 'subasta' || f.tipo === 'trato' || (f.tipo === 'tirar' && animando === yo))
@@ -296,6 +296,7 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
         <Cabecera asiento={asiento} nombre={jugador?.nombre ?? ''} estado={estado} toca={enJuego && miTurno} efectivo={visto} cuenta={cuenta} delta={paso ? null : delta} onAjustes={() => setCapa('ajustes')} onBilletera={() => setCapa('billetera')} />
         <div class={`contenido en-${pestana}`} role="region" aria-label={PESTANAS.find(p => p.id === pestana)?.texto}>
           {fuera && <div class="aparte"><Anfitrion pose="saluda" quien="pareja" /><h2>Quedaste fuera</h2><p>Entregaste tu dinero y tus cartas. {f.tipo === 'fin' ? 'La partida ya terminó.' : 'Mira cómo sigue la partida en Tablero y en Jugadores.'}</p></div>}
+          {encima.tipo === 'trato' && f.tipo !== 'trato' && (encima.de === yo || encima.para === yo) && <CambioEnEspera trato={encima} yo={yo} vista={vista} asientos={info.asientos} opciones={opciones} enviando={enviando} jugar={jugar} />}
           {enJuego && pestana === 'cartas' && <RecordarCodigo sala={info.sala} asiento={yo} pin={mesa.pin.value} />}
           {!fuera && pestana === 'cartas' && <Archivador vista={vista} opciones={opciones} yo={yo} asientos={info.asientos} nuevas={nuevas} abrir={abrir} construir={setObra}
             pedir={(a, casilla) => { setBorrador({ ...BORRADOR, con: a, abierto: true, recibo: { dinero: 0, casillas: [casilla], salvoconductos: 0 } }); setPestana('cambiar') }} />}
