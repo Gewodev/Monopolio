@@ -4,6 +4,8 @@ import { Billete, CartaMazo, DorsoMazo, Moneda } from '../comun/Cartas.tsx'
 import type { Asiento } from '../comun/contrato.ts'
 import { soles } from '../comun/catalogo.ts'
 import { sonar, vibrar } from '../comun/sonido.ts'
+import { ajustes } from '../comun/ajustes.ts'
+import { Contador } from './Cabecera.tsx'
 import { piezas } from './piezasDinero.ts'
 import { Icono } from './iconos.tsx'
 import { Disco, foto, Obras, tono } from './piezas.tsx'
@@ -32,16 +34,18 @@ export function pasosDe(eventos: Evento[], vista: Vista, yo: string): Paso[] {
 export const Pieza = ({ v }: { v: number }) => (v >= 10 ? <Billete valor={v} chico /> : <Moneda valor={v} />)
 
 /** Cobro, pago o carta sacada, a pantalla completa. Sigue solo si nadie toca. */
-export function VerPaso({ paso, asientos, efectivo, alSeguir }: { paso: Paso; asientos: Asiento[]; efectivo: number; alSeguir: () => void }) {
+export function VerPaso({ paso, asientos, efectivo, alMover, alSeguir }: { paso: Paso; asientos: Asiento[]; efectivo: number; /** El dinero cambia de manos: el panel de abajo ya puede contarlo. */ alMover: () => void; alSeguir: () => void }) {
   const [sale, setSale] = useState(false)
+  // El saldo de antes se fija al abrir: al tocar, la cuenta corre a la vista.
+  const [antes] = useState(paso.tipo === 'pagas' ? efectivo + paso.monto : efectivo)
   const raiz = useRef<HTMLElement>(null)
   const hecho = useRef(false)
   const seguir = () => {
     if (hecho.current) return
     hecho.current = true
-    if (paso.tipo === 'cobras') { sonar('moneda'); vibrar(30) }
+    if (paso.tipo !== 'carta') { sonar('moneda'); vibrar(30); alMover() }
     setSale(true)
-    setTimeout(alSeguir, paso.tipo === 'carta' ? 200 : 420)
+    setTimeout(alSeguir, paso.tipo === 'carta' ? 200 : ajustes.value.movimiento ? 420 : 860)
   }
   useEffect(() => {
     if (paso.tipo === 'cobras') { vibrar(40); setTimeout(() => vibrar(40), 140) }
@@ -53,7 +57,7 @@ export function VerPaso({ paso, asientos, efectivo, alSeguir }: { paso: Paso; as
   if (paso.tipo === 'carta') {
     return (
       <section ref={raiz} tabIndex={-1} class={`paso paso-carta${sale ? ' sale' : ''}`} role="dialog" aria-modal="true" aria-label={tarjetas.get(paso.tarjeta)?.texto} onClick={seguir}>
-        <div class="mazo-giro"><span class="cara"><CartaMazo id={paso.tarjeta} /></span><span class="cara dorso" aria-hidden="true"><DorsoMazo mazo={paso.mazo} /></span></div>
+        <div class="mazo-giro"><span class="cara"><CartaMazo id={paso.tarjeta} /></span><span class="cara cara-atras" aria-hidden="true"><DorsoMazo mazo={paso.mazo} /></span></div>
         <button type="button" class="boton accion">Entendido</button>
       </section>
     )
@@ -68,7 +72,7 @@ export function VerPaso({ paso, asientos, efectivo, alSeguir }: { paso: Paso; as
       <strong>{soles(paso.monto)}</strong>
       <div class="paso-billetes" aria-hidden="true">{piezas(paso.monto).map((v, i) => <span key={i} style={{ '--i': i }}><Pieza v={v} /></span>)}</div>
       <footer>
-        <p>Tu dinero<s>{soles(cobras ? efectivo : efectivo + paso.monto)}</s><b>{soles(cobras ? efectivo + paso.monto : efectivo)}</b></p>
+        <p>Tu dinero<b><Contador valor={sale ? antes + (cobras ? paso.monto : -paso.monto) : antes} /></b></p>
         <button type="button" class="boton con-monto dinero" onClick={seguir}><Icono nombre="monedas" /><span>{cobras ? 'Cobrar' : 'Pagar'}</span><span class="etiqueta">{soles(paso.monto)}</span></button>
       </footer>
     </section>

@@ -44,7 +44,7 @@ export function avisoDe(ev: Evento, yo: string, nombre: (id: string) => string):
     case 'propiedad': {
       if (!ev.a) return null
       const nombreCasilla = casillas[ev.casilla]?.nombre ?? ''
-      return { id, texto: `${quien(ev.a)} ${ev.a === yo ? 'compraste' : 'compró'} ${nombreCasilla}`, tono: ev.a === yo ? 'bien' : 'neutro' }
+      return { id, texto: ev.a === yo ? `Compraste ${nombreCasilla}` : `${nombre(ev.a)} compró ${nombreCasilla}`, tono: ev.a === yo ? 'bien' : 'neutro' }
     }
     case 'puja':
       return { id, texto: `${quien(ev.jugador)} puja ${soles(ev.monto)}`, tono: 'neutro', deFondo: true }

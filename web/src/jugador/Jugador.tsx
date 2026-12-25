@@ -12,6 +12,7 @@ import { Ajustes } from './Ajustes.tsx'
 import { Archivador } from './Archivador.tsx'
 import { avisoDe, type Aviso } from './avisos.ts'
 import { Cabecera } from './Cabecera.tsx'
+import { ARCHIVAR, Archivar } from './Archivar.tsx'
 import { armando, ArmarTrato, BORRADOR, Cambiar, type Borrador } from './Cambiar.tsx'
 import { CartaAbierta } from './CartaAbierta.tsx'
 import { Billetera } from './Dinero.tsx'
@@ -139,6 +140,7 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
   const [pasos, setPasos] = useState<Paso[]>([])
   const [delta, setDelta] = useState<{ id: number; monto: number } | null>(null)
   const [nuevas, setNuevas] = useState<number[]>([])
+  const [movido, setMovido] = useState(0)
   const reloj = useRef<ReturnType<typeof setTimeout>>(undefined)
 
   const ancho = useAncho()
@@ -168,7 +170,7 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
       setNuevas(cartas)
       setPestana('cartas')
       sonar('billete')
-      setTimeout(() => setNuevas([]), 1800)
+      setTimeout(() => setNuevas([]), ARCHIVAR + 300)
     }
     for (const ev of eventos) {
       const sonido = SONIDO_DE[ev.tipo]
@@ -179,7 +181,7 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
         const id = Date.now() + Math.random()
         setDelta({ id, monto })
         // Lo que hago yo mismo sobre una carta se ve ahí: un cartel encima estorbaría para seguir tocando.
-        if (DE_LA_CARTA.has(ev.motivo)) { sonar('moneda'); continue }
+        if (DE_LA_CARTA.has(ev.motivo) || (ev.motivo === 'compra' && cartas.length)) { sonar('moneda'); continue }
         // El alquiler ya tiene su propia pantalla con billetes.
         if (!entran.some(p => p.tipo !== 'carta' && p.monto === ev.monto)) {
           sonar('moneda')
@@ -191,7 +193,8 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
       const a = avisoDe(ev, yo, nombre)
       if (a) {
         setRecientes(prev => [...prev, a].slice(-8))
-        avisar(a)
+        // La carta que se guarda sola ya lo cuenta.
+        if (!(ev.tipo === 'propiedad' && ev.a === yo)) avisar(a)
       }
     }
   }), [mesa, yo])
@@ -213,10 +216,10 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
   const tratando = pestana === 'cambiar' && !escenaAbierta && armando(borrador, opciones)
   const paso = pasos[0]
   // El dinero de un cobro que todavía no se vio entra en la cuenta cuando se toca «Cobrar».
-  const visto = (jugador?.efectivo ?? 0) - pasos.reduce((s, p) => s + (p.tipo === 'cobras' ? p.monto : 0), 0)
+  const visto = (jugador?.efectivo ?? 0) - pasos.reduce((s, p) => s + (p.tipo === 'cobras' && p.id !== movido ? p.monto : 0), 0)
   const quien = esperando.find(id => id !== yo) ?? vista.jugadores[vista.turno]?.id ?? yo
   const miTurno = esperando.includes(yo)
-  const estado = !jugador?.activo ? 'Fuera de la partida' : miTurno ? 'Es tu turno' : jugador.comisaria !== null ? 'En la Comisaría' : 'Esperas tu turno'
+  const estado = f.tipo === 'fin' ? 'Partida terminada' : !jugador?.activo ? 'Fuera de la partida' : miTurno ? 'Es tu turno' : jugador.comisaria !== null ? 'En la Comisaría' : 'Esperas tu turno'
   const avisoVisto = paso || (escenaAbierta && aviso?.deFondo) ? null : aviso
   const tapado = escenaAbierta || !!paso || !!carta || !!obra || tratando || capa !== null
 
@@ -255,7 +258,8 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
       {capa === 'billetera' && <Billetera efectivo={visto} alCerrar={() => setCapa(null)} />}
       {capa === 'ajustes' && <Ajustes mesa={mesa} asiento={asiento} pin={mesa.pin.value} asientos={info.asientos} onCerrar={() => setCapa(null)} />}
       {carta && <CartaAbierta {...carta} vista={vista} opciones={opciones} yo={yo} asientos={info.asientos} ocupado={enviando} jugar={jugar} cambiar={id => setCarta({ ...carta, id })} alCerrar={() => setCarta(null)} />}
-      {paso && <VerPaso key={paso.id} paso={paso} asientos={info.asientos} efectivo={visto} alSeguir={() => setPasos(prev => prev.slice(1))} />}
+      {paso && <VerPaso key={paso.id} paso={paso} asientos={info.asientos} efectivo={visto} alMover={() => setMovido(paso.id)} alSeguir={() => setPasos(prev => prev.slice(1))} />}
+      {nuevas[0] !== undefined && !paso && <Archivar key={nuevas[0]} id={nuevas[0]} />}
       <Vuelos items={vuelos} />
       <p class={`aviso${avisoVisto ? ` ${avisoVisto.tono}` : ' nada'}${escenaAbierta || tratando || obra ? ' en-alto' : ''}`} role="status" aria-live="polite">{avisoVisto?.texto}</p>
       {info.pausada && <div class="pausa" role="alert"><Anfitrion pose="piensa" quien="ella" /><h2>Partida en pausa</h2><p>Sigue cuando la reanuden en la pantalla grande.</p></div>}
@@ -267,11 +271,11 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
     const vuelve = vigente && !escenaAbierta && nuevas.length === 0 ? textoEscena(vista, yo) : null
     if (vuelve) return <button class="boton accion principal" type="button" onClick={() => { setBorrador(BORRADOR); setCerrada(null) }}><Icono nombre={vuelve.icono} tam={28} />{vuelve.texto}<Reloj mesa={mesa} /></button>
     if (animando === null && opcion(opciones, 'terminarTurno')) return <button class="boton accion principal" type="button" disabled={enviando} onClick={() => jugar({ tipo: 'terminarTurno' })}>Terminar mi turno<Reloj mesa={mesa} /></button>
-    const faltan = jugador?.activo ? turnosHasta(vista, yo) : 0
+    const faltan = jugador?.activo && !miTurno && f.tipo !== 'fin' ? turnosHasta(vista, yo) : 0
     return (
       <p class="espera" role="status">
-        <Disco a={info.asientos.find(a => a.id === (animando ?? quien))} tam={40} />
-        <span><b>{animando !== null ? 'Mira el tablero' : miTurno ? 'Te toca decidir' : `${nombreDe(vista, quien, yo)} ${haciendo(f, vista)}`}</b>{faltan > 0 && <small>{faltan === 1 ? 'Vas después' : `Faltan ${faltan} turnos para el tuyo`}</small>}</span>
+        <Disco a={info.asientos.find(a => a.id === (animando ?? (miTurno ? yo : quien)))} tam={40} />
+        <span><b>{animando !== null ? 'Mira el tablero' : f.tipo === 'fin' ? 'La partida terminó' : miTurno ? 'Te toca decidir' : `${nombreDe(vista, quien, yo)} ${haciendo(f, vista)}`}</b>{faltan > 0 && <small>{faltan === 1 ? 'Vas después' : `Faltan ${faltan} turnos para el tuyo`}</small>}</span>
       </p>
     )
   }
