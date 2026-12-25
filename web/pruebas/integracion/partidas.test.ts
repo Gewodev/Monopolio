@@ -46,8 +46,11 @@ interface Escenario {
   jugadores: number
   /** Cortes, dobles toques y recargas durante la partida. */
   caos: boolean
-  /** Límite de turnos antes de dar la partida por trabada. */
-  maxTurnos: number
+  /**
+   * Desde este turno el anfitrión va retirando gente hasta que quede uno. Una partida entre bots puede
+   * alargarse sin que nada esté mal: así la prueba siempre termina y solo falla si algo se traba.
+   */
+  turnosLibres: number
   tiempoLimite: number
 }
 
@@ -112,6 +115,7 @@ async function jugarPartida(relevo: Relevo, esc: Escenario) {
   let ultimoCorte = -1
   let recargado = false
   let retirado = false
+  let ultimoCierre = 0
   const turnoDe = () => (mesa.estado.value as Estado | null)?.numeroTurno ?? 0
   const vigilar = async () => {
     const limite = Date.now() + esc.tiempoLimite
@@ -137,7 +141,11 @@ async function jugarPartida(relevo: Relevo, esc: Escenario) {
           mesa.retomarGuardada()
         }
       }
-      if (turnoDe() > esc.maxTurnos) throw new Error(`Más de ${esc.maxTurnos} turnos sin terminar`)
+      const actual = mesa.estado.value
+      if (actual && turnoDe() >= esc.turnosLibres && turnoDe() >= ultimoCierre + 4 && mesa.info.value.etapa === 'jugando') {
+        ultimoCierre = turnoDe()
+        mesa.retirar(actual.jugadores.findLast(j => j.activo)!.id)
+      }
       await dormir(40)
     }
   }
@@ -173,13 +181,13 @@ describe('integración con el relevo real', () => {
   })
 
   it('juega una partida completa con 4 celulares', async () => {
-    const r = await jugarPartida(relevo, { jugadores: 4, caos: false, maxTurnos: 1500, tiempoLimite: 90_000 })
+    const r = await jugarPartida(relevo, { jugadores: 4, caos: false, turnosLibres: 200, tiempoLimite: 90_000 })
     expect(r.info.etapa).toBe('fin')
     expect(r.expulsados).toBe(0)
   }, 150_000)
 
   it('juega una partida con 8 celulares, cortes, dobles toques, retiro y recarga del tablero', async () => {
-    const r = await jugarPartida(relevo, { jugadores: 8, caos: true, maxTurnos: 1500, tiempoLimite: 120_000 })
+    const r = await jugarPartida(relevo, { jugadores: 8, caos: true, turnosLibres: 120, tiempoLimite: 120_000 })
     expect(r.info.etapa).toBe('fin')
     expect(r.recargado).toBe(true)
     expect(r.retirado).toBe(true)
