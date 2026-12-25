@@ -6,7 +6,7 @@ import { casillas, type Estado, type Evento } from '@soles/motor'
 import { colorDe } from '../../comun/catalogo.ts'
 import type { Animador, Asiento, Gesto } from '../../comun/contrato.ts'
 import { animarEventos } from './animaciones.ts'
-import type { Anuncio, Trozo } from './anuncios.ts'
+import { ultimaLlegada, type Anuncio, type Trozo } from './anuncios.ts'
 import { crearEntorno } from './entorno.ts'
 import { ponerEstado } from './estado.ts'
 import { exponer, poseCompra, tomaCompra, tomaDeFase, tomaGeneral } from './camara.ts'
@@ -69,8 +69,12 @@ const CALIDADES = {
   alta: { pixel: 2, sombra: 2048 },
   media: { pixel: 1.5, sombra: 1024 },
   baja: { pixel: 1, sombra: 512 },
+  minima: { pixel: 0.75, sombra: 0 },
 } as const
 type Nivel = keyof typeof CALIDADES
+const NIVELES: Nivel[] = ['alta', 'media', 'baja', 'minima']
+/** Un equipo modesto arranca con menos detalle: así no se traba en los primeros segundos, mientras se mide. */
+const modesto = (): boolean => ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 4 || (navigator.hardwareConcurrency || 8) <= 4
 /** Fuerza de la lámpara, del relleno y de los reflejos con la mesa a plena luz. */
 const LUZ = { sol: 2.85, relleno: 0.62, entorno: 0.7 }
 const LAMPARA = new Color('#ffe9cb'), AZUL = new Color('#3f6bff'), ROJA = new Color('#ff3b3b')
@@ -82,6 +86,8 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
   renderer.toneMappingExposure = 0.95
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = PCFShadowMap
+  // Las sombras solo se rehacen cuando algo se mueve sobre la mesa; mover la cámara no las cambia
+  renderer.shadowMap.autoUpdate = false
   renderer.domElement.style.display = 'block'
   renderer.domElement.style.width = '100%'
   renderer.domElement.style.height = '100%'
@@ -133,7 +139,7 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
   let pendiente: { estado: Estado; asientos: Asiento[] } | null = null
   let sucio = true
   let autoCalidad = op.calidad === undefined || op.calidad === 'auto'
-  let nivel: Nivel = autoCalidad ? 'alta' : (op.calidad as Nivel)
+  let nivel: Nivel = autoCalidad ? (modesto() ? 'media' : 'alta') : (op.calidad as Nivel)
   let tamano = { w: 1, h: 1 }
   let thetaObj: number = VISTAS.inclinada
   let theta: number = VISTAS.inclinada
@@ -195,13 +201,16 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
     return hi
   }
 
+  /** Con la pantalla parada se mira más desde arriba: el tablero sale más alto y llena mejor. */
+  const inclinacion = (): number => (camara.aspect < 1 ? Math.min(thetaObj, 0.2) : thetaObj)
+
   /** Distancia que llena la pantalla con el tablero y desplazamiento vertical que lo centra. */
   function encuadrar(): void {
-    const clave = `${thetaObj.toFixed(4)}|${camara.aspect.toFixed(3)}`
+    const clave = `${inclinacion().toFixed(4)}|${camara.aspect.toFixed(3)}`
     if (clave === claveEncuadre) return
     claveEncuadre = clave
-    distancia = distanciaAjuste(thetaObj)
-    const r = proyeccion(thetaObj, distancia)
+    distancia = distanciaAjuste(inclinacion())
+    const r = proyeccion(inclinacion(), distancia)
     centroY = (r.minY + r.maxY) / 2
   }
 
@@ -218,7 +227,8 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
     nivel = n
     const c = CALIDADES[n]
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, c.pixel))
-    if (sol.shadow.mapSize.x !== c.sombra) {
+    sol.castShadow = c.sombra > 0
+    if (c.sombra && sol.shadow.mapSize.x !== c.sombra) {
       sol.shadow.mapSize.set(c.sombra, c.sombra)
       sol.shadow.map?.dispose()
       sol.shadow.map = null
@@ -237,8 +247,9 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
     medido = 0
     muestras.length = 0
     // Un nivel que no aguantó no se vuelve a probar: subir y bajar a cada rato se nota más que verse un poco menos fino
-    if (media > 34 && nivel !== 'baja') { techo = nivel === 'alta' && media < 70 ? 'media' : 'baja'; aplicarCalidad(techo) }
-    else if (media < 18 && nivel !== techo) aplicarCalidad(nivel === 'baja' ? 'media' : 'alta')
+    const i = NIVELES.indexOf(nivel)
+    if (media > 34 && i < 3) { techo = NIVELES[Math.min(3, i + (media < 70 ? 1 : 2))]!; aplicarCalidad(techo) }
+    else if (media < 18 && nivel !== techo) aplicarCalidad(NIVELES[i - 1]!)
   }
 
   const ro = new ResizeObserver(() => aplicarTamano())
@@ -272,7 +283,7 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
     const antes = camara.position.clone()
     mirar.lerp(objetivo, k)
     zoom = lerp(zoom, t.zoom, k)
-    theta = lerp(theta, t.theta ?? thetaObj, k)
+    theta = lerp(theta, t.theta ?? inclinacion(), k)
     phi = lerp(phi, t.phi, k)
     dx = lerp(dx, t.dx, k)
     dy = lerp(dy, t.dy, k)
@@ -316,12 +327,10 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
     if (!activo) {
       if ((!m.anillo.visible && !m.expuesta) || ahora - ultimoRender < 33) return
     }
-    const t0 = performance.now()
+    if (tiempo.activas || sucio || m.confeti.viva || m.polvo.viva || exhibidos || (m.expuesta && mirarMovido)) renderer.shadowMap.needsUpdate = true
     renderer.render(scene, camara)
-    const coste = performance.now() - t0
     const r = renderer.info.render
     info = { drawCalls: r.calls, triangulos: r.triangles, geometrias: renderer.info.memory.geometries, texturas: renderer.info.memory.textures }
-    void coste
     if (ultimoRender > 0) {
       tramos.push(ahora - ultimoRender)
       if (tramos.length > 60) tramos.shift()
@@ -428,7 +437,13 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
   }
 
   let cola: Promise<void> = Promise.resolve()
-  const listo = construirMundo(renderer, tiempo, sonido, nivel === 'baja').then(m => {
+  /** Jugadas en fila, contando la que se ve. */
+  let enFila = 0
+  /** La jugada que se ve ya mostró dónde cayó la ficha: lo que queda se puede apurar. */
+  let llego = false
+  /** Si alguien ya hizo la jugada siguiente, billetes y cartas terminan rápido; los dados y el recorrido, nunca. */
+  const apurar = (): void => { if (enFila > 1 && llego) tiempo.apuro = Math.max(tiempo.apuro, 2.2) }
+  const listo = construirMundo(renderer, tiempo, sonido, nivel === 'baja' || modesto()).then(m => {
     if (destruida) {
       m.destruir()
       return
@@ -438,6 +453,7 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
     m.parada = () => camara.aspect < 1
     m.cuadrada = () => camara.aspect >= 1 && camara.aspect <= 1.5
     m.alFrente = si => alFrente(si)
+    m.alRepintar = () => { sucio = true }
     m.acercar = si => alAcercar(si)
     m.pagado = (id, cambio) => alPagar(id, cambio)
     m.anunciar = a => anunciar(a)
@@ -478,14 +494,16 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
       ponerEstado(mundo, estado, asientos)
       sucio = true
     },
-    animar(eventos: Evento[], despues: Estado, asientos: Asiento[]) {
+    animar(eventos: Evento[], despues: Estado, asientos: Asiento[], alLlegar?: () => void) {
       const correr = async () => {
         await listo.catch(() => undefined)
         if (!mundo || destruida) return
         soltarTocada()
         ultimoEstado = despues
+        llego = ultimaLlegada(eventos) < 0
+        apurar()
         try {
-          await animarEventos(mundo, eventos, despues, asientos)
+          await animarEventos(mundo, eventos, despues, asientos, () => { llego = true; apurar(); alLlegar?.() })
         } catch (err) {
           console.error('[escena] animación', err)
           anunciar(null)
@@ -495,7 +513,9 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
         alAcercar(false)
         sucio = true
       }
-      cola = cola.then(correr, correr)
+      enFila++
+      apurar()
+      cola = cola.then(correr, correr).finally(() => { enFila--; llego = false })
       return cola
     },
     gesto(jugador, g) {

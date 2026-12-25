@@ -63,7 +63,7 @@ export default function Tablero() {
     const ajustar = () => {
       const k = innerWidth / innerHeight
       if (enSala) escena.reservar(0.93, 0.98)
-      else if (k < 1) escena.reservar(0.72, 0.97, 0.1)
+      else if (k < 1) escena.reservar(0.64, 0.97, k > 0.65 ? 0.125 : 0.1)
       else if (k <= 1.5) escena.reservar(0.62, 0.98, 0.055)
       // A los lados van los marcadores: 24 px libres hasta el tablero
       else { const lado = document.querySelector<HTMLElement>('.placas')?.offsetWidth ?? innerWidth * 0.185; escena.reservar(0.82, (m.info.value.asientos.length > 4 ? 1.01 : 1.06) - (2 * (lado + Math.min(48, innerWidth * 0.024) + 24)) / innerWidth, 0.045) }

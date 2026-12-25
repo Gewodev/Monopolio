@@ -60,3 +60,11 @@ export function relatar(ev: Evento): Trozo[] | null {
     default: return null
   }
 }
+
+/** En qué terreno cayó y de quién es. */
+export const relatarLlegada = (jugador: string, casilla: number, dueno: string, hipotecada: boolean): Trozo[] => dueno === jugador
+  ? [{ jugador }, ` cayó en su terreno: ${nombreDe(casilla)}`]
+  : [{ jugador }, ` cayó en ${nombreDe(casilla)}, de `, { jugador: dueno }, hipotecada ? ': hipotecado, no cobra' : '']
+
+/** Índice del último evento que mueve a alguien o le da una carta; -1 si no hay ninguno. */
+export const ultimaLlegada = (eventos: Evento[]): number => eventos.findLastIndex(e => e.tipo === 'dados' || e.tipo === 'mover' || e.tipo === 'tarjeta' || e.tipo === 'entraComisaria')

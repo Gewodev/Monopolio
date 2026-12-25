@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { casillas, cima, esperandoA, MAX_INTENTOS_COMISARIA, patrimonio, propiedadesDe, type Estado, type Jugador } from '@soles/motor'
 import { colorDe, soles } from '../comun/catalogo.ts'
 import type { Asiento, MesaTablero } from '../comun/contrato.ts'
-import { Icono } from '../comun/Icono.tsx'
 import { Casa, Hotel } from '../comun/Obra.tsx'
 import { Retrato } from '../comun/Retrato.tsx'
+import { SERIES } from '../jugador/util.ts'
 
 /** Número que rueda hasta su nuevo valor. */
 export function Monto({ valor }: { valor: number }) {
@@ -94,7 +94,12 @@ export function Placas({ mesa, estado }: { mesa: MesaTablero; estado: Estado }) 
                   <span class="placa-frase">{frase.texto}</span>
                 </div>
                 <div class="placa-bienes" aria-label={`${suyas} propiedades, ${obras.casas} casas y ${obras.hoteles} hoteles; patrimonio ${soles(patrimonio(e, j.id))}`}>
-                  <span><Icono nombre="cartas" tam={18} />{suyas}</span>
+                  {/* Solo los grupos donde tiene algo: una carta por propiedad suya y un hueco por cada una que le falta */}
+                  <span class="placa-series">
+                    {suyas ? SERIES.filter(s => s.ids.some(id => e.titulos[id]?.dueno === j.id)).map(s => (
+                      <i key={s.clave} style={{ '--g': s.color }}>{s.ids.map(id => <b key={id} class={e.titulos[id]?.dueno === j.id ? 'suya' : ''} />)}</i>
+                    )) : null}
+                  </span>
                   <span><Casa alto={15} />{obras.casas}</span>
                   <span><Hotel alto={15} />{obras.hoteles}</span>
                 </div>

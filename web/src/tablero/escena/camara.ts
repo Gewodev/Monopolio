@@ -1,7 +1,7 @@
 import { cima, type Estado, type FaseSubasta } from '@soles/motor'
 import { Vector3 } from 'three'
 import { crearDiptico, DIPTICO, type Pose } from './cartas.ts'
-import { ubicar, Y_MAPA, type Mundo, type Toma } from './mundo.ts'
+import { mira, ubicar, Y_MAPA, type Mundo, type Toma } from './mundo.ts'
 
 const VUELTA = Math.PI * 2
 /** El mismo ángulo, pero en la vuelta más cercana a la actual: la cámara nunca gira de más. */
@@ -19,7 +19,9 @@ export function tomaCasilla(m: Mundo, casilla: number, t: Partial<Toma> = {}): v
   const u = ubicar(casilla)
   // Cuanto más abierta la toma, más se corre hacia el centro: se ve tablero y no mesa vacía, sobre todo en las esquinas
   const hacia = 1 - Math.min(0.42, Math.max(0, (t.zoom ?? 0.36) - 0.3) * (casilla % 9 === 0 ? 1.7 : 0.9))
-  tomar(m, { punto: new Vector3(u.x * hacia, 0.35, u.z * hacia), zoom: 0.36, theta: 0.86, phi: cercano(u.theta, m.toma.phi), rapidez: 300, ...t })
+  tomar(m, { punto: new Vector3(u.x * hacia, 0.35, u.z * hacia), zoom: 0.36, theta: 0.86, phi: cercano(mira(casilla), m.toma.phi), rapidez: 300, ...t })
+  // Vista desde el frente, tras la fila del fondo solo hay mesa: se mira más desde arriba
+  if (Math.floor(casilla / 9) === 2 && m.toma.theta !== null) m.toma.theta -= 0.2
 }
 
 // ───────────── Remate: quien va ganando se para en la tarima y los demás lo rodean
