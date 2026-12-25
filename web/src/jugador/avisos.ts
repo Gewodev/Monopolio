@@ -47,11 +47,11 @@ export function avisoDe(ev: Evento, yo: string, nombre: (id: string) => string):
       return { id, texto: ev.a === yo ? `Compraste ${nombreCasilla}` : `${nombre(ev.a)} compró ${nombreCasilla}`, tono: ev.a === yo ? 'bien' : 'neutro' }
     }
     case 'puja':
-      return { id, texto: `${quien(ev.jugador)} puja ${soles(ev.monto)}`, tono: 'neutro', deFondo: true }
+      return { id, texto: `${ev.jugador === yo ? 'Ofreces' : `${quien(ev.jugador)} ofrece`} ${soles(ev.monto)}`, tono: 'neutro', deFondo: true }
     case 'seRetira':
-      return { id, texto: `${quien(ev.jugador)} se retiró de la subasta`, tono: 'neutro', deFondo: true }
+      return { id, texto: `${ev.jugador === yo ? 'Te retiraste' : `${quien(ev.jugador)} se retiró`} de la subasta`, tono: 'neutro', deFondo: true }
     case 'subastaCierra':
-      return { id, texto: ev.ganador ? `${quien(ev.ganador)} se llevó la subasta por ${soles(ev.monto)}` : 'Nadie compró en la subasta', tono: 'neutro' }
+      return { id, texto: ev.ganador ? `${ev.ganador === yo ? 'Te llevaste' : `${quien(ev.ganador)} se llevó`} la subasta por ${soles(ev.monto)}` : 'Nadie compró en la subasta', tono: 'neutro' }
     case 'tarjeta': {
       const t = tarjetas.get(ev.tarjeta)
       return t ? { id, texto: t.texto, tono: 'neutro' } : null
