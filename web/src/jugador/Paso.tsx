@@ -67,7 +67,7 @@ export function VerPaso({ paso, asientos, yo, efectivo, alMover, alSeguir }: { p
       {a && <p class="paso-dueno">{cobras ? 'Es tuyo: te paga' : `Es de ${nombre}: le pagas`}</p>}
       <strong>{soles(paso.monto)}</strong>
       <p>{paso.motivo}{paso.nivel > 0 && casillas[paso.casilla]?.tipo === 'predio' && <Obras nivel={paso.nivel} />}</p>
-      <div class="paso-billetes" aria-hidden="true">{piezas(paso.monto).map((v, i) => <span key={i} style={{ '--i': i }}><Pieza v={v} /></span>)}</div>
+      <div class="paso-billetes" aria-hidden="true">{piezas(paso.monto).map((v, i) => <span key={i} class={v < 10 ? 'suelta' : ''} style={{ '--i': i }}><Pieza v={v} /></span>)}</div>
       <footer>
         <p>{paso.tipo === 'debes' ? 'Solo tienes' : 'Tu dinero'}<b><Contador valor={sale && mueve ? antes + (cobras ? paso.monto : -paso.monto) : antes} /></b></p>
         <button type="button" class="boton con-monto dinero sigue-solo" style={{ '--espera': `${ESPERA}ms` }}><Icono nombre="monedas" /><span>{VERBO[paso.tipo]}</span><span class="etiqueta">{soles(paso.monto)}</span></button>

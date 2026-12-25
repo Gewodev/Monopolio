@@ -201,7 +201,7 @@ export function crearMesaDemo(escenario: string): MesaCelular {
   if (!enSala && sel !== 'espera') jugarLosDemas()
   // Eventos sueltos para ver las pantallas de cobro, pago y carta sin esperar a que salgan en la partida.
   const fingido: Evento[] = sel === 'cobro' ? [{ tipo: 'dinero', de: 'rosa', a: 'yo', monto: 250, motivo: 'alquiler' }]
-    : sel === 'pago' ? [{ tipo: 'dinero', de: 'yo', a: 'rosa', monto: 60, motivo: 'alquiler' }]
+    : sel === 'pago' ? [{ tipo: 'dinero', de: 'yo', a: 'rosa', monto: 28, motivo: 'alquiler' }]
     : sel === 'propio' ? [{ tipo: 'mover', jugador: 'yo', desde: 4, hasta: idCasillas[5]!, pasos: 7 }]
     : sel === 'peaje' ? [{ tipo: 'dinero', de: 'yo', a: 'banco', monto: 80, motivo: 'pago' }]
     : sel === 'debes' ? [{ tipo: 'deuda', deudor: 'yo', partes: [{ a: 'rosa', monto: 180 }], motivo: 'alquiler' }]
