@@ -18,6 +18,7 @@ import { ARCHIVAR, Archivar } from './Archivar.tsx'
 import { BORRADOR, borradorVigente, type Borrador } from './borrador.ts'
 import { armando, ArmarTrato, Cambiar } from './Cambiar.tsx'
 import { CartaAbierta } from './CartaAbierta.tsx'
+import { cierreDe, VerCierre, type Cierre } from './Cierres.tsx'
 import { Billetera } from './Dinero.tsx'
 import { Entrada, CodigoSala } from './Entrada.tsx'
 import { Construir, EscenaDe, textoEscena } from './Escenas.tsx'
@@ -33,6 +34,7 @@ import { claveEscena, contar, haciendo, nombreDe, opcion, turnosHasta, type Pest
 import { Vuelos, type Vuelo } from './Vuelos.tsx'
 import './jugador.css'
 import './escenas.css'
+import './negocios.css'
 
 vigilarFotos()
 iniciarSonido('celular')
@@ -145,6 +147,7 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
   const [recientes, setRecientes] = useState<Aviso[]>([])
   const [vuelos, setVuelos] = useState<Vuelo[]>([])
   const [pasos, setPasos] = useState<Paso[]>([])
+  const [cierres, setCierres] = useState<Cierre[]>([])
   const [delta, setDelta] = useState<{ id: number; monto: number } | null>(null)
   const [nuevas, setNuevas] = useState<number[]>([])
   const [movido, setMovido] = useState(0)
@@ -197,11 +200,15 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
           else volar({ id, monto })
         }
       }
+      // Una contraoferta cierra el trato anterior, pero nadie lo rechazó: la negociación sigue.
+      if (ev.tipo === 'tratoCerrado' && ev.como !== 'aceptado' && eventos.some(x => x.tipo === 'tratoPropuesto')) continue
+      const cierre = cierreDe(ev, v, yo)
+      if (cierre) setCierres(prev => [...prev, cierre].slice(-3))
       const a = avisoDe(ev, yo, nombre)
       if (a) {
         setRecientes(prev => [...prev, a].slice(-8))
-        // La carta que se guarda sola ya lo cuenta.
-        if (!(ev.tipo === 'propiedad' && ev.a === yo)) avisar(a)
+        // La carta que se guarda sola, o el cartel de cierre, ya lo cuentan.
+        if (!cierre && !(ev.tipo === 'propiedad' && ev.a === yo)) avisar(a)
       }
     }
   }), [mesa, yo])
@@ -225,6 +232,8 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
   // Lo que toca decidir (la última casa sale a subasta mientras construyes, por ejemplo) no puede quedar debajo de otra pantalla.
   const urgente = escenaAbierta && f.tipo !== 'tirar' ? clave : null
   useEffect(() => { if (urgente) { setObra(null); setCarta(null); setCapa(null) } }, [urgente])
+  // Una deuda se pudo dejar a un lado para proponer un trato: al resolverse, vuelve a la vista.
+  useEffect(() => { if (f.tipo === 'trato') setCerrada(null) }, [f.tipo])
   // Lo que se estaba armando queda guardado, pero no vuelve a saltar solo después de los dados.
   const alFrente = escenaAbierta ? clave : null
   useEffect(() => { if (alFrente) setBorrador(b => (b.abierto && b.contra === null ? { ...b, abierto: false } : b)) }, [alFrente])
@@ -269,7 +278,7 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
       </div>
 
       {ancho && <aside class="lado" aria-label="Tablero"><Mapa vista={vista} yo={yo} asientos={info.asientos} recientes={recientes} abrir={abrir} /></aside>}
-      {escenaAbierta && <EscenaDe key={clave} mesa={mesa} vista={vista} opciones={opciones} yo={yo} asientos={info.asientos} jugar={jugar} abrir={abrir} alVolver={() => setCerrada(clave)}
+      {escenaAbierta && <EscenaDe key={clave} mesa={mesa} vista={vista} opciones={opciones} yo={yo} asientos={info.asientos} jugar={jugar} abrir={abrir} alVolver={() => setCerrada(clave)} alTratar={() => { setCerrada(clave); setPestana('cambiar') }}
         contraofertar={id => {
           if (f.tipo !== 'trato') return
           setBorrador({ con: f.de, doy: f.recibo, recibo: f.doy, contra: id, abierto: true })
@@ -284,6 +293,7 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
       {primero?.tipo === 'llega' && <Llegada key={primero.id} paso={primero} asientos={info.asientos} yo={yo} alSeguir={seguirPaso} />}
       {nuevas[0] !== undefined && !paso && <Archivar key={nuevas[0]} id={nuevas[0]} />}
       <Vuelos items={vuelos} />
+      {cierres[0] && !paso && <VerCierre key={cierres[0].id} cierre={cierres[0]} asientos={info.asientos} alTerminar={() => setCierres(prev => prev.slice(1))} />}
       <p class={`aviso${avisoVisto ? ` ${avisoVisto.tono}` : ' nada'}${escenaAbierta || tratando || obra ? ' en-alto' : ''}`} role="status" aria-live="polite">{avisoVisto?.texto}</p>
       {info.pausada && <div class="pausa" role="alert"><Anfitrion pose="piensa" quien="ella" /><h2>Partida en pausa</h2><p>Sigue cuando la reanuden en la pantalla grande.</p></div>}
     </main>
