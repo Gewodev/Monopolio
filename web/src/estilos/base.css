@@ -23,7 +23,7 @@ img, svg, canvas { display: block; }
 .boton {
   --cara: var(--noche-3); --baja: #251e38; --letra-b: var(--claro);
   position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 10px;
-  min-height: 56px; padding: 7px var(--e5) 12px; border: 0; border-radius: var(--r-m); box-shadow: inset 0 -5px 0 var(--baja), inset 0 2px 0 rgb(255 255 255 / .2); background: linear-gradient(rgb(255 255 255 / .1), transparent 55%) var(--cara); color: var(--letra-b);
+  min-height: 56px; padding: 7px var(--e5) 12px; border: 0; border-radius: var(--r-m); box-shadow: inset 0 -5px 0 var(--baja); background: var(--cara); color: var(--letra-b);
   font: 800 var(--t-m)/1.15 var(--texto); text-decoration: none; text-align: center; text-wrap: balance;
   transition: transform var(--rapido) var(--salir), background-color var(--rapido);
 }

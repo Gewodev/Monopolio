@@ -49,6 +49,8 @@ interface Props {
   asiento: Asiento | undefined
   nombre: string
   estado: string
+  /** Tengo algo que hacer ahora. */
+  toca: boolean
   efectivo: number
   cuenta: { terrenos: number; casas: number; hoteles: number; salvos: number }
   delta: { id: number; monto: number } | null
@@ -64,12 +66,12 @@ function asomados(total: number): number[] {
 }
 
 /** Panel del jugador: su color, su ficha, su dinero con los billetes asomando y lo que ha reunido. */
-export function Cabecera({ asiento, nombre, estado, efectivo, cuenta, delta, onAjustes, onBilletera }: Props) {
+export function Cabecera({ asiento, nombre, estado, toca, efectivo, cuenta, delta, onAjustes, onBilletera }: Props) {
   return (
     <header class="cabecera" style={tono(asiento)}>
       <div class="cabecera-quien">
         <Disco a={asiento} tam={52} />
-        <div><p class="nombre">{nombre}</p><p class="cabecera-estado">{estado}</p></div>
+        <div><p class="nombre">{nombre}</p><p class={toca ? 'chip-turno' : 'cabecera-estado'}>{estado}</p></div>
         <button class="redondo" type="button" aria-label="Ajustes y perfil" onClick={onAjustes}><Icono nombre="ajustes" /></button>
       </div>
       <button type="button" class="cabecera-dinero" aria-label={`Tu dinero: ${soles(efectivo)}. Abrir la billetera`} onClick={onBilletera}>

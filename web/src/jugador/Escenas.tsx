@@ -8,11 +8,12 @@ import type { Asiento, Gesto, MesaCelular } from '../comun/contrato.ts'
 import { soles } from '../comun/catalogo.ts'
 import { vibrar } from '../comun/sonido.ts'
 import { diferido } from '../comun/diferido.tsx'
+import { Camino } from './Camino.tsx'
 import { empuje } from './empuje.ts'
 import { Icono } from './iconos.tsx'
 import { recordarOrigen } from './Archivar.tsx'
 import { MiniTablero } from './Llegada.tsx'
-import { Boton, Disco, Escena, foto, FotoLugar, Obras, TituloVolteable, tono, useEchado } from './piezas.tsx'
+import { Boton, Disco, Escena, foto, Obras, TituloVolteable, tono, useEchado } from './piezas.tsx'
 import { cobraHoy, contar, lugar, nombreDe, opcion, opcionEn, serieDe, SERIES, unir } from './util.ts'
 import { TratoLlegado } from './Cambiar.tsx'
 import { Deuda } from './Deuda.tsx'
@@ -80,7 +81,7 @@ function Tirada({ mesa, vista, opciones, yo, asientos, jugar, alVolver }: PropsE
       alLado={preso ? <div class="celda"><Anfitrion pose="preso" quien="el" /><div>
         <p class="intentos" aria-label={`Intento ${intento + 1} de 3`}>{[0, 1, 2].map(i => <i key={i} class={i < intento ? 'fallo' : i === intento ? 'este' : ''} />)}<b>Intento {intento + 1} de 3</b></p>
         <p>Con dobles sales libre y avanzas.{intento === 2 ? ` Si fallas, pagas ${soles(economia.fianza)}.` : ''}</p>
-      </div></div> : <DondeCaigo vista={vista} desde={j?.casilla ?? 0} asientos={asientos} yo={yo} />}
+      </div></div> : <Camino vista={vista} desde={j?.casilla ?? 0} asientos={asientos} yo={yo} />}
     >
       {vista.dobles === 2 && !preso && <p class="aviso-dobles">Un tercer doble te lleva a la Comisaría.</p>}
       <div class="bandeja-dados">
@@ -89,20 +90,6 @@ function Tirada({ mesa, vista, opciones, yo, asientos, jugar, alVolver }: PropsE
         {volaron && <div class="mira-tablero"><Anfitrion pose="senala" quien="ella" /><b>Mira el tablero</b></div>}
       </div>
     </Escena>
-  )
-}
-
-/** Las sumas más probables (3 a 10, casi todas las tiradas) y la casilla a la que lleva cada una. */
-function DondeCaigo({ vista, desde, asientos, yo }: { vista: Vista; desde: number; asientos: Asiento[]; yo: string }) {
-  return (
-    <section class="donde"><h2>¿Dónde caerás?<span>desde {lugar(desde)}</span></h2><ol>
-      {[3, 4, 5, 6, 7, 8, 9, 10].map(n => {
-        const c = casillas[(desde + n) % casillas.length]!
-        const dueno = vista.titulos[c.id]?.dueno
-        const a = dueno && dueno !== yo ? asientos.find(x => x.id === dueno) : undefined
-        return <li key={n} style={a ? tono(a) : undefined} class={a ? 'ajena' : ''}><FotoLugar id={c.id} /><i>{n}</i><b>{c.nombre}</b></li>
-      })}
-    </ol></section>
   )
 }
 
@@ -179,10 +166,15 @@ export function Construir({ clave, mesa, vista, opciones, yo, jugar, alVolver }:
   const primero = propiedad(s.ids[0]!)
   const bajar = opciones.find(o => o.tipo === 'bajarGrupo' && o.grupo === clave)
   const costo = primero.tipo === 'predio' ? grupos[primero.grupo].casa : 0
+  const [alEntrar] = useState(efectivo)
+  const gastado = alEntrar - efectivo
   return (
     <Escena titulo={`Construir en ${s.nombre}`} clase="construir" alVolver={alVolver} mesa={mesa} saldo={soles(efectivo)} estilo={{ '--g': s.color, '--gt': s.tinta }}
-      pie={<button class="boton accion" type="button" onClick={alVolver}>Listo</button>}>
-      <dl class="banco"><div><dt>Cada casa</dt><dd>{soles(costo)}</dd></div><div><dt>Casas en el banco</dt><dd>{vista.casasBanco}</dd></div><div><dt>Hoteles en el banco</dt><dd>{vista.hotelesBanco}</dd></div></dl>
+      pie={<button class="boton accion principal" type="button" onClick={alVolver}>{gastado > 0 ? `Listo, gastaste ${soles(gastado)}` : gastado < 0 ? `Listo, recibiste ${soles(-gastado)}` : 'Volver a mi turno'}</button>}
+      alLado={<>
+        <p class="obra-como">Toca <b>+</b> para poner una casa y <b>−</b> para venderla. Se construye parejo: ningún terreno puede llevar dos casas más que otro.</p>
+        <dl class="banco"><div><dt>Cada casa</dt><dd>{soles(costo)}</dd></div><div><dt>Casas en el banco</dt><dd>{vista.casasBanco}</dd></div><div><dt>Hoteles en el banco</dt><dd>{vista.hotelesBanco}</dd></div></dl>
+      </>}>
       <ul class="terrenos">{s.ids.map(id => {
         const p = propiedad(id), t = titulo(vista, id)
         const mas = opcionEn(opciones, 'construir', id), menos = opcionEn(opciones, 'venderConstruccion', id)
@@ -200,7 +192,7 @@ export function Construir({ clave, mesa, vista, opciones, yo, jugar, alVolver }:
         )
       })}</ul>
       {bajar && primero.tipo === 'predio' && <Boton clase="oscuro" texto="Bajar los hoteles del grupo" monto={`+${soles(bajada(vista, primero.grupo)?.pago ?? 0)}`} ocupado={enviando} alTocar={() => jugar(bajar as Accion)} />}
-      <p class="nota">Se construye parejo: ningún terreno puede tener dos casas más que otro. Al vender recibes la mitad.</p>
+      <p class="nota">Al vender recibes la mitad de lo que costó.</p>
     </Escena>
   )
 }

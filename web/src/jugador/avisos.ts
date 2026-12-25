@@ -1,4 +1,4 @@
-import { BANCO, POZO, casillas, tarjetas, type Evento, type Motivo } from '@soles/motor'
+import { BANCO, POZO, casillas, tarjetas, type Evento, type Motivo, type Vista } from '@soles/motor'
 import { soles } from '../comun/catalogo.ts'
 
 let secuencia = 0
@@ -24,7 +24,7 @@ const MOTIVO: Partial<Record<Motivo, string>> = {
 }
 
 /** Convierte un evento en una frase para el celular de `yo`. Los movimientos de dinero solo se cuentan si tocan a `yo`. */
-export function avisoDe(ev: Evento, yo: string, nombre: (id: string) => string): Aviso | null {
+export function avisoDe(ev: Evento, yo: string, nombre: (id: string) => string, vista?: Vista): Aviso | null {
   const quien = (id: string) => (id === yo ? 'Tú' : id === BANCO ? 'El banco' : id === POZO ? 'El pozo' : nombre(id))
   const motivo = (m: Motivo) => MOTIVO[m] ?? ''
   const id = ++secuencia
@@ -45,6 +45,12 @@ export function avisoDe(ev: Evento, yo: string, nombre: (id: string) => string):
       if (!ev.a) return null
       const nombreCasilla = casillas[ev.casilla]?.nombre ?? ''
       return { id, texto: ev.a === yo ? `Compraste ${nombreCasilla}` : `${nombre(ev.a)} compró ${nombreCasilla}`, tono: ev.a === yo ? 'bien' : 'neutro' }
+    }
+    case 'construccion': {
+      const dueno = vista?.titulos[ev.casilla]?.dueno
+      if (!dueno || dueno === yo) return null
+      const obra = Math.max(ev.nivel, ev.antes) === 5 ? 'un hotel' : 'una casa'
+      return { id, texto: `${nombre(dueno)} ${ev.nivel > ev.antes ? 'puso' : 'vendió'} ${obra} en ${casillas[ev.casilla]?.nombre}`, tono: 'neutro', deFondo: true }
     }
     case 'puja':
       return { id, texto: `${ev.jugador === yo ? 'Ofreces' : `${quien(ev.jugador)} ofrece`} ${soles(ev.monto)}`, tono: 'neutro', deFondo: true }
