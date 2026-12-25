@@ -10,10 +10,10 @@ import './sala.css'
 
 const FILA: readonly { campo: 'inicial' | 'vuelta' | 'limiteMinutos' | 'segundosPorDecision' | 'segundosSubasta'; nombre: string; ayuda: string; valores: readonly (number | null)[]; ver: (n: number | null) => string }[] = [
   { campo: 'inicial', nombre: 'Dinero para empezar', ayuda: 'Con menos, la partida es más corta y dura.', valores: [1000, 1300, 1600, 2000, 2500], ver: n => soles(Number(n)) },
-  { campo: 'vuelta', nombre: 'Al pasar por la Salida', ayuda: 'Lo que paga el banco por cada vuelta.', valores: [100, 150, 200, 300], ver: n => soles(Number(n)) },
+  { campo: 'vuelta', nombre: 'Paga por vuelta', ayuda: 'Lo que da el banco al pasar por la Plaza de Armas.', valores: [100, 150, 200, 300], ver: n => soles(Number(n)) },
   { campo: 'limiteMinutos', nombre: 'Duración', ayuda: 'Al cumplirse, se termina la ronda y gana el mayor patrimonio.', valores: [null, 45, 60, 90, 120], ver: n => (n ? `${n} min` : 'Hasta el final') },
   { campo: 'segundosPorDecision', nombre: 'Tiempo por decisión', ayuda: 'Si se acaba, el tablero elige lo más prudente.', valores: [null, 30, 45, 60, 90], ver: n => (n ? `${n} s` : 'Sin apuro') },
-  { campo: 'segundosSubasta', nombre: 'Reloj del remate', ayuda: 'Vuelve a empezar con cada oferta.', valores: [null, 15, 20, 30, 45], ver: n => (n ? `${n} s` : 'Sin reloj') },
+  { campo: 'segundosSubasta', nombre: 'Reloj de la subasta', ayuda: 'Vuelve a empezar con cada oferta.', valores: [null, 15, 20, 30, 45], ver: n => (n ? `${n} s` : 'Sin reloj') },
 ]
 
 export function Sala({ mesa, alEmpezar }: { mesa: MesaTablero; alEmpezar: () => void }) {
@@ -69,7 +69,7 @@ export function Sala({ mesa, alEmpezar }: { mesa: MesaTablero; alEmpezar: () => 
               </div>
             )
           })}
-          {([['subastas', 'Subastas', 'Lo que nadie compra se remata entre todos.'], ['pozoMirador', 'Pozo del Mirador', 'Las multas se juntan y se las lleva quien cae ahí.']] as const).map(([campo, nombre, ayuda]) => (
+          {([['subastas', 'Subastas', 'Lo que nadie compra se subasta entre todos.'], ['pozoMirador', 'Pozo del Mirador', 'Las multas se juntan y se las lleva quien cae ahí.']] as const).map(([campo, nombre, ayuda]) => (
             <label class="regla" key={campo}>
               <div><b>{nombre}</b><span>{ayuda}</span></div>
               <input type="checkbox" role="switch" class="llave" checked={config[campo]} onChange={e => mesa.configurar({ [campo]: e.currentTarget.checked })} />

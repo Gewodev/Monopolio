@@ -22,6 +22,7 @@ export default function Tablero() {
   const [escena, setEscena] = useState<Escena | null>(null)
   const [menu, setMenu] = useState(false)
   const [carta, setCarta] = useState(false)
+  const [falla, setFalla] = useState(false)
   const { etapa, pausada } = m.info.value
   const guardada = m.guardada.value
   const enSala = etapa === 'sala'
@@ -36,6 +37,7 @@ export default function Tablero() {
         hecha = crearEscena(caja.current, { calidad: gusto.value.calidad, velocidad: gusto.value.velocidad, sonido: { volumen: gusto.value.volumen } })
         hecha.vista(gusto.value.vista)
         hecha.alMostrarCarta(setCarta)
+        hecha.alFallar(() => setFalla(true))
         m.usarAnimador(hecha)
         setEscena(hecha)
         const e = m.estado.value
@@ -117,6 +119,7 @@ export default function Tablero() {
         <div class="velo"><section class="papel" role="dialog" aria-label="Partida en pausa"><h2>En pausa</h2><p>Nadie pierde tiempo ni turno.</p><div class="papel-botones"><button class="boton sol grande" onClick={() => m.pausar(false)}>Seguir jugando</button></div></section></div>
       )}
       {menu && <Menu mesa={m} escena={escena} cerrar={() => setMenu(false)} />}
+      {falla && <p class="cinta-caida" role="alert">No cargó el tablero 3D. La partida sigue en los celulares. <button class="enlace" onClick={() => location.reload()}>Volver a cargar</button></p>}
       {m.conexion.value === 'caida' && <p class="cinta-caida" role="alert">Se cortó la conexión con los celulares. Reconectando…</p>}
     </div>
   )

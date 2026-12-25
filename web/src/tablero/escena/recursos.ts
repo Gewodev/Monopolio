@@ -1,4 +1,5 @@
 import { CanvasTexture, SRGBColorSpace, TextureLoader, type Texture } from 'three'
+import { primeraQueCargue } from '../../comun/intentos.ts'
 
 /** Tintas de PERUPOLY, las mismas de `arte/impresion/estilo.mjs`. */
 export const TINTA = '#161320'
@@ -47,25 +48,41 @@ export class Texturas {
   }
   /** Carta de `/cartas/<nombre>.webp`. No hay que liberarla: se reutiliza toda la partida. */
   carta(nombre: string): Promise<Texture> {
-    return this.pedir(`/cartas/${nombre}.webp`)
+    return this.pedir([`/cartas/${nombre}.webp`])
   }
   /** Lámina de `/impreso/<nombre>.webp`. No hay que liberarla: se reutiliza toda la partida. */
   impreso(nombre: string): Promise<Texture> {
-    return this.pedir(`/impreso/${nombre}.webp`)
+    const otra = nombre.endsWith('-ligera') ? nombre.slice(0, -7) : `${nombre}-ligera`
+    return this.pedir([nombre, ...(nombre.startsWith('casillas') || nombre.startsWith('centro') ? [otra] : [])].map(n => `/impreso/${n}.webp`))
   }
-  private pedir(ruta: string): Promise<Texture> {
+  /** Nunca falla: si la imagen no llega, sale en papel liso y se vuelve a pedir la próxima vez. */
+  private pedir(rutas: string[]): Promise<Texture> {
+    const ruta = rutas[0]!
     let p = this.impresas.get(ruta)
     if (!p) {
-      p = this.cargador.loadAsync(ruta).then(t => {
+      p = primeraQueCargue(rutas, r => this.cargador.loadAsync(r)).then(t => {
+        if (!t) {
+          console.warn('[escena] falta', ruta)
+          this.impresas.delete(ruta)
+          return this.lisa(ruta)
+        }
         t.colorSpace = SRGBColorSpace
         t.anisotropy = this.aniso
         this.lista.add(t)
         return t
       })
-      p.catch(() => this.impresas.delete(ruta))
       this.impresas.set(ruta, p)
     }
     return p
+  }
+  /** Reemplazo de una lámina: papel, o madera para la mesa, con la proporción de la pieza real. */
+  private lisa(ruta: string): CanvasTexture {
+    const [w, h] = /\/(titulo-|dorso-titulo)/.test(ruta) ? [250, 400] : ruta.includes('/postal-') ? [500, 400] : ruta.includes('/billete-') ? [400, 200] : ruta.startsWith('/cartas/') ? [400, 250] : [256, 256]
+    const l = lienzo(w!, h!)
+    l.g.fillStyle = ruta.includes('/mesa') ? '#4a2f1d' : ruta.includes('/solar') ? '#b9d98a' : '#fbf6e9'
+    l.g.fillRect(0, 0, w!, h!)
+    if (ruta.startsWith('/cartas/')) rotulo(l.g, 'PERUPOLY', w! / 2, h! / 2, w! * 0.8, 60, TINTA)
+    return this.de(l)
   }
   liberar(t: Texture): void {
     t.dispose()

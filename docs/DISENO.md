@@ -88,7 +88,7 @@ Valores en `datos/tablero.json`.
 - **Deuda.** Si no alcanza, se abre la fase de deuda: vender, hipotecar o negociar hasta cubrirla, o declararse en bancarrota.
 - **Bancarrota.** Contra un jugador: recibe todo lo que queda. Contra el banco: las propiedades se subastan. Gana el último en pie.
 
-**Configurable:** dinero inicial, pago por vuelta, subastas, pozo del Mirador, límite de tiempo con victoria por patrimonio, tiempo máximo por decisión y reloj del remate.
+**Configurable:** dinero inicial, pago por vuelta, subastas, pozo del Mirador, límite de tiempo con victoria por patrimonio, tiempo máximo por decisión y reloj de la subasta.
 
 **Decisiones que completan las reglas** (el motor las cumple y las prueba):
 - Se construye, vende e hipoteca en el turno propio. También se vende e hipoteca para cubrir una deuda o para pujar por una propiedad.

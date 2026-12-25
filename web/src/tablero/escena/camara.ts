@@ -51,8 +51,10 @@ export function tomaPodio(m: Mundo): void {
   tomar(m, { punto: new Vector3(0, 0.9, 0), zoom: m.parada() ? 0.44 : 0.34, theta: 1.05, phi: cercano(0, m.toma.phi), dx: m.parada() ? 0 : -0.24, dy: m.parada() ? -0.2 : 0, rapidez: 520 })
 }
 
+let pedido = 0
 /** Deja una carta a la vista (o la quita). Mientras está, la escena la mantiene frente a la cámara. */
 export async function exponer(m: Mundo, casilla: number | null, pose?: () => Pose): Promise<void> {
+  const mio = ++pedido
   if (m.expuesta && m.expuesta.casilla === casilla) {
     if (pose) m.expuesta.pose = pose
     return
@@ -62,7 +64,8 @@ export async function exponer(m: Mundo, casilla: number | null, pose?: () => Pos
   m.alFrente(casilla !== null)
   if (casilla === null || !pose) return
   const carta = await crearDiptico(m, casilla)
-  if (m.expuesta) carta.soltar()
+  // Mientras cargaba pudo pedirse otra carta o ninguna: la que llega tarde no se queda en la mesa
+  if (mio !== pedido) carta.soltar()
   else m.expuesta = { carta, casilla, pose }
 }
 

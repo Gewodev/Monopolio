@@ -5,7 +5,7 @@ import { casillas, tarjetas } from '@soles/motor'
 const publica = new URL('../../public/', import.meta.url)
 const hay = (ruta: string) => existsSync(new URL(ruta, publica))
 
-/** Si falta una lámina, la escena del tablero no se construye y la pantalla queda negra. */
+/** Si falta una lámina, el tablero sigue con papel liso: se puede jugar, pero se ve mal. */
 describe('láminas que usa el tablero', () => {
   it('están todas las cartas, los billetes y las láminas de la mesa', () => {
     const titulos = casillas.flatMap((c, i) => (['predio', 'terminal', 'servicio'].includes(c.tipo) ? [`postal-${i}`, `titulo-${i}`] : []))

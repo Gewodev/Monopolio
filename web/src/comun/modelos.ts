@@ -3,6 +3,7 @@ import {
 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import type { Acabado } from './contrato.ts'
+import { primeraQueCargue } from './intentos.ts'
 
 const cargador = new GLTFLoader()
 const cache = new Map<string, Promise<Group>>()
@@ -10,7 +11,7 @@ const cache = new Map<string, Promise<Group>>()
 export function cargarModelo(url: string): Promise<Group> {
   let p = cache.get(url)
   if (!p) {
-    p = cargador.loadAsync(url).then(g => g.scene)
+    p = primeraQueCargue([url], u => cargador.loadAsync(u)).then(g => { if (!g) throw new Error(`No cargó ${url}`); return g.scene })
     p.catch(() => cache.delete(url))
     cache.set(url, p)
   }

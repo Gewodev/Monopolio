@@ -20,4 +20,8 @@ describe('lo que el tablero cuenta con palabras', () => {
     expect(relatar({ tipo: 'dinero', de: 'b', a: 'a', monto: 26, motivo: 'alquiler' })).toEqual([{ jugador: 'b' }, ` paga alquiler: ${soles(26)} a `, { jugador: 'a' }])
     expect(relatar({ tipo: 'dinero', de: 'banco', a: 'a', monto: 1600, motivo: 'inicio' })).toBeNull()
   })
+  it('al banco y al pozo se les paga con «al»', () => {
+    expect(relatar({ tipo: 'dinero', de: 'a', a: 'banco', monto: 120, motivo: 'compra' })?.slice(1).join('')).toBe(` paga ${soles(120)} al banco`)
+    expect(relatar({ tipo: 'dinero', de: 'a', a: 'pozo', monto: 80, motivo: 'pago' })?.slice(1).join('')).toBe(` paga ${soles(80)} al pozo`)
+  })
 })

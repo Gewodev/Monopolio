@@ -317,13 +317,25 @@ function primeraMalla(o: Object3D | undefined): Mesh<BufferGeometry, MeshStandar
   return hallada
 }
 
+/** Una pieza suelta; si su modelo no llega, un bloque del mismo tamaño para no detener la partida. */
+function pieza(nombre: string, color: string, [x, y, z]: [number, number, number], material = ''): Promise<Group> {
+  return cargarModelo(`/piezas/${nombre}.glb`).catch(() => {
+    console.warn('[escena] falta', nombre)
+    const g = new Group()
+    g.add(new Mesh(new BoxGeometry(x, y, z).translate(0, nombre === 'dado' ? 0 : y / 2, 0), new MeshStandardMaterial({ name: material, color, roughness: 0.6 })))
+    return g
+  })
+}
+
 /** Construye el tablero completo y espera a que las láminas y los modelos estén listos. */
 export async function construirMundo(renderer: WebGLRenderer, tiempo: Tiempo, sonido: Sonido, ligera: boolean): Promise<Mundo> {
   const tex = new Texturas(renderer.capabilities.getMaxAnisotropy())
   const chica = ligera || renderer.capabilities.maxTextureSize < 4096
   const [, tablero, casa, hotel, dado, martilloM, monedaM, lamina, mapa, madera, dorsoCh, dorsoFe, cesped] = await Promise.all([
     cargarFuentes(),
-    ...['tablero', 'casa', 'hotel', 'dado', 'martillo', 'moneda'].map(n => cargarModelo(`/piezas/${n}.glb`)) as [Promise<Group>, Promise<Group>, Promise<Group>, Promise<Group>, Promise<Group>, Promise<Group>],
+    cargarModelo('/piezas/tablero.glb'),
+    pieza('casa', '#1a8046', [0.2, 0.18, 0.2]), pieza('hotel', '#d42b2b', [0.46, 0.4, 0.34]), pieza('dado', '#fbf6e9', [0.44, 0.44, 0.44], 'Hueso'),
+    pieza('martillo', '#6b3b0c', [0.6, 0.34, 0.34]), pieza('moneda', '#ffc42e', [0.17, 0.02, 0.17]),
     tex.impreso(chica ? 'casillas-ligera' : 'casillas'), tex.impreso(chica ? 'centro-ligera' : 'centro'), tex.impreso('mesa'),
     tex.carta('dorso-chasqui'), tex.carta('dorso-feria'), tex.impreso('solar'),
   ])

@@ -55,7 +55,7 @@ function fraseDe(e: Estado, j: Jugador, asiento: Asiento | undefined): { texto: 
   if (!j.activo) return { texto: 'Fuera de la partida' }
   if (asiento?.conectado === false) return { texto: 'Sin conexión', alerta: true }
   const f = cima(e), turno = e.jugadores[e.turno]?.id === j.id
-  if (f.tipo === 'subasta') return { texto: f.lider === j.id ? 'Va ganando el remate' : f.enPie.includes(j.id) ? 'En el remate' : 'Se retiró' }
+  if (f.tipo === 'subasta') return { texto: f.lider === j.id ? 'Va ganando' : f.enPie.includes(j.id) ? 'En la subasta' : 'Se retiró' }
   if (f.tipo === 'deuda' && f.deudor === j.id) return { texto: `Debe ${soles(f.partes.reduce((s, p) => s + p.monto, 0))}`, alerta: true }
   if (f.tipo === 'trato' && (f.de === j.id || f.para === j.id)) return { texto: f.para === j.id ? 'Responde el trato' : 'Propuso un trato' }
   if (j.comisaria !== null) return { texto: turno ? `Comisaría, intento ${Math.min(MAX_INTENTOS_COMISARIA, j.comisaria + 1)} de ${MAX_INTENTOS_COMISARIA}` : 'En la Comisaría' }
