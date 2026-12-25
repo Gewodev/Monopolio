@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { afterAll, afterEach, beforeAll, expect, test } from 'vitest'
 import { unstable_dev } from 'wrangler'
 import { WebSocket } from 'ws'
+import { origenDe } from '../origen.ts'
 
 /** Levanta el worker de verdad en local (workerd), sin cuenta de Cloudflare. */
 let worker: Awaited<ReturnType<typeof unstable_dev>>
@@ -11,8 +12,8 @@ const ruta = (r: string) => fileURLToPath(new URL(r, import.meta.url))
 beforeAll(async () => {
   process.env.WRANGLER_SEND_METRICS = 'false'
   mkdirSync(ruta('../../web/dist'), { recursive: true })   // wrangler exige la carpeta aunque la web no esté compilada
-  worker = await unstable_dev(ruta('../worker.ts'), {
-    config: ruta('../wrangler.jsonc'), ip: '127.0.0.1', port: 0, local: true, persist: false, logLevel: 'error',
+  worker = await unstable_dev(ruta('../origen.ts'), {
+    config: ruta('../wrangler.jsonc'), ip: '127.0.0.1', port: 0, local: true, persist: false, vars: { MUDO_MS: '2000' }, logLevel: 'error',
     experimental: { disableExperimentalWarning: true },
   })
 }, 30_000)
@@ -145,4 +146,65 @@ test('limita las conexiones por IP y las libera al cerrar', async () => {
   muchas[0]!.ws.close()
   await muchas[0]!.cierre
   await expect(conectar()).resolves.toBeDefined()
+})
+
+test('un celular que calla sin cerrar se da por ido; el que manda pulsos sigue', async () => {
+  const { tablero, sala } = await mesa()
+  const vivo = await sentar(tablero, sala), mudo = await sentar(tablero, sala)
+  const late = setInterval(() => { vivo.cel.enviar({ t: 'pulso' }); tablero.ws.send('{"t":"pulso"}') }, 300)
+  try {
+    expect(await mudo.cel.cierre).toBe(1001)
+    let m: Msj
+    do m = await tablero.recibir(); while (m.t === 'pulso')
+    expect(m).toEqual({ seva: mudo.id })
+    expect(vivo.cel.ws.readyState).toBe(WebSocket.OPEN)
+  } finally { clearInterval(late) }
+}, 10_000)
+
+test('un tablero que calla deja la sala esperando y puede volver con su clave', async () => {
+  const { tablero, sala, clave } = await mesa()
+  const a = await sentar(tablero, sala)
+  const late = setInterval(() => a.cel.enviar({ t: 'pulso' }), 300)
+  try {
+    expect(await tablero.cierre).toBe(1001)
+    let m: Msj
+    do m = await a.cel.recibir(); while (m.t === 'pulso')
+    expect(m).toEqual({ t: 'sinTablero' })
+    const vuelve = await conectar()
+    vuelve.enviar({ t: 'abrir', sala, clave })
+    expect(await vuelve.recibir()).toMatchObject({ t: 'abierta', sala })
+  } finally { clearInterval(late) }
+}, 12_000)
+
+test('una misma casa puede abrir 20 mesas a la vez, no más', async () => {
+  for (let i = 0; i < 20; i++) expect((await mesa()).abierta.t).toBe('abierta')
+  const otra = await conectar()
+  otra.enviar({ t: 'abrir' })
+  expect(await otra.recibir()).toEqual({ t: 'lleno' })
+})
+
+test('corta a quien inunda de mensajes', async () => {
+  const { tablero, sala } = await mesa()
+  const a = await sentar(tablero, sala)
+  const inunda = setInterval(() => { for (let i = 0; i < 40; i++) if (a.cel.ws.readyState === WebSocket.OPEN) a.cel.enviar({ t: 'hola' }) }, 200)
+  try { expect(await a.cel.cierre).toBe(1008) } finally { clearInterval(inunda) }
+}, 10_000)
+
+// Al final: gasta los fallos permitidos a esta IP en el minuto
+test('los fallos de los celulares de una casa no impiden que vuelva su tablero', async () => {
+  for (let n = 0; n < 18; n++) {
+    const c = await conectar()
+    for (let i = 0; i < 5; i++) c.enviar({ t: 'entrar', sala: 'ZZZZ' })
+    await c.cierre
+  }
+  const t = await conectar()
+  t.enviar({ t: 'abrir', sala: 'ACDE', clave: 'k'.repeat(24) })
+  expect(await t.recibir()).toMatchObject({ t: 'abierta', sala: 'ACDE' })
+})
+
+test('las IPv6 de una casa cuentan como un solo origen', () => {
+  expect(origenDe('2001:0db8:1:2:aaaa::1')).toBe(origenDe('2001:db8:1:2::9'))
+  expect(origenDe('2001:db8:1:3::9')).not.toBe(origenDe('2001:db8:1:2::9'))
+  expect(origenDe('2001:db8::9')).toBe('2001:db8:0:0')
+  expect(origenDe('190.12.3.4')).toBe('190.12.3.4')
 })

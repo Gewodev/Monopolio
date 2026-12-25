@@ -632,3 +632,38 @@ describe('reloj del remate', () => {
     expect(estadoDe(b).fases.at(-1)!.tipo).toBe('subasta')
   })
 })
+
+describe('tablero en internet', () => {
+  const conNavegador = (visible: { al: () => void }, prueba: () => void): void => {
+    const g = globalThis as unknown as Record<string, unknown>
+    g.location = { protocol: 'http:', host: 'juego.ejemplo.dev', hostname: 'juego.ejemplo.dev', port: '' }
+    g.document = { visibilityState: 'visible', addEventListener: (_: string, f: () => void) => { visible.al = f }, removeEventListener: () => undefined }
+    try { prueba() } finally { delete g.location; delete g.document }
+  }
+
+  it('el QR lleva siempre a https con el dominio', () => {
+    conNavegador({ al: () => undefined }, () => {
+      const rel = relevoFalso()
+      const mesa = crearMesaTablero({ abrir: rel.abrir, almacen: almacenFalso(), reloj: relojFalso(), url: 'ws://tablero.test/ws' })
+      rel.ultimo().entrega({ t: 'abierta', sala: 'ABCD', clave: CLAVE_SALA, ips: [] })
+      expect(mesa.enlaces.value).toEqual(['https://juego.ejemplo.dev/jugar?s=ABCD'])
+      mesa.cerrar()
+    })
+  })
+
+  it('al volver a la pantalla reconecta al instante con la misma sala', () => {
+    const visible = { al: (): void => undefined }
+    conNavegador(visible, () => {
+      const rel = relevoFalso()
+      const mesa = crearMesaTablero({ abrir: rel.abrir, almacen: almacenFalso(), reloj: relojFalso(), url: 'ws://tablero.test/ws' })
+      rel.ultimo().entrega({ t: 'abierta', sala: 'ABCD', clave: CLAVE_SALA, ips: [] })
+      rel.ultimo().caer()
+      expect(rel.enlaces).toHaveLength(1)
+      visible.al()
+      expect(rel.enlaces).toHaveLength(2)
+      rel.ultimo().eventos.abierto()
+      expect(rel.ultimo().enviados.at(-1)).toMatchObject({ t: 'abrir', sala: 'ABCD', clave: CLAVE_SALA })
+      mesa.cerrar()
+    })
+  })
+})

@@ -7,7 +7,7 @@ import {
 import { z } from 'zod'
 import { ACABADOS, COLORES, FICHAS } from '../comun/catalogo.ts'
 import type { AlCelular, Animador, Asiento, EstadoConexion, Gesto, InfoSala, MesaTablero, Perfil } from '../comun/contrato.ts'
-import { crearPulso } from '../comun/pulso.ts'
+import { alCambiarDeRed, crearPulso } from '../comun/pulso.ts'
 import { leerDelCelular, revisarNombre } from './logica/mensajes.ts'
 
 /** Transporte mínimo: lo justo para probar sin navegador. */
@@ -233,9 +233,12 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
     pines.value = Object.fromEntries(plazas.map(p => [p.id, p.pin]))
     ausentes.value = ausentesActuales()
     // Publicado en internet la dirección es la misma de la página; en casa, la de esta máquina en el Wi-Fi.
-    enlaces.value = !sala ? [] : protocolo() === 'https:' ? [`${location.origin}/jugar?s=${sala.codigo}`] : direccionesDeCasa().map(ip => `${protocolo()}//${ip}:${puerto()}/jugar?s=${sala?.codigo ?? ''}`)
+    enlaces.value = !sala ? [] : protocolo() === 'https:' || enInternet() ? [`https://${location.host}/jugar?s=${sala.codigo}`] : direccionesDeCasa().map(ip => `${protocolo()}//${ip}:${puerto()}/jugar?s=${sala?.codigo ?? ''}`)
     animando.value = animacionesEnCurso > 0
   }
+
+  /** Servido desde un dominio y sin direcciones de Wi-Fi: el relevo está en internet, aunque se haya abierto con http. */
+  const enInternet = (): boolean => typeof location !== 'undefined' && ips.length === 0 && location.hostname.includes('.') && !/^[\d.]+$/.test(location.hostname)
 
   /** Primero la dirección con la que se abrió este tablero: ya se sabe que en esta red funciona. */
   function direccionesDeCasa(): string[] {
@@ -662,6 +665,20 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
     cancelarReconexion = reloj.tras(espera, () => { cancelarReconexion = null; conectar() })
   }
 
+  /** Al volver a la pantalla o a la red: reconecta ya, o pregunta si la conexión sigue viva. */
+  function alVolver(): void {
+    if (cerrada) return
+    if (socket) { pulso.preguntar(); return }
+    cancelarReconexion?.()
+    cancelarReconexion = null
+    reintento = 0
+    conectar()
+  }
+  const alVisible = (): void => { if (document.visibilityState === 'visible') alVolver() }
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', alVisible)
+  if (typeof window !== 'undefined') window.addEventListener('online', alVolver)
+  const dejarDeVigilarRed = alCambiarDeRed(alVolver)
+
   // ───────────── Guardado para retomar
 
   const previa = almacen.leer()
@@ -776,6 +793,9 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
       cancelarTick?.()
       cancelarReconexion?.()
       pulso.parar()
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', alVisible)
+      if (typeof window !== 'undefined') window.removeEventListener('online', alVolver)
+      dejarDeVigilarRed()
       socket?.cerrar()
       socket = null
       conexion.value = 'caida'
