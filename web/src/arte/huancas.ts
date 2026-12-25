@@ -27,7 +27,7 @@ interface Gesto {
 }
 
 const INK = '#2a1420'
-const C = {
+export const C = {
   piel: '#d08b5c', piel2: '#b06a41', piel3: '#e6a97c', rubor: '#e0603f', pelo: '#241722', pelo2: '#44303f',
   negro: '#2b2233', negro2: '#1d1624', brillo: '#4d4060', camisa: '#fffaf0', camisa2: '#e3d8c6', crema: '#f4e6c8', crema2: '#d9c49a',
   rojo: '#d42b2b', rojo2: '#9c1a20', sol: '#ffc92e', turquesa: '#17a99c', turquesa2: '#0e7a72', fucsia: '#e0246f', fucsia2: '#ab1250', verde: '#1fa055', azul: '#2f6be0',
@@ -226,7 +226,7 @@ function sombrero(q: Persona): string {
   const [c, c2, luz, cinta, cinta2] = q === 'ella' ? [C.negro, C.negro2, C.brillo, C.fucsia, C.sol] : [C.crema, C.crema2, '#fffaf0', C.turquesa, C.negro]
   const lazo = q === 'ella'
     ? `<g class="h-cintas" style="transform-origin:432px 168px"><path d="M430 168C452 148 478 150 484 164C486 180 462 188 432 174z" fill="${C.fucsia}"/><path d="M430 170C450 186 462 206 460 232L444 222L430 234C434 212 430 192 422 176z" fill="${C.fucsia2}"/><circle cx="430" cy="170" r="11" fill="${C.sol}"/></g>`
-    : `<g class="h-cintas" style="transform-origin:424px 164px"><path d="M420 168C434 130 458 104 486 92C484 124 466 154 432 174z" fill="${C.fucsia}"/><path d="M424 168C440 142 456 122 478 102" stroke="${C.fucsia2}" stroke-width="4" fill="none"/></g>`
+    : `<g class="h-cintas" style="transform-origin:424px 164px"><path d="M420 168C434 130 458 104 486 92C484 124 466 154 432 174z" fill="${C.sol}"/><path d="M424 168C440 142 456 122 478 102" stroke="${C.oro2}" stroke-width="4" fill="none"/></g>`
   return `<g class="h-sombrero" style="transform-origin:300px 200px">
   <path d="M178 186C166 104 204 48 262 46C282 46 288 56 300 56S318 46 338 46C396 48 434 104 422 186z" fill="${c}"/>
   <path d="M338 46C396 48 434 104 422 186H352C372 130 366 78 338 46z" fill="${c2}" opacity=".6"/><path d="M212 118C218 88 234 70 256 66" fill="none" stroke="${luz}" stroke-width="11" stroke-linecap="round"/>
@@ -331,8 +331,8 @@ function figura(pose: Pose, q: Persona): string {
 }
 
 let cuenta = 0
-/** Dibujo completo. `marco` agrega el filete claro de troquel para separarlo del fondo; `quien` elige a ella, a él o a los dos. */
-export function huancaSvg(pose: Pose, op: { quien?: Quien; marco?: boolean; animado?: boolean; sombra?: boolean } = {}): string {
+/** Dibujo completo. `marco` agrega el filete claro de troquel; `vista` cambia el encuadre; `quien` elige a ella, a él o a los dos. */
+export function huancaSvg(pose: Pose, op: { quien?: Quien; marco?: boolean; animado?: boolean; sombra?: boolean; vista?: string } = {}): string {
   const quien = op.quien ?? DE_POSE[pose]
   const dos = quien === 'pareja'
   const id = `h-troquel-${++cuenta}`
@@ -341,6 +341,6 @@ export function huancaSvg(pose: Pose, op: { quien?: Quien; marco?: boolean; anim
   const cuerpo = dos
     ? `<g transform="translate(-10 0)" class="h-uno">${figura(pose, 'el')}</g><g transform="translate(1030 0) scale(-1 1)" class="h-otro">${figura(PAR[pose] ?? pose, 'ella')}</g>`
     : figura(pose, quien)
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${dos ? '-40 20 1100 735' : '-25 20 650 735'}" class="huanca ${dos ? 'h-pareja ' : ''}${op.animado ? `vivo h-${pose}` : ''}" aria-hidden="true">${filtro}
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${op.vista ?? (dos ? '-40 20 1100 735' : '-25 20 650 735')}" class="huanca ${dos ? 'h-pareja ' : ''}${op.animado ? `vivo h-${pose}` : ''}" aria-hidden="true">${filtro}
     ${dos ? sombra(290) + sombra(730) : sombra(300)}<g ${op.marco ? `filter="url(#${id})"` : ''}>${cuerpo}</g></svg>`
 }

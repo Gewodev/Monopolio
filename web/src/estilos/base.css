@@ -57,9 +57,6 @@ img, svg, canvas { display: block; }
 .retrato.lista img { opacity: 1; }
 .retrato.lista b { visibility: hidden; }
 
-/* Logotipo: letra ancha y pesada; la O es el rombo tejido */
-.logo { display: inline-flex; align-items: center; font: 900 var(--logo, 4rem)/1 var(--titulo); font-stretch: 125%; letter-spacing: -.035em; color: var(--claro); white-space: nowrap; }
-.logo-rombo { flex: none; width: .86em; height: .86em; margin: 0 .005em 0 .02em; }
 
 .obra-pieza { display: inline-block; vertical-align: -.15em; line-height: 0; } .obra-pieza svg { height: var(--alto); width: auto; }
 

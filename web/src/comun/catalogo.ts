@@ -30,5 +30,5 @@ export const ACABADOS: readonly { id: Acabado; nombre: string }[] = [
 export const fichaDe = (id: string): Ficha => FICHAS.find(f => f.id === id) ?? FICHAS[0]!
 export const colorDe = (id: string) => COLORES.find(c => c.id === id) ?? COLORES[0]!
 export const retrato = (ficha: string, acabado: Acabado): string => `/avatares/${ficha}-${acabado}.webp`
-/** Con espacios que no se parten: el monto nunca queda en dos líneas. */
-export const soles = (n: number): string => `S/\u00a0${Math.abs(n).toString().replace(/\B(?=(\d{3})+$)/g, '\u00a0')}`
+/** `S/ 1,500`, con un espacio que no se parte: el monto nunca queda en dos líneas. */
+export const soles = (n: number): string => `S/\u00a0${Math.abs(n).toString().replace(/\B(?=(\d{3})+$)/g, ',')}`
