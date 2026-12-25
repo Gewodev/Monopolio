@@ -6,14 +6,10 @@ import type { Asiento, MesaCelular } from '../comun/contrato.ts'
 import { soles } from '../comun/catalogo.ts'
 import { Icono } from './iconos.tsx'
 import { Disco, Escena, foto, Tacos, tono } from './piezas.tsx'
+import { BORRADOR, type Borrador } from './borrador.ts'
 import type { PropsEscena } from './Escenas.tsx'
 import { avance, gruposQueCierra, igualar, valorCarta, valorLote } from './cuentas.ts'
 import { cobraHoy, contar, lugar, nombreDe, opcion, serieDe } from './util.ts'
-
-export const VACIO: Lote = { dinero: 0, casillas: [], salvoconductos: 0 }
-/** Lo que se está armando. Vive arriba para no perderse al mirar otra pestaña. */
-export interface Borrador { con: string | null; doy: Lote; recibo: Lote; contra: number | null; abierto: boolean }
-export const BORRADOR: Borrador = { con: null, doy: VACIO, recibo: VACIO, contra: null, abierto: false }
 
 const saldo = (v: Vista, id: string) => v.jugadores.find(j => j.id === id)?.efectivo ?? 0
 /** Lo que cobra el banco por recibir cartas hipotecadas. */
@@ -166,9 +162,10 @@ export function ArmarTrato({ mesa, vista, yo, asientos, borrador, setBorrador, j
   const parejo = igualar(vista, doy, recibo, saldo(vista, yo), saldo(vista, con))
   const yaParejo = parejo.doy === doy.dinero && parejo.recibo === recibo.dinero
   const falta = vacio(recibo) ? `Elige qué recibes de ${nombre}` : vacio(doy) ? 'Elige qué das a cambio' : error
+  const volando = contra === null && mesa.animando.value !== null
   const enviar = () => {
-    jugar(contra !== null ? { tipo: 'contraofertar', trato: contra, doy, recibo } : { tipo: 'proponerTrato', para: con, doy, recibo })
-    setBorrador(BORRADOR)
+    // Si el tablero la rechaza, lo armado sigue en la mesa
+    void jugar(contra !== null ? { tipo: 'contraofertar', trato: contra, doy, recibo } : { tipo: 'proponerTrato', para: con, doy, recibo }).then(ok => { if (ok) setBorrador(BORRADOR) })
   }
   return (
     <Escena titulo={contra !== null ? `Contraoferta a ${nombre}` : `Cambias con ${nombre}`} clase="cambiar" mesa={mesa} saldo={soles(saldo(vista, yo) - doy.dinero + recibo.dinero - cargo(vista, recibo))} estilo={tono(asientos.find(a => a.id === con))}
@@ -178,7 +175,7 @@ export function ArmarTrato({ mesa, vista, yo, asientos, borrador, setBorrador, j
           {!yaParejo && <button type="button" onClick={() => (parejo.recibo > 0 ? dinero(parejo.recibo, 'recibo') : dinero(parejo.doy, 'doy'))}>Emparejar</button>}
         </div>}
         {empezado && error && !vacio(doy) && !vacio(recibo) && <p class="error" role="status">{error}</p>}
-        <button class="boton accion principal" type="button" disabled={!empezado || error !== null || mesa.enviando.value} onClick={enviar}>{!error || (!vacio(doy) && !vacio(recibo)) ? `Proponer a ${nombre}` : falta}</button>
+        <button class="boton accion principal" type="button" disabled={!empezado || error !== null || mesa.enviando.value || volando} onClick={enviar}>{volando ? 'Espera a los dados' : !error || (!vacio(doy) && !vacio(recibo)) ? `Proponer a ${nombre}` : falta}</button>
       </>}
       alLado={<>
         <div class="mesa-cambio armando">

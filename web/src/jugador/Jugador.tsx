@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
-import { cima, type Accion, type Evento, type Vista } from '@soles/motor'
+import { faseDe, type Accion, type Evento, type Vista } from '@soles/motor'
 import type { EstadoConexion, Gesto, InfoSala, MesaCelular } from '../comun/contrato.ts'
 import { ajustes } from '../comun/ajustes.ts'
 import { Anfitrion, type Pose } from '../comun/Anfitrion.tsx'
@@ -13,7 +13,8 @@ import { Archivador } from './Archivador.tsx'
 import { avisoDe, type Aviso } from './avisos.ts'
 import { Cabecera } from './Cabecera.tsx'
 import { ARCHIVAR, Archivar } from './Archivar.tsx'
-import { armando, ArmarTrato, BORRADOR, Cambiar, type Borrador } from './Cambiar.tsx'
+import { BORRADOR, borradorVigente, type Borrador } from './borrador.ts'
+import { armando, ArmarTrato, Cambiar } from './Cambiar.tsx'
 import { CartaAbierta } from './CartaAbierta.tsx'
 import { cierreDe, VerCierre, type Cierre } from './Cierres.tsx'
 import { Billetera } from './Dinero.tsx'
@@ -135,7 +136,10 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
   const [carta, setCarta] = useState<{ id: number; entre: number[] } | null>(null)
   const [obra, setObra] = useState<string | null>(null)
   const [capa, setCapa] = useState<'ajustes' | 'billetera' | null>(null)
-  const [borrador, setBorrador] = useState<Borrador>(BORRADOR)
+  const [guardado, setBorrador] = useState<Borrador>(BORRADOR)
+  const borrador = useMemo(() => borradorVigente(guardado, vista, yo), [guardado, vista, yo])
+  /** Trato que ya contesté: su pantalla se cierra al instante, aunque el tablero siga animando otra cosa. */
+  const [contestado, setContestado] = useState<number | null>(null)
   const [aviso, setAviso] = useState<Aviso | null>(null)
   const [recientes, setRecientes] = useState<Aviso[]>([])
   const [vuelos, setVuelos] = useState<Vuelo[]>([])
@@ -210,14 +214,16 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
   const jugador = vista.jugadores.find(j => j.id === yo)
   const asiento = info.asientos.find(a => a.id === yo)
   const cuenta = useMemo(() => contar(vista, yo), [vista, yo])
-  const jugar = (a: Accion, gesto?: Gesto) => {
-    void mesa.jugar(a, gesto).then(r => { if (!r.ok) { sonar('alerta'); avisar({ id: Date.now(), texto: r.error ?? 'No se pudo. Prueba de nuevo.', tono: 'mal' }) } })
-  }
+  const jugar = (a: Accion, gesto?: Gesto): Promise<boolean> => mesa.jugar(a, gesto).then(r => {
+    if (!r.ok) { sonar('alerta'); avisar({ id: Date.now(), texto: r.error ?? 'No se pudo. Prueba de nuevo.', tono: 'mal' }) }
+    else if ('trato' in a) setContestado(a.trato)
+    return r.ok
+  })
   const abrir = (id: number, entre: number[]) => setCarta({ id, entre })
-  const f = cima(vista)
+  const f = faseDe(vista, yo)
   const clave = claveEscena(vista, yo, esperando)
-  // Mientras el tablero cuenta una jugada, solo sigue abierta la pantalla de quien lanzó y la subasta.
-  const vigente = clave !== null && (animando === null || f.tipo === 'subasta' || (f.tipo === 'tirar' && animando === yo))
+  // Mientras el tablero cuenta una jugada, solo siguen abiertas la pantalla de quien lanzó, la subasta y el trato que no la detiene.
+  const vigente = clave !== null && !(f.tipo === 'trato' && f.id === contestado) && (animando === null || f.tipo === 'subasta' || f.tipo === 'trato' || (f.tipo === 'tirar' && animando === yo))
   // Una carta recién comprada cae en el archivador antes de que se abra lo siguiente.
   const escenaAbierta = vigente && (nuevas.length === 0 || f.tipo === 'subasta') && cerrada !== clave && borrador.contra === null
   // Lo que toca decidir (la última casa sale a subasta mientras construyes, por ejemplo) no puede quedar debajo de otra pantalla.
@@ -225,6 +231,9 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
   useEffect(() => { if (urgente) { setObra(null); setCarta(null); setCapa(null) } }, [urgente])
   // Una deuda se pudo dejar a un lado para proponer un trato: al resolverse, vuelve a la vista.
   useEffect(() => { if (f.tipo === 'trato') setCerrada(null) }, [f.tipo])
+  // Lo que se estaba armando queda guardado, pero no vuelve a saltar solo después de los dados.
+  const alFrente = escenaAbierta ? clave : null
+  useEffect(() => { if (alFrente) setBorrador(b => (b.abierto && b.contra === null ? { ...b, abierto: false } : b)) }, [alFrente])
   const tratando = pestana === 'cambiar' && !escenaAbierta && armando(borrador, opciones)
   const paso = pasos[0]
   // El dinero de un cobro que todavía no se vio entra en la cuenta cuando se toca «Cobrar».

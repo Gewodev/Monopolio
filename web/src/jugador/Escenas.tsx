@@ -1,5 +1,5 @@
 import {
-  bajada, casillas, cima, economia, grupos, propiedad, titulo, totalDeuda,
+  bajada, casillas, economia, faseDe, grupos, propiedad, titulo, totalDeuda,
   type Accion, type Fase, type Opcion, type Vista,
 } from '@soles/motor'
 import { Anfitrion } from '../comun/Anfitrion.tsx'
@@ -24,7 +24,8 @@ export interface PropsEscena {
   opciones: Opcion[]
   yo: string
   asientos: Asiento[]
-  jugar: (a: Accion, gesto?: Gesto) => void
+  /** `true` si el tablero la aceptó. */
+  jugar: (a: Accion, gesto?: Gesto) => Promise<boolean>
   alVolver: () => void
   abrir: (id: number, entre: number[]) => void
   contraofertar: (id: number) => void
@@ -34,7 +35,7 @@ export interface PropsEscena {
 
 /** La pantalla que pide la situación actual. */
 export function EscenaDe(p: PropsEscena) {
-  const f = cima(p.vista)
+  const f = faseDe(p.vista, p.yo)
   switch (f.tipo) {
     case 'tirar': return <Tirada {...p} />
     case 'decidirCompra': return <Compra {...p} casilla={f.casilla} />
@@ -204,7 +205,7 @@ function Fin({ vista, yo, asientos, alVolver, fase }: PropsEscena & { fase: Extr
 
 /** Nombre corto de lo que espera una decisión, para el botón que vuelve a abrir su pantalla. */
 export function textoEscena(vista: Vista, yo: string): { texto: string; icono: 'dados' | 'cartas' | 'martillo' | 'tratos' | 'banco' } | null {
-  const f = cima(vista)
+  const f = faseDe(vista, yo)
   switch (f.tipo) {
     case 'tirar': return { texto: vista.jugadores.find(j => j.id === yo)?.comisaria !== null ? 'Salir de la Comisaría' : 'Lanzar los dados', icono: 'dados' }
     case 'decidirCompra': return { texto: `Decidir sobre ${casillas[f.casilla]?.nombre}`, icono: 'cartas' }
