@@ -31,11 +31,12 @@ export function VerPaso({ paso, asientos, yo, efectivo, alMover, alSeguir }: { p
   const seguir = () => {
     if (hecho.current) return
     hecho.current = true
-    if (mueve) { sonar('moneda'); vibrar(30); alMover() }
+    if (mueve) { sonar(paso.tipo === 'cobras' ? 'cobrar' : 'pagar'); vibrar(30); alMover() }
     setSale(true)
     setTimeout(alSeguir, !mueve ? 200 : ajustes.value.movimiento ? 260 : 560)
   }
   useEffect(() => {
+    if (mueve) sonar(paso.tipo === 'cobras' ? 'moneda' : 'billetes')
     if (paso.tipo !== 'carta') { vibrar(40); setTimeout(() => vibrar(40), 140) }
     raiz.current?.focus({ preventScroll: true })
     const t = setTimeout(seguir, paso.tipo === 'carta' ? ESPERA_CARTA : ESPERA)

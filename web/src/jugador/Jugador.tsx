@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
-import { faseDe, type Accion, type Evento, type Vista } from '@soles/motor'
+import { faseDe, type Accion, type Vista } from '@soles/motor'
 import type { EstadoConexion, Gesto, InfoSala, MesaCelular } from '../comun/contrato.ts'
 import { ajustes } from '../comun/ajustes.ts'
 import { Anfitrion, type Pose } from '../comun/Anfitrion.tsx'
 import { Logo } from '../comun/Logo.tsx'
-import { sonar, vibrar, type Sonido } from '../comun/sonido.ts'
+import { iniciarSonido, sonar, vibrar } from '../comun/sonido.ts'
+import { sonidosDe } from './sonidos.ts'
 import { cargarModelo } from '../comun/modelos.ts'
 import { crearMesaCelular } from '../comun/red.ts'
 import { crearMesaDemo } from './demo.ts'
@@ -33,6 +34,7 @@ import './jugador.css'
 import './escenas.css'
 
 vigilarFotos()
+iniciarSonido('celular')
 
 // Demo solo en desarrollo: `/jugar?demo=compra` (ver demo.ts). En producción la sala llega en `?s=ABCD`.
 const escenario = import.meta.env.DEV ? new URLSearchParams(location.search).get('demo') : null
@@ -44,8 +46,6 @@ const PESTANAS: { id: Pestana; texto: string; icono: NombreIcono }[] = [
   { id: 'tablero', texto: 'Tablero', icono: 'tablero' },
   { id: 'jugadores', texto: 'Jugadores', icono: 'gente' },
 ]
-
-const SONIDO_DE: Partial<Record<Evento['tipo'], Sonido>> = { dados: 'dados', deuda: 'alerta', eliminado: 'alerta', tratoCerrado: 'exito', subastaCierra: 'exito' }
 
 const DE_LA_CARTA = new Set(['construccion', 'ventaConstruccion', 'hipoteca', 'levantarHipoteca'])
 
@@ -155,6 +155,7 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
 
   const enCola = useRef<Vuelo[]>([])
   const volar = (v: Vuelo) => {
+    sonar(v.monto > 0 ? 'cobrar' : 'pagar')
     setVuelos(prev => [...prev, v].slice(-2))
     setTimeout(() => setVuelos(prev => prev.filter(x => x.id !== v.id)), 1700)
   }
@@ -177,22 +178,19 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
     if (cartas.length) {
       setNuevas(cartas)
       setPestana('cartas')
-      sonar('billete')
       setTimeout(() => setNuevas([]), ARCHIVAR + 100)
     }
+    for (const [sonido, como] of sonidosDe(eventos, v, yo)) sonar(sonido, como)
     for (const ev of eventos) {
-      const sonido = SONIDO_DE[ev.tipo]
-      if (sonido) sonar(sonido)
-      if (ev.tipo === 'turno' && ev.jugador === yo) { vibrar(60); sonar('exito') }
+      if (ev.tipo === 'turno' && ev.jugador === yo) vibrar([45, 70, 45])
       if (ev.tipo === 'dinero' && (ev.a === yo || ev.de === yo)) {
         const monto = ev.a === yo ? ev.monto : -ev.monto
         const id = Date.now() + Math.random()
         setDelta({ id, monto })
         // Lo que hago yo mismo sobre una carta se ve ahí: un cartel encima estorbaría para seguir tocando.
-        if (DE_LA_CARTA.has(ev.motivo) || (ev.motivo === 'compra' && cartas.length)) { sonar('moneda'); continue }
+        if (DE_LA_CARTA.has(ev.motivo) || (ev.motivo === 'compra' && cartas.length)) { sonar(monto > 0 ? 'moneda' : 'billetes'); continue }
         // Lo que se paga o cobra por caer en un lugar ya tiene su propia pantalla con billetes.
         if (!conPantalla(ev.motivo, entran)) {
-          sonar('moneda')
           // Si salió una carta, el dinero se mueve cuando ya se leyó.
           if (entran.some(p => p.tipo !== 'llega')) enCola.current.push({ id, monto })
           else volar({ id, monto })
@@ -212,7 +210,7 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
   const asiento = info.asientos.find(a => a.id === yo)
   const cuenta = useMemo(() => contar(vista, yo), [vista, yo])
   const jugar = (a: Accion, gesto?: Gesto): Promise<boolean> => mesa.jugar(a, gesto).then(r => {
-    if (!r.ok) { sonar('alerta'); avisar({ id: Date.now(), texto: r.error ?? 'No se pudo. Prueba de nuevo.', tono: 'mal' }) }
+    if (!r.ok) { sonar('error'); avisar({ id: Date.now(), texto: r.error ?? 'No se pudo. Prueba de nuevo.', tono: 'mal' }) }
     else if ('trato' in a) setContestado(a.trato)
     return r.ok
   })
