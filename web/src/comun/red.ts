@@ -1,6 +1,7 @@
 import { signal } from '@preact/signals'
 import type { Accion, Evento, Opcion, Vista } from '@soles/motor'
 import type { AlCelular, DelCelular, EstadoConexion, Gesto, InfoSala, MesaCelular, Perfil } from './contrato.ts'
+import { crearPulso } from './pulso.ts'
 
 /** Transporte mínimo, igual que en el tablero. Los eventos llegan después de que `abrir` devuelve el socket. */
 export interface Socket { enviar(texto: string): void; cerrar(): void }
@@ -25,8 +26,8 @@ type Resultado = { ok: true } | { ok: false; motivo: string; campo?: string }
 type Estado = EstadoConexion | 'sinTablero' | 'salaNoExiste' | 'lleno' | 'fuera'
 
 const TOPE_SALA = 10_000
-const TOPE_VIGILANCIA = 4_000
-const ESPERA_MAX = 8_000
+const TOPE_VIGILANCIA = 2_500
+const ESPERA_MAX = 4_000
 const BASE_RECONEXION = 500
 
 interface Sesion { clave: string; pin: string; yo: string }
@@ -53,7 +54,7 @@ const objeto = (x: unknown): x is Record<string, unknown> => typeof x === 'objec
 export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCelular {
   const abrir = op.abrir ?? abrirWebSocket
   const reloj = op.reloj ?? relojReal
-  const tiempoRespuesta = op.tiempoRespuesta ?? 15_000
+  const tiempoRespuesta = op.tiempoRespuesta ?? 5_000
   const reenvios = op.reenvios ?? 3
   const url = op.url ?? urlDelRelevo()
   const almacen = op.almacen ?? almacenDeSala(sala)
@@ -67,6 +68,7 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
   let cancelarReconexion: (() => void) | null = null
   let ultimoMensaje = 0
   let cancelarVigilancia: (() => void) | null = null
+  const pulso = crearPulso({ reloj, enviar: () => enviarRelevo({ t: 'pulso' }), alMorir: () => darPorMuerta() })
   /** Mensajes de sala (entrar, perfil, retomar) que esperan a que el tablero esté conectado. */
   let enCola: object[] = []
   /** Solo una jugada en vuelo: su identificador se reenvía tal cual. */
@@ -173,6 +175,19 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
         esperando.value = []
         if (esperandoSala?.tipo === 'perfil') cerrarEsperaSala({ ok: true })
         return
+      case 'mesa':
+        info.value = m.info
+        if (m.info.pausada) vence.value = null
+        if (esperandoSala?.tipo === 'perfil') cerrarEsperaSala({ ok: true })
+        return
+      case 'reloj':
+        vence.value = m.quedan === null ? null : reloj.ahora() + m.quedan
+        return
+      case 'sinAsiento':
+        olvidarSesion()
+        vista.value = null
+        cerrarJugada({ ok: false, error: 'Ya no tienes asiento en esta mesa.' })
+        return
       case 'bienvenido':
         guardarSesion({ clave: m.clave, pin: m.pin, yo: m.asiento })
         expulsado = false
@@ -214,7 +229,9 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
     let m: unknown
     try { m = JSON.parse(texto) } catch { return }
     if (!objeto(m) || typeof m.t !== 'string') return
+    pulso.vivo(m.t === 'pulso')
     switch (m.t) {
+      case 'pulso': return
       case 'conectado':
         tableroPresente = true
         conexion.value = 'lista'
@@ -253,13 +270,28 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
       mensaje(t) { if (socket === ws) alRelevo(t) },
       cerrado() {
         if (socket !== ws) return
-        socket = null
-        tableroPresente = false
-        cancelarVigilancia?.()
-        programarReconexion()
+        alCaer()
       },
     })
     socket = ws
+    pulso.abrir()
+  }
+
+  function alCaer(): void {
+    socket = null
+    tableroPresente = false
+    pulso.parar()
+    cancelarVigilancia?.()
+    cancelarVigilancia = null
+    programarReconexion()
+  }
+
+  /** La red se fue sin avisar: no se espera a que el navegador lo note, que puede tardar un minuto. */
+  function darPorMuerta(): void {
+    const viejo = socket
+    if (!viejo) return
+    alCaer()
+    viejo.cerrar()
   }
 
   function programarReconexion(): void {
@@ -286,7 +318,9 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
     cancelarVigilancia?.()
     cancelarVigilancia = reloj.tras(TOPE_VIGILANCIA, () => {
       cancelarVigilancia = null
-      if (ultimoMensaje < enviadoEn) socket?.cerrar()
+      if (ultimoMensaje >= enviadoEn) return
+      reintento = 0
+      darPorMuerta()
     })
   }
 
@@ -357,6 +391,7 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
       cerrada = true
       cancelarReconexion?.()
       cancelarVigilancia?.()
+      pulso.parar()
       socket?.cerrar()
       socket = null
       doc?.removeEventListener('visibilitychange', alVisible)

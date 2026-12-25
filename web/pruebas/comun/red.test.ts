@@ -104,6 +104,39 @@ describe('conexión del celular', () => {
     expect(c.rel.enlaces).toHaveLength(1)
   })
 
+  it('si la conexión muere sin avisar, lo nota en segundos y reconecta', () => {
+    const c = celular()
+    conectado(c)
+    c.reloj.avanzar(4_000) // sin mensajes en este tramo: pregunta en el siguiente
+    c.reloj.avanzar(4_000)
+    expect(c.enlace().enviados.at(-1)).toEqual({ t: 'pulso' })
+    c.enlace().entrega({ t: 'pulso' })
+    expect(c.rel.enlaces).toHaveLength(1)
+    c.reloj.avanzar(13_000)
+    expect(c.rel.enlaces.length).toBeGreaterThan(1)
+  })
+
+  it('un servidor que no conoce los pulsos no provoca cortes', () => {
+    const c = celular()
+    conectado(c)
+    c.reloj.avanzar(120_000)
+    expect(c.rel.enlaces).toHaveLength(1)
+  })
+
+  it('si al conectar nadie contesta, lo intenta de nuevo', () => {
+    const c = celular()
+    c.reloj.avanzar(7_600)
+    expect(c.rel.enlaces).toHaveLength(2)
+  })
+
+  it('si su clave ya no vale, olvida el asiento y puede entrar de nuevo', () => {
+    const almacen = almacenFalso(JSON.stringify({ clave: CLAVE, pin: '1234', yo: 'a1' }))
+    const c = celular({}, almacen)
+    conectado(c)
+    c.enlace().entrega({ t: 'sinAsiento' })
+    expect([c.mesa.yo.value, almacen.valor, c.mesa.conexion.value]).toEqual([null, null, 'lista'])
+  })
+
   it('cerrar corta la conexión y ya no reconecta', () => {
     const c = celular()
     conectado(c)
@@ -237,5 +270,20 @@ describe('jugadas', () => {
     c.enlace().entrega({ t: 'estado', vista: { partida: 'P1', version: 8 } as never, opciones: [], esperando: [], quedan: 4000, eventos: [{ tipo: 'dinero' }] as never })
     expect(vistos).toEqual([[{ tipo: 'dinero' }], 8])
     expect(c.mesa.vence.value).not.toBeNull()
+  })
+
+  it('la sala se actualiza durante la partida sin tocar la vista', () => {
+    const c = enPartida()
+    c.enlace().entrega({ t: 'mesa', info: { sala: 'ABCD', pausada: true, asientos: [] } as never })
+    expect(c.mesa.info.value?.pausada).toBe(true)
+    expect(c.mesa.vista.value?.version).toBe(7)
+  })
+
+  it('el reloj del tablero se detiene y sigue', () => {
+    const c = enPartida()
+    c.enlace().entrega({ t: 'reloj', quedan: 5000 })
+    expect(c.mesa.vence.value).toBe(c.reloj.ahora() + 5000)
+    c.enlace().entrega({ t: 'reloj', quedan: null })
+    expect(c.mesa.vence.value).toBeNull()
   })
 })

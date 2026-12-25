@@ -122,6 +122,17 @@ test('corta los mensajes demasiado grandes', async () => {
   expect(await tablero.recibir()).toEqual({ seva: a.id })
 })
 
+test('contesta los pulsos y corta a un celular con mensajes de más de 16 KB', async () => {
+  const { tablero, sala } = await mesa()
+  const a = await sentar(tablero, sala)
+  a.cel.enviar({ t: 'pulso' })
+  expect(await a.cel.recibir()).toEqual({ t: 'pulso' })
+  tablero.enviar({ t: 'pulso' })
+  expect(await tablero.recibir()).toEqual({ t: 'pulso' })
+  a.cel.enviar({ t: 'jugada', relleno: 'x'.repeat(17 * 1024) })
+  expect(await a.cel.cierre).toBe(1009)
+})
+
 test('rechaza un origen ajeno y acepta el propio', async () => {
   await expect(conectar('http://malo.example')).rejects.toThrow('403')
   await expect(conectar('null')).rejects.toThrow('403')

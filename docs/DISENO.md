@@ -61,6 +61,9 @@ android/   app Kotlin con WebView y servidor Ktor (pendiente)
 - **El tablero dice qué puede hacer cada jugador.** Cada celular recibe su lista de acciones permitidas y solo dibuja esos botones. El motor igual valida.
 - **Fases con pila.** `tirar`, `decidirCompra`, `subasta`, `deuda`, `administrar`, `trato`, `fin`. Subasta, deuda y trato interrumpen, se resuelven y devuelven el turno a donde estaba.
 - **Las animaciones no deciden.** El motor calcula la jugada y emite eventos; el tablero los anima en fila. Los celulares muestran el nuevo saldo cuando el tablero avisa que terminó, con un máximo de espera para no bloquearse.
+- **Nadie se entera antes.** Mientras el tablero anima unos dados, los celulares (también el que recién vuelve a entrar) ven la jugada anterior; las siguientes les llegan en orden.
+- **Cortes que no avisan.** Tablero y celulares mandan un `pulso` al relevo si pasan 4 s sin mensajes; si no contesta, reconectan en segundos.
+- **Freno a intrusos.** El relevo corta tras 5 códigos fallidos, limita fallos y conexiones por aparato, el tamaño de los mensajes del celular (16 KB) y las conexiones sin presentarse. La página lleva una política de contenido que solo permite lo propio.
 - **Partidas separadas.** Cada partida tiene código propio; un mensaje de otra partida se descarta.
 - **Reconexión.** La clave del jugador se guarda en su celular: si se cierra o se queda sin batería, vuelve a su asiento. Con el QR y su PIN puede retomar desde otro aparato.
 - **El tablero guarda la partida tras cada acción** y ofrece continuarla si se reinicia.
@@ -85,13 +88,17 @@ Valores en `datos/tablero.json`.
 - **Deuda.** Si no alcanza, se abre la fase de deuda: vender, hipotecar o negociar hasta cubrirla, o declararse en bancarrota.
 - **Bancarrota.** Contra un jugador: recibe todo lo que queda. Contra el banco: las propiedades se subastan. Gana el último en pie.
 
-**Configurable:** dinero inicial, pago por vuelta, subastas, pozo del Mirador, límite de tiempo con victoria por patrimonio y tiempo máximo por decisión.
+**Configurable:** dinero inicial, pago por vuelta, subastas, pozo del Mirador, límite de tiempo con victoria por patrimonio, tiempo máximo por decisión y reloj del remate.
 
 **Decisiones que completan las reglas** (el motor las cumple y las prueba):
 - Se construye, vende e hipoteca en el turno propio. También se vende e hipoteca para cubrir una deuda o para pujar por una propiedad.
+- El remate tiene un reloj para todos: 20 s al abrir y al menos 10 s tras cada puja (`segundosSubasta`; `null` lo apaga). Al vencer gana quien va primero. No espera a los ausentes.
 - La subasta sube de S/ 5 en S/ 5. Quien no llega al mínimo ni vendiendo todo sale solo.
 - Cuando queda una casa u hotel y otro jugador también podría ponerla, se subasta desde lo que pagaría quien la pidió. Si gana otro, elige dónde va.
 - Vender un grupo entero siempre se puede, aunque el banco no tenga casas para bajar un hotel.
+- `bajarGrupo`: si el banco no tiene cuatro casas para bajar un hotel, el grupo baja parejo hasta donde alcancen.
+- Quien recibe una hipotecada y la levanta antes de terminar su siguiente turno no paga el 10 % por segunda vez.
+- Lo de quien sale se remata después de lo que esté en curso, para que nadie ofrezca dos veces el mismo dinero.
 - Un trato exige que ambos den algo, y solo uno pone dinero. Quien debe no puede ceder algo por menos de lo que le daría el banco. Hay 5 propuestas por persona y turno.
 - La bancarrota solo se ofrece cuando de verdad no se puede cubrir la deuda. Si se debía a varios, el efectivo se reparte y lo demás se subasta.
 - Con límite de tiempo se completa la ronda, para que todos jueguen los mismos turnos.

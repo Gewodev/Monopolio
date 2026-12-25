@@ -7,7 +7,7 @@ import {
 import { casillas, COMISARIA, economia, esPropiedad, grupos, mazoDe, mazos, prediosDe, propiedad, propiedades, tarjetas } from './datos.ts'
 import {
   BANCO, POZO,
-  type Azar, type Config, type Construccion, type Cuenta, type Efecto, type Estado, type Evento, type Fase, type FaseSubasta,
+  type Azar, type Config, type Construccion, type Cuenta, type Efecto, type Estado, type Evento, type Fase, type FaseDeuda, type FaseSubasta,
   type Jugador, type Lote, type Motivo, type NombreMazo, type ObjetoSubasta, type Parte, type Vista,
 } from './tipos.ts'
 import { revisar } from './validar.ts'
@@ -528,7 +528,7 @@ export function retirarJugador(estado: Estado, id: string): Resultado {
   if (f.tipo === 'fin') return { ok: false, error: 'La partida ya terminó.' }
   const c: Jugada = { e: clonar(estado), ev: [], azar: () => { throw new Error('Retirar no usa azar') } }
   // Su deuda puede estar debajo de otra cosa: un trato que propuso para pagarla o la deuda de alguien más.
-  eliminar(c, id, estado.fases.findLast(x => x.tipo === 'deuda' && x.deudor === id)?.partes ?? [])
+  eliminar(c, id, estado.fases.findLast((x): x is FaseDeuda => x.tipo === 'deuda' && x.deudor === id)?.partes ?? [])
   continuar(c)
   c.e.version++
   return { ok: true, estado: c.e, eventos: c.ev }

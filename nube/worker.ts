@@ -1,5 +1,5 @@
 /**
- * TUNANTE en Cloudflare. Sirve la web y pasa mensajes entre el tablero y los celulares con el mismo
+ * PERUPOLY en Cloudflare. Sirve la web y pasa mensajes entre el tablero y los celulares con el mismo
  * protocolo que `relevo/src/relevo.ts`. No conoce las reglas: la partida vive en el tablero.
  */
 interface Entorno { WEB: Fetcher; SALAS: DurableObjectNamespace }
@@ -10,6 +10,8 @@ const LETRAS = 'ACDEFGHJKLMNPRTUVWXY34679'
 const MAX_SALAS = 400, MAX_CELULARES = 24, MAX_POR_SEGUNDO = 60, MAX_LARGO = 256 * 1024
 // Todos los de una mesa salen por la misma IP (hasta 25); el margen es para varias mesas y reconexiones.
 const MAX_POR_IP = 100, MAX_FALLOS = 5, CELULAR_MUDO = 10 * 60_000
+// Una jugada ocupa menos de 2 KB. Los fallos por minuto dejan reconectar a una mesa entera y frenan a quien prueba códigos.
+const MAX_LARGO_CELULAR = 16 * 1024, MAX_FALLOS_POR_MINUTO = 90, TOPE_PRESENTARSE = 15_000
 
 /** El navegador manda `Origin`; «null» u otra basura cuentan como ajeno. */
 function mismoOrigen(origen: string | null, url: string): boolean {
@@ -51,6 +53,8 @@ export class Salas implements DurableObject {
   private salas = new Map<string, Sala>()
   private porIp = new Map<string, number>()
   private ultimoDe = new WeakMap<WebSocket, number>()
+  private fallosPorIp = new Map<string, number>()
+  private minuto = 0
 
   fetch(req: Request): Response {
     const ip = req.headers.get('CF-Connecting-IP') ?? 'local'
@@ -59,7 +63,7 @@ export class Salas implements DurableObject {
     this.porIp.set(ip, abiertas + 1)
     const [cliente, ws] = Object.values(new WebSocketPair()) as [WebSocket, WebSocket]
     ws.accept()
-    this.atender(ws, () => {
+    this.atender(ws, ip, () => {
       const n = (this.porIp.get(ip) ?? 1) - 1
       if (n > 0) this.porIp.set(ip, n)
       else this.porIp.delete(ip)
@@ -67,13 +71,20 @@ export class Salas implements DurableObject {
     return new Response(null, { status: 101, webSocket: cliente })
   }
 
-  private atender(ws: WebSocket, liberar: () => void): void {
+  private frenado(ip: string): boolean {
+    const ahora = Math.floor(Date.now() / 60_000)
+    if (ahora !== this.minuto) { this.minuto = ahora; this.fallosPorIp.clear() }
+    return (this.fallosPorIp.get(ip) ?? 0) >= MAX_FALLOS_POR_MINUTO
+  }
+
+  private atender(ws: WebSocket, ip: string, liberar: () => void): void {
     let papel: Papel | null = null
     let ventana = 0, cuenta = 0, fallos = 0, ido = false
     const cortar = (codigo: number, motivo: string): void => {
       try { ws.close(codigo, motivo) } catch { /* ya estaba cerrada */ }
       alIrse()
     }
+    const presentarse = setTimeout(() => cortar(1008, 'Sin presentarse'), TOPE_PRESENTARSE)
     ws.addEventListener('message', ev => {
       if (ido) return
       this.ultimoDe.set(ws, Date.now())
@@ -81,15 +92,19 @@ export class Salas implements DurableObject {
       if (ahora !== ventana) { ventana = ahora; cuenta = 0 }
       if (++cuenta > MAX_POR_SEGUNDO && papel?.id !== null) return
       if (typeof ev.data !== 'string') return
-      if (ev.data.length > MAX_LARGO) return cortar(1009, 'Mensaje demasiado grande')
+      if (ev.data.length > (papel?.id === null ? MAX_LARGO : MAX_LARGO_CELULAR)) return cortar(1009, 'Mensaje demasiado grande')
       let m: unknown
       try { m = JSON.parse(ev.data) } catch { return }
       if (!objeto(m)) return
+      if (m.t === 'pulso') return enviar(ws, { t: 'pulso' })
       if (papel === null) {
-        if (m.t === 'abrir') papel = this.abrir(ws, m)
-        else if (m.t === 'entrar') papel = this.entrar(ws, m)
+        if (m.t !== 'abrir' && m.t !== 'entrar') return
+        if (this.frenado(ip)) return cortar(1008, 'Demasiados intentos')
+        papel = m.t === 'abrir' ? this.abrir(ws, m) : this.entrar(ws, m)
+        if (papel) return clearTimeout(presentarse)
+        this.fallosPorIp.set(ip, (this.fallosPorIp.get(ip) ?? 0) + 1)
         // Frena a quien prueba códigos o claves a ciegas
-        if (!papel && ++fallos >= MAX_FALLOS) cortar(1008, 'Demasiados intentos')
+        if (++fallos >= MAX_FALLOS) cortar(1008, 'Demasiados intentos')
       } else if (papel.id === null) {
         if (papel.sala.tablero !== ws) return
         if (m.a === '*') for (const c of papel.sala.celulares.values()) enviar(c, m.m)
@@ -97,7 +112,7 @@ export class Salas implements DurableObject {
       } else enviar(papel.sala.tablero, { de: papel.id, m })
     })
     const alIrse = (): void => {
-      if (!ido) { ido = true; liberar() }
+      if (!ido) { ido = true; clearTimeout(presentarse); liberar() }
       if (!papel) return
       const { sala, id } = papel
       papel = null
