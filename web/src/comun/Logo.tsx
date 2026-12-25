@@ -1,3 +1,4 @@
+import '../arte/logo.css'
 import { logoHtml } from '../arte/logo.ts'
 import { JUEGO } from './marca.ts'
 

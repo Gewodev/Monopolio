@@ -1,4 +1,4 @@
-# PERUPOLY (en el código todavía dice TUNANTE; antes «Soles y Solares»)
+# PERUPOLY (antes TUNANTE y «Soles y Solares»)
 
 Juego de mesa digital de compra y alquiler de propiedades, ambientado en el Perú. Una tablet o celular es el tablero 3D; el celular de cada jugador es su billetera. Se juega en una misma mesa. Habla con el usuario en español.
 
@@ -7,8 +7,8 @@ Juego de mesa digital de compra y alquiler de propiedades, ambientado en el Per�
 ## Decidido por el usuario
 - El tablero es una tablet o un celular. No hay PC en la mesa.
 - Las jugadas se hacen desde cada celular; las animaciones se ven en el tablero.
-- Estilo visual: juego de caja clásico y original, sin flores ni retablo. Fotos reales, casas verdes, hoteles rojos, cartas horizontales.
-- El personaje pasa a ser una pareja huanca de la sierra, en 2D, amigable y animada, en lugar del Chuto que hoy está en el código: va en el tablero, las cartas, los billetes y las pantallas; nunca es una ficha ni un modelo 3D.
+- Estilo visual: juego de caja clásico y original, sin flores ni retablo. Fotos reales, casas verdes, hoteles rojos. Títulos verticales de 50 × 80 mm con su postal al lado; cartas de mazo horizontales.
+- El personaje es una pareja huanca de la sierra, en 2D, amigable y animada (`web/src/arte/huancas.ts`, `<Anfitrion/>`): va en el tablero, las cartas, los billetes y las pantallas; nunca es una ficha ni un modelo 3D.
 - Reglas clásicas completas: subasta, construcción pareja, hipoteca, comisaría, tratos, bancarrota. Configurables antes de empezar.
 - Las fichas, casas y hoteles se modelan en Blender.
 - Quiere nivel de juego de consola, algo más minimalista y muy dinámico: tipografía y botones nuevos, celular sin espacios vacíos ni textos cortados, jugadores alrededor del tablero sin bloques simples.
@@ -19,7 +19,6 @@ Juego de mesa digital de compra y alquiler de propiedades, ambientado en el Per�
 
 ## Pendiente de confirmar
 - Si la tablet es Android o iPad. Cambia el hito 7 (ver "Conexión" en el diseño).
-- Aplicar el nombre PERUPOLY, ya elegido por el usuario. En la interfaz se cambia en `web/src/comun/marca.ts`; en lo impreso, en `logo()` de `arte/impresion/estilo.mjs`.
 
 ## Reglas del proyecto
 - Es un juego original, aunque el usuario pida una copia idéntica. No usar el nombre, logo, mascota, tablero, precios, textos de tarjetas, tipografía ni fichas de Monopoly/Monopolio. Solo se comparte la mecánica.
@@ -45,8 +44,10 @@ Juego de mesa digital de compra y alquiler de propiedades, ambientado en el Per�
 - Pantallas del celular sin red: `/jugar?demo=compra|subasta|deuda|trato|comisaria|colocar|rica|sala|fin|partida|cobro|pago|carta|espera` (solo en desarrollo). Tablero sin red: `/tablero?demo=sala|turno|compra|pobre|subasta|trato|deuda|colocar|fin&n=0..8`, y `mesa.jugada(eventos, cambiar)` en la consola anima lo que haga falta. Escena 3D: `/escena-demo.html`. Mesa llena de verdad: `web/pruebas/mesa-llena.ts`.
 - `web/src/comun/contrato.ts` es el contrato entre tablero, celular y escena: cambiarlo afecta a los tres.
 - Fichas: `sh arte/ver.sh <ficha> [--hornear | --cara]`. Tablero, casas, dados y mesa: `sh herramientas/blender.sh -b --factory-startup -P arte/hacer_tablero.py -- [tablero] [piezas] [mesa]`.
-- Impreso: `node arte/impresion/tablero.mjs`, `node arte/impresion/cartas.mjs [lámina]` y luego `uv run --no-project --with pillow python arte/impresion/cortar.py`. Tras cambiar `datos/` hay que reimprimir.
-- Fotos: `arte/fotos/elegidas.json` dice cuál va en cada casilla; `elegir.py` las baja con su crédito. Solo licencias libres.
+- Cartas: el HTML está en `web/src/arte/cartas.ts` y las medidas (en mm de la carta real) en `cartas.css`; lo usan la interfaz (`web/src/comun/Cartas.tsx`) y la imprenta. Todas a la vista: `/cartas-demo.html?ancho=300`.
+- Impreso: `node arte/impresion/tablero.mjs`, `node arte/impresion/cartas.mjs [lámina]` y luego `uv run --no-project --with pillow python arte/impresion/cortar.py`. El tablero va a `web/public/impreso`; las cartas, a `web/public/cartas`, con `filas.json` (dónde está cada fila de alquiler). Tras cambiar `datos/`, `cartas.ts` o `cartas.css` hay que reimprimir.
+- Fotos: `arte/fotos/elegidas.json` dice cuál va en cada casilla y `encuadre.json`, el recorte; `elegir.py` las baja con su crédito y saca los dos tamaños. Solo licencias libres.
+- Una clase de `cartas.css` no puede llamarse igual que otra del celular o del tablero: las cartas viven dentro de esas pantallas.
 - Nube: `pnpm --filter @soles/nube dev` prueba en local; `publicar` sube a Cloudflare (pedir permiso antes).
 - Al hornear, una malla orientada al revés sale negra y no se nota en la vista previa: revisa siempre `arte/salida/<nombre>.png` después de `--hornear`.
 - La lana y otros detalles que sobresalen necesitan más `EXTRUSION` en su archivo; los ojos van en una pieza llamada `Ojos` que no se hornea.
@@ -55,5 +56,4 @@ Juego de mesa digital de compra y alquiler de propiedades, ambientado en el Per�
 Hitos 1 a 6 hechos, con el rediseño de diciembre de 2026: tablero con mapa y 29 fotos reales, cartas y billetes impresos, dados con física, cámara que sigue la ficha y celular nuevo (vertical y echado).
 - Las franjas de jugadores leen `mesa.mostrado` (hasta donde llegó la animación), no `mesa.estado`.
 - En el celular, lo que cubre toda la pantalla usa `.velo-cel` y `createPortal`: `.contenido` recorta lo que tiene dentro.
-- `arte/fotos/encuadre.json` acomoda cada foto en casilla, carta y billete.
 Falta: publicar en Cloudflare, el hito 7 (app Android sin laptop) y probar con aparatos reales: iPhone sin internet, rendimiento en la tablet y sonido.
