@@ -2,7 +2,7 @@
 // uso: node arte/impresion/cartas.mjs [titulos] [reversos] [postales] [mazos] [dorsos] [billetes] [monedas]
 import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
-import { writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { cartaHtml, dorsoHtml, dorsoTituloHtml, postalHtml, reversoHtml, tituloHtml } from '../../web/src/arte/cartas.ts'
 import { huancaSvg } from '../../web/src/arte/huancas.ts'
 import { RAIZ, SALIDA, fotoCss, imprimir, navegador, tablero, tarjetas, url } from './estilo.mjs'
@@ -10,7 +10,9 @@ import { RAIZ, SALIDA, fotoCss, imprimir, navegador, tablero, tarjetas, url } fr
 const que = process.argv.slice(2)
 const quiere = q => que.length === 0 || que.includes(q)
 const M = 16
-const cortes = {}
+// Al imprimir solo algunas láminas se conservan los cortes de las demás
+const CORTES = join(SALIDA, 'cortes.json')
+const cortes = existsSync(CORTES) ? JSON.parse(readFileSync(CORTES, 'utf8')) : {}
 const fotoDe = id => url(join(RAIZ, 'web/public/cartas', `foto-${id}.webp`))
 const comprables = tablero.casillas.filter(c => c.precio)
 const LISA = '<style>.carta-cara{border-radius:0!important;box-shadow:none!important}</style>'
@@ -89,4 +91,4 @@ function moneda(v) {
     ${Array.from({ length: 28 }, (_, i) => `<path transform="rotate(${(i * 360) / 28}) translate(0 -152)" d="M0 -9L8 0L0 9L-8 0z" fill="${borde[2]}"/>`).join('')}<circle r="132" fill="url(#c${v}r)"/><circle r="124" fill="url(#c${v})"/>${texto(38, 178, v, 900, 100)}${texto(86, 42, v === 1 ? 'sol' : 'soles', 800, 100)}</svg>`
 }
 lamina('monedas', [5, 2, 1].map(v => [`moneda-${v}`, moneda(v)]), 3, 400, 400)
-writeFileSync(join(SALIDA, 'cortes.json'), JSON.stringify(cortes))
+writeFileSync(CORTES, JSON.stringify(cortes))
