@@ -114,6 +114,8 @@ export interface MesaTablero {
   jugarPor(asiento: string): void
   /** Lo saca de la partida; sus bienes siguen la regla de bancarrota. */
   retirar(asiento: string): void
+  /** Desconecta el celular que usa ese asiento y le cambia el código: para cuando no lo tiene su dueño. */
+  liberar(asiento: string): void
   /** Cierra la partida actual y vuelve a la sala con la misma gente. */
   otraPartida(): void
   cerrar(): void
@@ -123,6 +125,8 @@ export interface MesaTablero {
 export interface MesaCelular {
   /** Además de la conexión: la sala no existe, está llena, o me sacaron. */
   readonly conexion: ReadonlySignal<EstadoConexion | 'sinTablero' | 'salaNoExiste' | 'lleno' | 'fuera'>
+  /** Por qué quedé fuera, en palabras para mostrar; `null` si me fui yo. */
+  readonly motivoFuera: ReadonlySignal<string | null>
   readonly info: ReadonlySignal<InfoSala | null>
   /** Mi asiento, o `null` si todavía no entro. */
   readonly yo: ReadonlySignal<string | null>
@@ -141,7 +145,10 @@ export interface MesaCelular {
   perfil(p: Partial<Perfil>): Promise<{ ok: true } | { ok: false; motivo: string; campo?: string }>
   retomar(asiento: string, pin: string): Promise<{ ok: true } | { ok: false; motivo: string; campo?: string }>
   jugar(a: Accion, gesto?: Gesto): Promise<{ ok: boolean; error?: string }>
+  /** En la sala deja el asiento libre. En plena partida solo se desconecta: con `reintentar` se vuelve sin PIN. */
   salir(): void
+  /** Vuelve a conectar ya mismo, sin recargar ni perder lo que se estaba armando. */
+  reintentar(): void
   cerrar(): void
 }
 

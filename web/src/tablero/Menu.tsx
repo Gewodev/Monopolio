@@ -1,5 +1,5 @@
 import { signal } from '@preact/signals'
-import { useState } from 'preact/hooks'
+import { useEffect, useState } from 'preact/hooks'
 import { colorDe } from '../comun/catalogo.ts'
 import type { MesaTablero } from '../comun/contrato.ts'
 import { Retrato } from '../comun/Retrato.tsx'
@@ -30,6 +30,19 @@ const OPCIONES = [
   { campo: 'calidad', nombre: 'Gráficos', valores: [['auto', 'Automáticos'], ['alta', 'Altos'], ['media', 'Medios'], ['baja', 'Ligeros']] },
 ] as const
 
+/** El PIN de cada quien solo se ve al pedirlo, y se tapa solo: la pantalla la miran todos. */
+function Codigo({ mesa, id, conectado }: { mesa: MesaTablero; id: string; conectado: boolean }) {
+  const [paso, setPaso] = useState<'nada' | 'seguro' | 'visto'>('nada')
+  useEffect(() => {
+    if (paso === 'nada') return
+    const t = setTimeout(() => setPaso('nada'), paso === 'visto' ? 12_000 : 4000)
+    return () => clearTimeout(t)
+  }, [paso])
+  if (paso === 'visto') return <button class="boton sol" onClick={() => setPaso('nada')}>PIN {mesa.pines.value[id] ?? '····'}</button>
+  if (conectado) return <button class={`boton ${paso === 'seguro' ? 'rojo' : 'noche'}`} onClick={() => { if (paso === 'seguro') { mesa.liberar(id); setPaso('visto') } else setPaso('seguro') }}>{paso === 'seguro' ? 'Sí, liberar' : 'Liberar'}</button>
+  return <button class="boton noche" onClick={() => setPaso('visto')}>Ver PIN</button>
+}
+
 export function Menu({ mesa, escena, cerrar }: { mesa: MesaTablero; escena: Escena | null; cerrar: () => void }) {
   const [parte, setParte] = useState<'gente' | 'ajustes'>('gente')
   const [salir, setSalir] = useState(false)
@@ -58,7 +71,8 @@ export function Menu({ mesa, escena, cerrar }: { mesa: MesaTablero; escena: Esce
                 return (
                   <li key={a.id} style={{ '--c': colorDe(a.color).hex }}>
                     <Retrato ficha={a.ficha} acabado={a.acabado} color={a.color} nombre={a.nombre} />
-                    <span><b>{a.nombre}</b><small>{activo ? <>PIN {mesa.pines.value[a.id] ?? '····'}{!a.conectado && ' · sin conexión'}</> : 'Fuera de la partida'}</small></span>
+                    <span><b>{a.nombre}</b><small>{!activo ? 'Fuera de la partida' : a.conectado ? 'Conectado' : 'Sin conexión'}</small></span>
+                    {activo && <Codigo mesa={mesa} id={a.id} conectado={a.conectado} />}
                     {etapa === 'jugando' && activo && <Retirar mesa={mesa} id={a.id} />}
                   </li>
                 )

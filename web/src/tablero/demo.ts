@@ -50,7 +50,7 @@ export function crearMesaDemo(params: URLSearchParams): MesaTableroRecuperable {
     conexion: signal('lista' as const), info, estado, enlaces: signal(['http://192.168.1.5:8080/jugar?s=KTRM']), pines: signal(Object.fromEntries(asientos.map((a, i) => [a.id, String(1357 + i * 911)]))),
     ausentes: signal([]), limites: signal({ decision: null, partida: null }), animando, mostrado, guardada: signal(null),
     get escena() { return animador }, usarAnimador(a: Animador) { animador = a }, configurar: (c: object) => { info.value = { ...info.value, config: { ...info.value.config, ...c } } },
-    sacarDeSala: nada, empezar: () => null, pausar: nada, jugarPor: nada, retirar: nada, otraPartida: nada, cerrar: nada, retomarGuardada: nada, descartarGuardada: nada,
+    sacarDeSala: nada, empezar: () => null, pausar: nada, jugarPor: nada, retirar: nada, liberar: nada, otraPartida: nada, cerrar: nada, retomarGuardada: nada, descartarGuardada: nada,
     /** Anima `eventos` y deja la mesa como la ponga `cambiar`. */
     async jugada(eventos: Evento[], cambiar: (e: Estado) => void = nada, gesto?: { jugador: string; fuerza: number; angulo: number }) {
       const e = structuredClone(estado.value!)

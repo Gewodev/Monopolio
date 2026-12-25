@@ -538,8 +538,12 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
   }
 
   function retomar(conn: string, asiento: string, pin: string): void {
+    if (pendiente) return noEntra(conn, 'En el tablero hay una partida por continuar. Entra cuando decidan.')
     const plaza = plazas.find(p => p.id === asiento)
     if (!plaza) return noEntra(conn, 'No encontramos ese asiento.', 'pin')
+    // Con el código de otro no se le quita el asiento a quien está jugando. Va antes del PIN: así tampoco se puede ir probando.
+    if ([...conectados].some(([otra, s]) => s === plaza.id && otra !== conn))
+      return noEntra(conn, `${plaza.nombre} está jugando desde otro celular. Si eres tú, cierra el juego ahí, o toca «Liberar» junto a tu nombre en el menú de la pantalla grande.`)
     const ahora = reloj.ahora()
     if (plaza.bloqueadoHasta > ahora)
       return noEntra(conn, `Demasiados intentos. Espera ${Math.ceil((plaza.bloqueadoHasta - ahora) / 1000)} segundos.`, 'pin')
@@ -550,12 +554,6 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
     }
     plaza.fallos = 0
     plaza.clave = aleatorio(32, BASE62) // el aparato anterior deja de valer
-    for (const [otra, s] of conectados) {
-      if (s === plaza.id && otra !== conn) {
-        conectados.delete(otra)
-        aCelular(otra, { t: 'fuera', motivo: 'Entraron con el PIN desde otro aparato.' })
-      }
-    }
     vincular(conn, plaza)
     aCelular(conn, { t: 'bienvenido', asiento: plaza.id, clave: plaza.clave, pin: plaza.pin })
     avisarMesa()
@@ -754,6 +752,20 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
         if (s === id) { conectados.delete(conn); aCelular(conn, { t: 'fuera', motivo: 'El anfitrión te sacó de la mesa.' }) }
       }
       difundir()
+      guardar()
+    },
+
+    liberar(id) {
+      const plaza = plazas.find(p => p.id === id)
+      if (!plaza) return
+      plaza.clave = aleatorio(32, BASE62)
+      plaza.pin = aleatorio(4, DIGITOS)
+      plaza.fallos = 0
+      plaza.bloqueadoHasta = 0
+      for (const [conn, s] of conectados) {
+        if (s === id) { conectados.delete(conn); aCelular(conn, { t: 'fuera', motivo: 'Liberaron tu asiento en la pantalla grande. Ahí está tu código nuevo.' }) }
+      }
+      avisarMesa()
       guardar()
     },
 

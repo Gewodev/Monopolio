@@ -53,7 +53,7 @@ export function Ajustes({ mesa, asiento, pin, asientos, onCerrar }: Props) {
       {error && <p class="error" role="alert">{error}</p>}
       {!salir ? <button class="boton contorno peligro" type="button" onClick={() => setSalir(true)}>Salir de la partida</button> : (
         <div class="confirmar" role="alertdialog" aria-label="Confirmar salida">
-          <p>Saldrás de la mesa. Para volver necesitas tu PIN <b>{pin}</b>.</p>
+          <p>Tu lugar te espera: puedes volver cuando quieras desde este celular, o desde otro con tu PIN <b>{pin}</b>.</p>
           <div class="par"><button class="boton oscuro" type="button" onClick={() => setSalir(false)}>Seguir jugando</button><button class="boton contorno peligro" type="button" onClick={() => mesa.salir()}>Sí, salir</button></div>
         </div>
       )}

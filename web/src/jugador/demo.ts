@@ -237,6 +237,7 @@ export function crearMesaDemo(escenario: string): MesaCelular {
 
   return {
     conexion: signal<'lista'>('lista'),
+    motivoFuera: signal<string | null>(null),
     info,
     yo,
     pin,
@@ -283,6 +284,7 @@ export function crearMesaDemo(escenario: string): MesaCelular {
     salir() {
       yo.value = null
     },
+    reintentar() {},
     cerrar() {
       if (temporizador !== null) clearTimeout(temporizador)
       escuchas.clear()

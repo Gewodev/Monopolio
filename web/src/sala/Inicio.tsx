@@ -5,6 +5,7 @@ import { Creditos } from '../comun/Creditos.tsx'
 import { FICHAS, retrato } from '../comun/catalogo.ts'
 import { Logo } from '../comun/Logo.tsx'
 import { ultimaMesa } from '../comun/memoria.ts'
+import { irAMesa, leerRegreso } from '../comun/regreso.ts'
 import { LEMA } from '../comun/marca.ts'
 import './sala.css'
 
@@ -23,7 +24,7 @@ export default function Inicio() {
   // En un celular casi siempre se viene a jugar, no a poner el tablero.
   const [celular] = useState(() => matchMedia('(pointer: coarse) and (max-width: 560px), (pointer: coarse) and (max-height: 480px)').matches)
   const ir = (c: string) => { if (c.length === 4) location.assign(`/jugar?s=${c}`) }
-  const poner = (v: string) => { const c = v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4); setCodigo(c); ir(c) }
+  const poner = (v: string) => { const pegado = v.length > 4 ? leerRegreso(v) : null; if (pegado) { irAMesa(pegado); return } const c = v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4); setCodigo(c); ir(c) }
   const entrar = (e: Event) => { e.preventDefault(); ir(codigo) }
   return (
     <main class="inicio">
@@ -53,7 +54,7 @@ export default function Inicio() {
               <form onSubmit={entrar}>
                 <h2>Código de la mesa</h2>
                 <p>Son las cuatro letras o números que se ven en el tablero, debajo del QR.</p>
-                <input class="codigo-entrada" value={codigo} autofocus maxLength={4} autocomplete="off" autocapitalize="characters" spellcheck={false} aria-label="Código de cuatro letras"
+                <input class="codigo-entrada" value={codigo} autofocus maxLength={300} autocomplete="off" autocapitalize="characters" spellcheck={false} aria-label="Código de cuatro letras"
                   onInput={e => poner(e.currentTarget.value)} />
                 <button class="boton rojo" disabled={codigo.length !== 4}>Entrar</button>
               </form>

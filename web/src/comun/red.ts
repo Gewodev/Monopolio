@@ -61,8 +61,8 @@ const objeto = (x: unknown): x is Record<string, unknown> => typeof x === 'objec
 export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCelular {
   const abrir = op.abrir ?? abrirWebSocket
   const reloj = op.reloj ?? relojReal
-  const tiempoRespuesta = op.tiempoRespuesta ?? 5_000
-  const reenvios = op.reenvios ?? 3
+  const tiempoRespuesta = op.tiempoRespuesta ?? 2_000
+  const reenvios = op.reenvios ?? 6
   const url = op.url ?? urlDelRelevo()
   const almacen = op.almacen ?? almacenDeSala(sala)
 
@@ -88,6 +88,7 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
   const oyentes = new Set<(eventos: Evento[], vista: Vista) => void>()
 
   const conexion = signal<Estado>('conectando')
+  const motivoFuera = signal<string | null>(null)
   const info = signal<InfoSala | null>(null)
   const yo = signal<string | null>(sesion?.yo ?? null)
   const pin = signal<string | null>(sesion?.pin ?? null)
@@ -149,6 +150,7 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
       if (!enJuego) return
       if (enJuego.reenvios < reenvios) {
         enJuego.reenvios++
+        pulso.preguntar() // si la conexión murió, se sabe en segundos y la jugada sale por la nueva
         enviarJugada()
         armarJugada()
         return
@@ -185,6 +187,13 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
   function alMensajeTablero(m: AlCelular): void {
     switch (m.t) {
       case 'sala':
+        // Tengo asiento y esta mesa no lo conoce: se recargó y aún no tocan «Continuar». Lo que se veía sigue ahí.
+        // Si de verdad lo perdí, el tablero contesta «sinAsiento» al saludo.
+        if (sesion && m.info.etapa === 'sala' && !m.info.asientos.some(a => a.id === sesion?.yo)) {
+          conexion.value = 'sinTablero'
+          return
+        }
+        if (conexion.value === 'sinTablero') conexion.value = 'lista'
         info.value = m.info
         if (sesion && m.info.etapa !== 'sala') {
           // Tengo asiento y el tablero no me reconoce: el saludo no le llegó. Sin insistir, mi turno quedaría trabado.
@@ -207,6 +216,7 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
         return
       case 'sinAsiento':
         olvidarSesion()
+        conexion.value = 'lista'
         vista.value = null
         cerrarJugada({ ok: false, error: 'Ya no tienes asiento en esta mesa.' })
         return
@@ -239,7 +249,10 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
         return
       case 'fuera':
         expulsado = true
+        motivoFuera.value = m.motivo
         olvidarSesion()
+        vista.value = null
+        cerrarJugada({ ok: false, error: m.motivo })
         conexion.value = 'fuera'
         socket?.cerrar()
         return
@@ -364,6 +377,7 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
 
   return {
     conexion,
+    motivoFuera,
     info,
     yo,
     pin,
@@ -411,9 +425,32 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
     },
 
     salir() {
+      if (sesion && vista.value) {
+        if (listo()) enviarRelevo({ t: 'salir' } satisfies DelCelular)
+        cerrarJugada({ ok: false, error: 'Saliste de la mesa.' })
+        expulsado = true
+        motivoFuera.value = null
+        conexion.value = 'fuera'
+        cancelarReconexion?.()
+        cancelarReconexion = null
+        socket?.cerrar()
+        return
+      }
       if (sesion) enviarTablero({ t: 'salir' } satisfies DelCelular)
       olvidarSesion()
       vista.value = null
+    },
+
+    reintentar() {
+      if (cerrada) return
+      expulsado = false
+      const viejo = socket
+      if (viejo) { alCaer(); viejo.cerrar() }
+      cancelarReconexion?.()
+      cancelarReconexion = null
+      reintento = 0
+      if (conexion.value !== 'sinTablero') conexion.value = 'caida'
+      conectar()
     },
 
     cerrar() {
