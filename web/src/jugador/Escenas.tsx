@@ -1,6 +1,5 @@
-import { useState } from 'preact/hooks'
 import {
-  BANCO, bajada, casillas, cima, economia, grupos, nivelesDe, precioVenta, prediosDe, propiedad, titulo, totalDeuda,
+  bajada, casillas, cima, economia, grupos, propiedad, titulo, totalDeuda,
   type Accion, type Fase, type Opcion, type Vista,
 } from '@soles/motor'
 import { Anfitrion } from '../comun/Anfitrion.tsx'
@@ -13,6 +12,8 @@ import { recordarOrigen } from './Archivar.tsx'
 import { Boton, Disco, Escena, foto, FotoLugar, Obras, TituloVolteable, tono, useEchado } from './piezas.tsx'
 import { cobraHoy, contar, lugar, nombreDe, opcion, opcionEn, serieDe, SERIES, unir } from './util.ts'
 import { TratoLlegado } from './Cambiar.tsx'
+import { Deuda } from './Deuda.tsx'
+import { Subasta } from './Subasta.tsx'
 
 /** El módulo de los dados se carga aparte para que la entrada pese poco. */
 const Dados3D = diferido(() => import('./Dados3D.tsx').then(m => m.Dados3D), <div class="dados-mano" />)
@@ -27,6 +28,8 @@ export interface PropsEscena {
   alVolver: () => void
   abrir: (id: number, entre: number[]) => void
   contraofertar: (id: number) => void
+  /** Deja esta pantalla y va a elegir con quién cambiar. */
+  alTratar: () => void
 }
 
 /** La pantalla que pide la situación actual. */
@@ -133,93 +136,6 @@ function Compra({ mesa, vista, opciones, yo, jugar, alVolver, abrir, casilla }: 
   )
 }
 
-/** Remate en vivo. Cada botón dice la oferta completa, no el aumento. */
-function Subasta({ mesa, vista, opciones, yo, asientos, jugar, alVolver, abrir, fase }: PropsEscena & { fase: Extract<Fase, { tipo: 'subasta' }> }) {
-  const pujar = opcion(opciones, 'pujar'), retirar = opcion(opciones, 'retirarse')
-  const obj = fase.objeto
-  const lider = asientos.find(a => a.id === fase.lider)
-  const gano = fase.lider === yo
-  const enviando = mesa.enviando.value
-  const montos = pujar ? [...new Set([0, 5, 20, 50, 100].map(x => (fase.puja ? fase.puja + x : pujar.minimo + x)))].filter(m => m >= pujar.minimo).slice(0, 4).filter(m => m <= pujar.maximo) : []
-  const p = propiedad(obj.casilla)
-  return (
-    <Escena titulo="Subasta" clase="subasta" alVolver={alVolver} mesa={mesa} saldo={soles(miEfectivo(vista, yo))} estilo={tono(lider)} pie={<>
-      {pujar ? <div class="pujas">{montos.map((m, i) => (
-        <button key={i} class={`boton ${i ? 'oscuro' : 'dinero'}`} type="button" disabled={enviando} onClick={() => jugar({ tipo: 'pujar', monto: m })}>{soles(m)}</button>
-      ))}</div> : <p class="nota">{gano ? 'Vas ganando. Los demás deciden si suben.' : 'Ya no te alcanza para subir.'}</p>}
-      {retirar && <button class="boton contorno" type="button" disabled={enviando} onClick={() => jugar(retirar)}>Retirarme</button>}
-    </>}
-      alLado={<button type="button" class="subasta-lugar" onClick={() => abrir(obj.casilla, [obj.casilla])}>
-          <img src={foto(obj.casilla)} alt="" />
-          <span><b>{obj.clase === 'propiedad' ? p.nombre : obj.clase === 'hotel' ? 'Último hotel del banco' : 'Última casa del banco'}</b><small>{obj.clase === 'propiedad' ? `Precio ${soles(p.precio)}, cobra ${cobraHoy(vista, p.id)}` : `La pidieron para ${p.nombre}`}</small></span>
-          <Icono nombre="cartas" />
-        </button>}>
-      <div class={`martillo${gano ? ' gano' : ''}${lider ? ' con-lider' : ''}`}>
-        {lider ? <Disco a={lider} tam={92} /> : <Anfitrion pose="remate" quien="el" />}
-        <p>{gano ? 'Vas ganando con' : lider ? `${lider.nombre} ofrece` : 'Nadie ha ofrecido. Empieza en'}</p>
-        <strong key={fase.puja}>{soles(fase.puja || economia.subastaMinima)}</strong>
-      </div>
-      <ul class="en-pie" aria-label="Siguen en la subasta">
-        {vista.jugadores.filter(j => j.activo).map(j => {
-          const a = asientos.find(x => x.id === j.id)
-          return <li key={j.id} class={fase.enPie.includes(j.id) ? '' : 'salio'}><Disco a={a} tam={40} /><span>{j.id === yo ? 'Tú' : j.nombre}</span></li>
-        })}
-      </ul>
-    </Escena>
-  )
-}
-
-interface Sugerencia { clave: string; texto: string; lugar: string; valor: number; accion: Accion; casilla: number }
-
-/** No alcanza para pagar: cuánto falta y con qué se puede juntar, primero lo que alcanza perdiendo menos. */
-function Deuda({ mesa, vista, opciones, yo, jugar, alVolver, fase }: PropsEscena & { fase: Extract<Fase, { tipo: 'deuda' }> }) {
-  const [rendirse, setRendirse] = useState(false)
-  const efectivo = miEfectivo(vista, yo), total = totalDeuda(fase)
-  const faltan = Math.max(0, total - efectivo)
-  const enviando = mesa.enviando.value
-  const lista: Sugerencia[] = opciones.flatMap((o): Sugerencia[] => {
-    if (o.tipo === 'hipotecar') return [{ clave: `h${o.casilla}`, casilla: o.casilla, texto: 'Hipotecar', lugar: lugar(o.casilla), valor: propiedad(o.casilla).hipoteca, accion: o }]
-    if (o.tipo === 'venderConstruccion') {
-      const p = propiedad(o.casilla)
-      return p.tipo === 'predio' ? [{ clave: `c${o.casilla}`, casilla: o.casilla, texto: titulo(vista, o.casilla).nivel === 5 ? 'Vender el hotel' : 'Vender una casa', lugar: p.nombre, valor: precioVenta(p.grupo), accion: o }] : []
-    }
-    if (o.tipo === 'venderGrupo') {
-      const valor = nivelesDe(vista, o.grupo).reduce((s, n) => s + n, 0) * precioVenta(o.grupo)
-      return valor > 0 ? [{ clave: `g${o.grupo}`, casilla: prediosDe(o.grupo)[0]!.id, texto: 'Vender todo lo construido', lugar: grupos[o.grupo].nombre, valor, accion: o }] : []
-    }
-    if (o.tipo === 'bajarGrupo') return [{ clave: `b${o.grupo}`, casilla: prediosDe(o.grupo)[0]!.id, texto: 'Cambiar hoteles por casas', lugar: grupos[o.grupo].nombre, valor: bajada(vista, o.grupo)?.pago ?? 0, accion: o }]
-    return []
-  }).sort((a, b) => Number(b.valor >= faltan) - Number(a.valor >= faltan) || (a.valor >= faltan ? a.valor - b.valor : b.valor - a.valor))
-  const pagar = opcion(opciones, 'pagarDeuda'), quiebra = opcion(opciones, 'declararBancarrota')
-  return (
-    <Escena titulo={`Debes ${soles(total)}`} clase="deuda" alVolver={alVolver} mesa={mesa} saldo={soles(efectivo)} pie={rendirse && quiebra ? <>
-      <p class="nota">Entregas todo lo que tienes y sales de la partida. No se puede deshacer.</p>
-      <div class="par"><button class="boton oscuro" type="button" onClick={() => setRendirse(false)}>Seguir jugando</button><button class="boton contorno peligro" type="button" disabled={enviando} onClick={() => jugar(quiebra)}>Sí, quebrar</button></div>
-    </> : <>
-      <Boton clase="dinero principal" texto="Pagar" monto={pagar ? soles(total) : `Te faltan ${soles(faltan)}`} desactivado={!pagar} ocupado={enviando} alTocar={() => jugar({ tipo: 'pagarDeuda' })} />
-      {quiebra && <button class="boton contorno" type="button" onClick={() => setRendirse(true)}>Declararme en quiebra</button>}
-    </>}
-      alLado={<>
-      <div class="falta">
-        <Anfitrion pose={faltan ? 'pobre' : 'gana'} quien="ella" />
-        <div><p>{faltan ? 'Te faltan' : 'Ya te alcanza'}</p><strong>{soles(faltan || total)}</strong><p>para pagar{unir(fase.partes.map(p => (p.a === BANCO ? ' al banco' : ` a ${nombreDe(vista, p.a, yo)}`)))}</p></div>
-      </div>
-      <div class="barra-deuda" role="progressbar" aria-label="Cuánto cubres" aria-valuemin={0} aria-valuemax={total} aria-valuenow={Math.min(total, efectivo)}><span style={{ transform: `scaleX(${Math.min(1, efectivo / total)})` }} /></div>
-      </>}>
-      {lista.length > 0 && <>
-        <h2>{faltan ? 'Junta lo que falta' : 'También puedes'}</h2>
-        <ul class="filas">{lista.map(s => (
-          <li key={s.clave}><button type="button" class="fila" style={{ '--g': serieDe(s.casilla).color }} disabled={enviando} onClick={() => jugar(s.accion)}>
-            <img src={foto(s.casilla, true)} alt="" /><span><b>{s.lugar}</b><small>{s.texto}</small></span>
-            <strong>+{soles(s.valor)}<small>{!faltan ? '' : s.valor >= faltan ? 'alcanza' : `faltarían ${soles(faltan - s.valor)}`}</small></strong>
-          </button></li>
-        ))}</ul>
-      </>}
-      {!lista.length && faltan > 0 && <p class="nota">No te queda nada por vender. Puedes proponer un intercambio o declararte en quiebra.</p>}
-    </Escena>
-  )
-}
-
 /** Gané la última casa u hotel del banco: dónde va. */
 function Colocar({ mesa, vista, opciones, jugar, alVolver, fase }: PropsEscena & { fase: Extract<Fase, { tipo: 'colocar' }> }) {
   const sitios = opciones.filter((o): o is Extract<Opcion, { tipo: 'colocar' }> => o.tipo === 'colocar')
@@ -239,7 +155,7 @@ function Colocar({ mesa, vista, opciones, jugar, alVolver, fase }: PropsEscena &
 }
 
 /** Obras de un grupo completo: cuatro solares por terreno, poner y quitar, y cuánto sube el alquiler. */
-export function Construir({ clave, mesa, vista, opciones, yo, jugar, alVolver }: Omit<PropsEscena, 'asientos' | 'abrir' | 'contraofertar'> & { clave: string }) {
+export function Construir({ clave, mesa, vista, opciones, yo, jugar, alVolver }: Omit<PropsEscena, 'asientos' | 'abrir' | 'contraofertar' | 'alTratar'> & { clave: string }) {
   const s = SERIES.find(x => x.clave === clave)!
   const efectivo = miEfectivo(vista, yo)
   const enviando = mesa.enviando.value

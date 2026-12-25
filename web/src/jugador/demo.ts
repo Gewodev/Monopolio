@@ -9,7 +9,7 @@ import type { Acabado, Asiento, Gesto, InfoSala, MesaCelular, Perfil } from '../
  * Mesa de mentira para ver cada situación sin tablero: el motor real corre en memoria.
  * Solo se usa en desarrollo (`/jugar?demo=compra`). Jugador "yo" es quien mira; los demás juegan solos.
  */
-export const ESCENARIOS = ['compra', 'subasta', 'deuda', 'trato', 'comisaria', 'rica', 'sala', 'fin', 'colocar', 'partida', 'cobro', 'pago', 'carta', 'espera', 'cambio'] as const
+export const ESCENARIOS = ['compra', 'subasta', 'deuda', 'trato', 'comisaria', 'rica', 'sala', 'fin', 'colocar', 'partida', 'cobro', 'pago', 'carta', 'espera', 'cambio', 'puja', 'sinefectivo', 'truque', 'quiebra', 'cierres'] as const
 export type Escenario = (typeof ESCENARIOS)[number]
 
 const COLOR_DE: Record<string, string> = { yo: 'carmin', rosa: 'anil', bruno: 'maiz', tito: 'hoja' }
@@ -62,6 +62,25 @@ function preparar(escenario: Escenario, e: Estado): void {
       }]
       break
     }
+    // Un cambio cargado: hipoteca, dinero y grupos que se completan de los dos lados.
+    case 'truque': {
+      e.turno = idx('rosa')
+      const [n, s] = [prediosDe('norte').map(p => p.id), prediosDe('selva').map(p => p.id)]
+      poseer('yo', [...n.slice(0, 1), s[0]!, idCasillas[0]!]); poseer('rosa', [...n.slice(1), ...s.slice(1)]); e.titulos[n[1]!]!.hipotecada = true
+      e.fases = [{ tipo: 'tirar' }, { tipo: 'trato', id: 1, de: 'rosa', para: 'yo', doy: { dinero: 60, casillas: n.slice(1), salvoconductos: 0 }, recibo: { dinero: 0, casillas: [s[0]!, idCasillas[0]!], salvoconductos: 0 } }]
+      break
+    }
+    case 'puja': case 'sinefectivo':
+      e.turno = idx('rosa')
+      poseer('yo', [idCasillas[3]!, idCasillas[0]!, primeraDe('misti')])
+      if (escenario === 'sinefectivo') yo.efectivo = 60
+      e.fases = [{ tipo: 'subasta', objeto: { clase: 'propiedad', casilla: idCasillas[4]! }, enPie: ['yo', 'rosa', 'tito'], lider: 'rosa', puja: 85 }]
+      break
+    case 'quiebra':
+      e.turno = idx('yo'); yo.efectivo = 40; yo.salvoconductos = ['ch07']
+      poseer('yo', [idCasillas[0]!, idCasillas[3]!])
+      e.fases = [{ tipo: 'deuda', deudor: 'yo', partes: [{ a: 'rosa', monto: 750 }], motivo: 'alquiler' }]
+      break
     case 'comisaria':
       e.turno = idx('yo'); yo.casilla = COMISARIA; yo.comisaria = 1
       e.fases = [{ tipo: 'tirar' }]
@@ -186,7 +205,12 @@ export function crearMesaDemo(escenario: string): MesaCelular {
   // Eventos sueltos para ver las pantallas de cobro, pago y carta sin esperar a que salgan en la partida.
   const fingido: Evento[] = sel === 'cobro' ? [{ tipo: 'dinero', de: 'rosa', a: 'yo', monto: 250, motivo: 'alquiler' }]
     : sel === 'pago' ? [{ tipo: 'dinero', de: 'yo', a: 'rosa', monto: 60, motivo: 'alquiler' }]
-    : sel === 'carta' ? [{ tipo: 'tarjeta', jugador: 'yo', mazo: 'chasqui', tarjeta: 'ch08' }, { tipo: 'dinero', de: 'banco', a: 'yo', monto: 150, motivo: 'tarjeta' }] : []
+    : sel === 'carta' ? [{ tipo: 'tarjeta', jugador: 'yo', mazo: 'chasqui', tarjeta: 'ch08' }, { tipo: 'dinero', de: 'banco', a: 'yo', monto: 150, motivo: 'tarjeta' }]
+    : sel === 'cierres' ? [
+      { tipo: 'subastaCierra', objeto: { clase: 'propiedad', casilla: idCasillas[4]! }, ganador: 'rosa', monto: 120 },
+      { tipo: 'tratoCerrado', como: 'aceptado', trato: { id: 1, de: 'rosa', para: 'yo', doy: { dinero: 0, casillas: [], salvoconductos: 0 }, recibo: { dinero: 0, casillas: [], salvoconductos: 0 } } },
+      { tipo: 'eliminado', jugador: 'bruno', acreedor: 'rosa' },
+    ] : []
   if (fingido.length) {
     if (sel === 'cobro') estado!.jugadores.find(j => j.id === 'rosa')!.casilla = prediosDe('norte')[1]!.id
     setTimeout(() => emitir(fingido), 500)
