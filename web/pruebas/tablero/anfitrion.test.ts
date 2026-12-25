@@ -693,3 +693,48 @@ describe('tablero en internet', () => {
     })
   })
 })
+
+describe('un trato mientras otro juega', () => {
+  const oferta = (para: string) => ({ tipo: 'proponerTrato', para, doy: { dinero: 10, casillas: [], salvoconductos: 0 }, recibo: { dinero: 0, casillas: [1], salvoconductos: 0 } })
+  /** Tres jugadores; quien recibe tiene la casilla 1. Devuelve [turno, propone, recibe] como conexiones. */
+  async function mesaDeTres(animador?: Animador): Promise<{ b: Banco; turno: string; propone: string; recibe: string }> {
+    const b = await partidaCon(3, { animador })
+    const turno = turnoConn(b)
+    const [propone, recibe] = ['c1', 'c2', 'c3'].filter(c => c !== turno) as [string, string]
+    estadoDe(b).titulos[1]!.dueno = asientoDe(b, recibe)
+    return { b, turno, propone, recibe }
+  }
+
+  it('no se puede proponer con los dados en el aire; quien lanza no se entera', async () => {
+    const ctl = animadorControlado()
+    const { b, turno, propone, recibe } = await mesaDeTres(ctl.animador)
+    ctl.retener(true)
+    jugar(b, turno, 't1', { tipo: 'tirar' })
+    jugar(b, propone, 't2', oferta(asientoDe(b, recibe)))
+    expect(ultimoPara(b, propone, 'respuesta')).toMatchObject({ id: 't2', ok: false })
+    ctl.retener(false)
+    ctl.soltar()
+    await esperar()
+    expect(estadoDe(b).fases.some(f => f.tipo === 'trato')).toBe(false)
+  })
+
+  it('quien tiene el turno lanza aunque el trato siga pendiente y su destinatario se haya ido', async () => {
+    const { b, turno, propone, recibe } = await mesaDeTres()
+    jugar(b, propone, 't1', oferta(asientoDe(b, recibe)))
+    await esperar()
+    b.tab.entrega({ seva: recibe })
+    expect(b.mesa.ausentes.value).toEqual([])
+    jugar(b, turno, 't2', { tipo: 'tirar' })
+    expect(ultimoPara(b, turno, 'respuesta')).toMatchObject({ id: 't2', ok: true })
+  })
+
+  it('un trato aparte sin respuesta se da por rechazado', async () => {
+    const { b, propone, recibe } = await mesaDeTres()
+    jugar(b, propone, 't1', oferta(asientoDe(b, recibe)))
+    await esperar()
+    b.reloj.avanzar(80_000)
+    expect(estadoDe(b).fases.at(-1)!.tipo).toBe('trato')
+    b.reloj.avanzar(15_000)
+    expect(estadoDe(b).fases).toEqual([{ tipo: 'tirar' }])
+  })
+})
