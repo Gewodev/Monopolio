@@ -8,6 +8,7 @@ import { sonar, vibrar, type Sonido } from '../comun/sonido.ts'
 import { cargarModelo } from '../comun/modelos.ts'
 import { crearMesaCelular } from '../comun/red.ts'
 import { crearMesaDemo } from './demo.ts'
+import { BotonGuia } from '../guia/BotonGuia.tsx'
 import { Ajustes } from './Ajustes.tsx'
 import { Archivador } from './Archivador.tsx'
 import { avisoDe, type Aviso } from './avisos.ts'
@@ -109,7 +110,7 @@ function SalaEspera({ info, pin, yoId }: { info: InfoSala; pin: string | null; y
         </ul>
         <div class="sala-anfitrion"><Anfitrion pose={otros.length ? 'baile' : 'pututu'} quien="pareja" /></div>
       </section>
-      <footer><p>{otros.length ? 'La partida empieza en la pantalla grande.' : 'Llama a los demás: hacen falta dos para jugar.'}</p><p>Tu PIN para volver: <b>{pin ?? '----'}</b></p></footer>
+      <footer><BotonGuia config={info.config} /><p>{otros.length ? 'La partida empieza en la pantalla grande.' : 'Llama a los demás: hacen falta dos para jugar.'}</p><p>Tu PIN para volver: <b>{pin ?? '----'}</b></p></footer>
     </main>
   )
 }

@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks'
+import { BotonGuia } from '../guia/BotonGuia.tsx'
 import { Anfitrion } from '../comun/Anfitrion.tsx'
 import { Creditos } from '../comun/Creditos.tsx'
 import { FICHAS, retrato } from '../comun/catalogo.ts'
@@ -30,7 +31,8 @@ export default function Inicio() {
           <a class="boton sol grande" href="/tablero">Abrir el tablero</a>
           <button class="boton" onClick={() => setAbierto('unirse')}>Tengo un código</button>
           <div class="acciones-enlaces">
-            <button class="enlace" onClick={() => setAbierto('como')}>Cómo se juega</button>
+            <BotonGuia clase="enlace" />
+            <button class="enlace" onClick={() => setAbierto('como')}>Cómo conectarse</button>
             <button class="enlace" onClick={() => setAbierto('creditos')}>Créditos</button>
           </div>
         </div>
@@ -39,7 +41,7 @@ export default function Inicio() {
       <ul class="portada-fichas" aria-hidden="true">{ORDEN.map((id, i) => <li key={id} style={{ '--i': i }}><img src={retrato(id, (['oro', 'pintado', 'plata'] as const)[i % 3]!)} alt="" /></li>)}</ul>
       {abierto && (
         <div class="velo" onClick={e => e.target === e.currentTarget && setAbierto(null)}>
-          <section class="papel" role="dialog" aria-modal="true" aria-label={abierto === 'unirse' ? 'Entrar con código' : abierto === 'como' ? 'Cómo se juega' : 'Créditos'}>
+          <section class="papel" role="dialog" aria-modal="true" aria-label={abierto === 'unirse' ? 'Entrar con código' : abierto === 'como' ? 'Cómo conectarse' : 'Créditos'}>
             {abierto === 'unirse' ? (
               <form onSubmit={entrar}>
                 <h2>Código de la mesa</h2>
@@ -50,9 +52,8 @@ export default function Inicio() {
               </form>
             ) : abierto === 'creditos' ? <Creditos /> : (
               <>
-                <h2>Cómo se juega</h2>
+                <h2>Cómo conectarse</h2>
                 <ol class="pasos">{PASOS.map(([t, x]) => <li key={t}><b>{t}</b><span>{x}</span></li>)}</ol>
-                <p>Gana quien queda en pie cuando los demás quiebran, o quien tenga más patrimonio si ponen límite de tiempo.</p>
               </>
             )}
             <button class="enlace" onClick={() => setAbierto(null)}>Cerrar</button>
