@@ -1,0 +1,70 @@
+/** Reloj propio de las animaciones: cada tarea avanza con la velocidad elegida y resuelve al terminar. */
+interface Tarea {
+  t: number
+  dur: number
+  paso: (k: number) => void
+  res: () => void
+}
+
+export class Tiempo {
+  velocidad = 1
+  private tareas = new Set<Tarea>()
+
+  get activas(): boolean {
+    return this.tareas.size > 0
+  }
+
+  /** Llama `paso` con un valor de 0 a 1 durante `ms` (medidos a velocidad 1) y resuelve al final. */
+  anima(ms: number, paso: (k: number) => void): Promise<void> {
+    if (ms <= 0) {
+      paso(1)
+      return Promise.resolve()
+    }
+    return new Promise(res => this.tareas.add({ t: 0, dur: ms, paso, res }))
+  }
+
+  espera(ms: number): Promise<void> {
+    return this.anima(ms, () => undefined)
+  }
+
+  avanzar(dtMs: number): void {
+    if (this.tareas.size === 0) return
+    const d = Math.min(dtMs, 80) * this.velocidad
+    for (const tarea of [...this.tareas]) {
+      tarea.t += d
+      const k = Math.min(1, tarea.t / tarea.dur)
+      tarea.paso(k)
+      if (k >= 1) {
+        this.tareas.delete(tarea)
+        tarea.res()
+      }
+    }
+  }
+
+  /** Termina todo de golpe (al destruir o al poner un estado exacto). */
+  vaciar(): void {
+    for (const tarea of this.tareas) {
+      tarea.paso(1)
+      tarea.res()
+    }
+    this.tareas.clear()
+  }
+}
+
+export const ease = {
+  lineal: (k: number) => k,
+  entrada: (k: number) => 1 - (1 - k) ** 3,
+  salida: (k: number) => k ** 3,
+  suave: (k: number) => (k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2),
+  rebote: (k: number) => {
+    const n1 = 7.5625
+    const d1 = 2.75
+    if (k < 1 / d1) return n1 * k * k
+    if (k < 2 / d1) return n1 * (k -= 1.5 / d1) * k + 0.75
+    if (k < 2.5 / d1) return n1 * (k -= 2.25 / d1) * k + 0.9375
+    return n1 * (k -= 2.625 / d1) * k + 0.984375
+  },
+  arco: (k: number) => 4 * k * (1 - k),
+}
+
+export const lerp = (a: number, b: number, k: number): number => a + (b - a) * k

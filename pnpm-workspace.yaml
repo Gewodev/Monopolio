@@ -1,0 +1,8 @@
+packages:
+  - motor
+  - web
+  - relevo
+  - nube
+allowBuilds:
+  esbuild: true
+  workerd: true

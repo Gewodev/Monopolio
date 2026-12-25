@@ -1,0 +1,128 @@
+import type { ReadonlySignal } from '@preact/signals'
+import type { Accion, Config, Estado, Evento, Opcion, Solicitud, Vista } from '@soles/motor'
+
+/** Contrato entre el tablero (anfitrión), los celulares y la escena 3D. Cambiarlo afecta a todos. */
+
+export type Acabado = 'pintado' | 'oro' | 'plata'
+
+export interface Asiento {
+  id: string
+  nombre: string
+  ficha: string
+  /** Uno de `COLORES`. Único en la mesa: identifica al jugador en todas partes. */
+  color: string
+  acabado: Acabado
+  conectado: boolean
+}
+export interface Perfil { nombre: string; ficha: string; color: string; acabado: Acabado }
+
+export interface InfoSala {
+  sala: string
+  partida: string | null
+  etapa: 'sala' | 'jugando' | 'fin'
+  asientos: Asiento[]
+  config: Config
+  pausada: boolean
+}
+
+/** Lo que manda un celular. El tablero nunca confía en ello: sabe quién es por la conexión. */
+export type DelCelular =
+  | { t: 'hola'; clave?: string }
+  | ({ t: 'entrar' } & Perfil)
+  | ({ t: 'perfil' } & Partial<Perfil>)
+  | { t: 'retomar'; asiento: string; pin: string }
+  | { t: 'salir' }
+  | { t: 'jugada'; s: Omit<Solicitud, 'jugador'> }
+
+/** Lo que recibe un celular. Los cuatro últimos los manda el relevo, no el tablero. */
+export type AlCelular =
+  | { t: 'sala'; info: InfoSala }
+  /** Ya tiene asiento. La clave se guarda en el celular para volver a entrar. */
+  | { t: 'bienvenido'; asiento: string; clave: string; pin: string }
+  | { t: 'noEntra'; motivo: string; campo?: 'nombre' | 'ficha' | 'color' | 'pin' }
+  | {
+      t: 'estado'
+      vista: Vista
+      opciones: Opcion[]
+      /** A quiénes se espera. */
+      esperando: string[]
+      /** Milisegundos que quedan para decidir; `null` si no hay límite. */
+      quedan: number | null
+      /** Lo ocurrido desde el estado anterior, para avisos y movimientos de dinero. */
+      eventos: Evento[]
+    }
+  /** El tablero está animando una jugada; el nuevo estado llega cuando termina. */
+  | { t: 'animando'; jugador: string }
+  | { t: 'respuesta'; id: string; ok: boolean; error?: string }
+  | { t: 'fuera'; motivo: string }
+  | { t: 'conectado' | 'sinTablero' | 'salaNoExiste' | 'lleno' }
+
+/** Lo que el anfitrión necesita de la escena 3D. */
+export interface Animador {
+  /** Pone la escena en este estado sin animar (al cargar o tras un error). */
+  poner(estado: Estado, asientos: Asiento[]): void
+  /** Anima lo ocurrido y termina cuando el tablero ya muestra `despues`. Nunca debe rechazar. */
+  animar(eventos: Evento[], despues: Estado, asientos: Asiento[]): Promise<void>
+}
+
+export type EstadoConexion = 'conectando' | 'lista' | 'caida'
+
+/** El tablero visto por su interfaz. Lo implementa `tablero/anfitrion.ts`; el azar, el reloj y el guardado viven ahí. */
+export interface MesaTablero {
+  readonly conexion: ReadonlySignal<EstadoConexion>
+  readonly info: ReadonlySignal<InfoSala>
+  readonly estado: ReadonlySignal<Estado | null>
+  /** Direcciones completas para el QR, la mejor primero: `http://192.168.1.5:8080/jugar?s=ABCD`. */
+  readonly enlaces: ReadonlySignal<string[]>
+  /** PIN de cada asiento, para que el anfitrión se lo recuerde a quien lo olvidó. */
+  readonly pines: ReadonlySignal<Record<string, string>>
+  /** A quien se espera y no está conectado; la partida queda detenida hasta que vuelva o se decida. */
+  readonly ausentes: ReadonlySignal<string[]>
+  /** Hora (`Date.now()`) en que vence la decisión actual y en que vence la partida. */
+  readonly limites: ReadonlySignal<{ decision: number | null; partida: number | null }>
+  readonly animando: ReadonlySignal<boolean>
+  /** El estado hasta donde llegó la animación: lo que ya puede contarse en pantalla sin adelantar el resultado. */
+  readonly mostrado: ReadonlySignal<Estado | null>
+  usarAnimador(a: Animador): void
+  configurar(cambios: Partial<Config>): void
+  /** Quita de la sala a alguien antes de empezar. */
+  sacarDeSala(asiento: string): void
+  /** Devuelve el motivo si no se puede. */
+  empezar(): string | null
+  pausar(si: boolean): void
+  /** Juega la opción prudente por alguien ausente, solo esta vez. */
+  jugarPor(asiento: string): void
+  /** Lo saca de la partida; sus bienes siguen la regla de bancarrota. */
+  retirar(asiento: string): void
+  /** Cierra la partida actual y vuelve a la sala con la misma gente. */
+  otraPartida(): void
+  cerrar(): void
+}
+
+/** El celular visto por su interfaz. Lo implementa `comun/red.ts`. */
+export interface MesaCelular {
+  /** Además de la conexión: la sala no existe, está llena, o me sacaron. */
+  readonly conexion: ReadonlySignal<EstadoConexion | 'sinTablero' | 'salaNoExiste' | 'lleno' | 'fuera'>
+  readonly info: ReadonlySignal<InfoSala | null>
+  /** Mi asiento, o `null` si todavía no entro. */
+  readonly yo: ReadonlySignal<string | null>
+  readonly pin: ReadonlySignal<string | null>
+  readonly vista: ReadonlySignal<Vista | null>
+  readonly opciones: ReadonlySignal<Opcion[]>
+  readonly esperando: ReadonlySignal<string[]>
+  /** Hora local en que vence la decisión. */
+  readonly vence: ReadonlySignal<number | null>
+  /** El tablero está mostrando la jugada de alguien. */
+  readonly animando: ReadonlySignal<string | null>
+  /** Hay una jugada mía viajando: los botones deben quedar en espera. */
+  readonly enviando: ReadonlySignal<boolean>
+  alPasar(cb: (eventos: Evento[], vista: Vista) => void): () => void
+  entrar(p: Perfil): Promise<{ ok: true } | { ok: false; motivo: string; campo?: string }>
+  perfil(p: Partial<Perfil>): Promise<{ ok: true } | { ok: false; motivo: string; campo?: string }>
+  retomar(asiento: string, pin: string): Promise<{ ok: true } | { ok: false; motivo: string; campo?: string }>
+  jugar(a: Accion): Promise<{ ok: boolean; error?: string }>
+  salir(): void
+  cerrar(): void
+}
+
+export type { Accion, Config, Estado, Evento, Opcion, Vista }

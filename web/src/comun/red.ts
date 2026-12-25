@@ -1,0 +1,394 @@
+import { signal } from '@preact/signals'
+import type { Accion, Evento, Opcion, Vista } from '@soles/motor'
+import type { AlCelular, DelCelular, EstadoConexion, InfoSala, MesaCelular, Perfil } from './contrato.ts'
+
+/** Transporte mínimo, igual que en el tablero. Los eventos llegan después de que `abrir` devuelve el socket. */
+export interface Socket { enviar(texto: string): void; cerrar(): void }
+export interface EventosSocket { abierto(): void; mensaje(texto: string): void; cerrado(): void }
+export type Abridor = (url: string, eventos: EventosSocket) => Socket
+export interface Almacen { leer(): string | null; escribir(texto: string): void; borrar(): void }
+export interface Reloj { ahora(): number; tras(ms: number, fn: () => void): () => void }
+
+export interface OpcionesCelular {
+  abrir?: Abridor
+  /** Guarda clave, PIN y asiento de esta sala. Por defecto, localStorage. */
+  almacen?: Almacen
+  reloj?: Reloj
+  url?: string
+  /** Hasta cuánto esperar la respuesta del tablero antes de reenviar o rendirse. */
+  tiempoRespuesta?: number
+  /** Cuántas veces reenviar una jugada con el mismo identificador. */
+  reenvios?: number
+}
+
+type Resultado = { ok: true } | { ok: false; motivo: string; campo?: string }
+type Estado = EstadoConexion | 'sinTablero' | 'salaNoExiste' | 'lleno' | 'fuera'
+
+const TOPE_SALA = 10_000
+const TOPE_VIGILANCIA = 4_000
+const ESPERA_MAX = 8_000
+const BASE_RECONEXION = 500
+
+interface Sesion { clave: string; pin: string; yo: string }
+
+const relojReal: Reloj = {
+  ahora: () => Date.now(),
+  tras: (ms, fn) => { const id = setTimeout(fn, ms); return () => clearTimeout(id) },
+}
+const abrirWebSocket: Abridor = (url, eventos) => {
+  const ws = new WebSocket(url)
+  ws.onopen = () => eventos.abierto()
+  ws.onmessage = e => eventos.mensaje(String(e.data))
+  ws.onclose = () => eventos.cerrado()
+  ws.onerror = () => ws.close()
+  return {
+    enviar: t => { if (ws.readyState === WebSocket.OPEN) ws.send(t) },
+    cerrar: () => ws.close(),
+  }
+}
+const nuevoId = (): string => Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join('')
+const objeto = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
+
+/** El celular visto por sus pantallas. La clave de la sala queda en el celular; el tablero decide todo. */
+export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCelular {
+  const abrir = op.abrir ?? abrirWebSocket
+  const reloj = op.reloj ?? relojReal
+  const tiempoRespuesta = op.tiempoRespuesta ?? 15_000
+  const reenvios = op.reenvios ?? 3
+  const url = op.url ?? urlDelRelevo()
+  const almacen = op.almacen ?? almacenDeSala(sala)
+
+  let sesion: Sesion | null = leerSesion(almacen.leer())
+  let socket: Socket | null = null
+  let tableroPresente = false
+  let expulsado = false
+  let cerrada = false
+  let reintento = 0
+  let cancelarReconexion: (() => void) | null = null
+  let ultimoMensaje = 0
+  let cancelarVigilancia: (() => void) | null = null
+  /** Mensajes de sala (entrar, perfil, retomar) que esperan a que el tablero esté conectado. */
+  let enCola: object[] = []
+  /** Solo una jugada en vuelo: su identificador se reenvía tal cual. */
+  let enJuego: { id: string; mensaje: object; resolver: (r: { ok: boolean; error?: string }) => void; cancelar: () => void; reenvios: number } | null = null
+  /** Respuesta esperada a entrar, retomar o perfil. */
+  let esperandoSala: { tipo: 'entrar' | 'retomar' | 'perfil'; resolver: (r: Resultado) => void; cancelar: () => void } | null = null
+  const oyentes = new Set<(eventos: Evento[], vista: Vista) => void>()
+
+  const conexion = signal<Estado>('conectando')
+  const info = signal<InfoSala | null>(null)
+  const yo = signal<string | null>(sesion?.yo ?? null)
+  const pin = signal<string | null>(sesion?.pin ?? null)
+  const vista = signal<Vista | null>(null)
+  const opciones = signal<Opcion[]>([])
+  const esperando = signal<string[]>([])
+  const vence = signal<number | null>(null)
+  const animando = signal<string | null>(null)
+  const enviando = signal(false)
+
+  function guardarSesion(s: Sesion): void {
+    sesion = s
+    yo.value = s.yo
+    pin.value = s.pin
+    try { almacen.escribir(JSON.stringify(s)) } catch { /* sin almacén: se pedirá el PIN si hace falta */ }
+  }
+  function olvidarSesion(): void {
+    sesion = null
+    yo.value = null
+    pin.value = null
+    try { almacen.borrar() } catch { /* nada que borrar */ }
+  }
+
+  const listo = (): boolean => socket !== null && tableroPresente
+
+  function enviarRelevo(m: object): void {
+    socket?.enviar(JSON.stringify(m))
+  }
+
+  /** Manda al tablero, o lo deja en cola hasta que vuelva. */
+  function enviarTablero(m: object): void {
+    if (listo()) enviarRelevo(m)
+    else enCola.push(m)
+  }
+
+  function enviarJugada(): void {
+    if (enJuego && listo()) enviarRelevo(enJuego.mensaje)
+  }
+
+  function cerrarJugada(r: { ok: boolean; error?: string }): void {
+    if (!enJuego) return
+    enJuego.cancelar()
+    const { resolver } = enJuego
+    enJuego = null
+    enviando.value = false
+    resolver(r)
+  }
+
+  function armarJugada(): void {
+    if (!enJuego) return
+    enJuego.cancelar()
+    enJuego.cancelar = reloj.tras(tiempoRespuesta, () => {
+      if (!enJuego) return
+      if (enJuego.reenvios < reenvios) {
+        enJuego.reenvios++
+        enviarJugada()
+        armarJugada()
+        return
+      }
+      cerrarJugada({ ok: false, error: 'El tablero no respondió a tiempo. Revisa el Wi-Fi e intenta de nuevo.' })
+    })
+  }
+
+  function cerrarEsperaSala(r: Resultado): void {
+    if (!esperandoSala) return
+    esperandoSala.cancelar()
+    const { resolver } = esperandoSala
+    esperandoSala = null
+    resolver(r)
+  }
+
+  function esperarSala(tipo: 'entrar' | 'retomar' | 'perfil', m: object): Promise<Resultado> {
+    if (esperandoSala) return Promise.resolve({ ok: false, motivo: 'Espera un momento, aún se está enviando.' })
+    // Quien fue expulsado o se quedó sin conexión vuelve a conectarse para retomar con su PIN.
+    if (!socket && !cerrada) {
+      expulsado = false
+      cancelarReconexion?.()
+      cancelarReconexion = null
+      reintento = 0
+      conectar()
+    }
+    return new Promise<Resultado>(resolver => {
+      esperandoSala = { tipo, resolver, cancelar: () => undefined }
+      esperandoSala.cancelar = reloj.tras(TOPE_SALA, () => cerrarEsperaSala({ ok: false, motivo: 'El tablero no respondió. Intenta de nuevo.' }))
+      enviarTablero(m)
+    })
+  }
+
+  function alMensajeTablero(m: AlCelular): void {
+    switch (m.t) {
+      case 'sala':
+        info.value = m.info
+        vista.value = null
+        opciones.value = []
+        esperando.value = []
+        if (esperandoSala?.tipo === 'perfil') cerrarEsperaSala({ ok: true })
+        return
+      case 'bienvenido':
+        guardarSesion({ clave: m.clave, pin: m.pin, yo: m.asiento })
+        expulsado = false
+        conexion.value = 'lista'
+        cerrarEsperaSala({ ok: true })
+        return
+      case 'noEntra':
+        cerrarEsperaSala(m.campo ? { ok: false, motivo: m.motivo, campo: m.campo } : { ok: false, motivo: m.motivo })
+        return
+      case 'estado': {
+        const quedan = m.quedan
+        vista.value = m.vista
+        opciones.value = m.opciones
+        esperando.value = m.esperando
+        vence.value = quedan === null ? null : reloj.ahora() + quedan
+        animando.value = null
+        if (esperandoSala?.tipo === 'perfil') cerrarEsperaSala({ ok: true })
+        for (const cb of oyentes) cb(m.eventos, m.vista)
+        return
+      }
+      case 'animando':
+        animando.value = m.jugador
+        return
+      case 'respuesta':
+        if (enJuego?.id === m.id) cerrarJugada(m.ok ? { ok: true } : { ok: false, error: m.error ?? 'El tablero rechazó la jugada.' })
+        return
+      case 'fuera':
+        expulsado = true
+        olvidarSesion()
+        conexion.value = 'fuera'
+        socket?.cerrar()
+        return
+    }
+  }
+
+  /** Mensajes del relevo: presencia del tablero, errores de sala, y lo que reenvía el tablero. */
+  function alRelevo(texto: string): void {
+    ultimoMensaje = reloj.ahora()
+    let m: unknown
+    try { m = JSON.parse(texto) } catch { return }
+    if (!objeto(m) || typeof m.t !== 'string') return
+    switch (m.t) {
+      case 'conectado':
+        tableroPresente = true
+        conexion.value = 'lista'
+        reintento = 0
+        enviarRelevo({ t: 'hola', clave: sesion?.clave })
+        for (const m2 of enCola.splice(0)) enviarRelevo(m2)
+        enviarJugada()
+        return
+      case 'sinTablero':
+        tableroPresente = false
+        conexion.value = 'sinTablero'
+        return
+      case 'salaNoExiste':
+        tableroPresente = false
+        conexion.value = 'salaNoExiste'
+        socket?.cerrar()
+        return
+      case 'lleno':
+        tableroPresente = false
+        conexion.value = 'lleno'
+        socket?.cerrar()
+        return
+      default:
+        alMensajeTablero(m as unknown as AlCelular)
+    }
+  }
+
+  function conectar(): void {
+    if (cerrada || expulsado) return
+    tableroPresente = false
+    const ws: Socket = abrir(url, {
+      abierto() {
+        if (socket !== ws) return
+        ws.enviar(JSON.stringify({ t: 'entrar', sala }))
+      },
+      mensaje(t) { if (socket === ws) alRelevo(t) },
+      cerrado() {
+        if (socket !== ws) return
+        socket = null
+        tableroPresente = false
+        cancelarVigilancia?.()
+        programarReconexion()
+      },
+    })
+    socket = ws
+  }
+
+  function programarReconexion(): void {
+    if (cerrada || expulsado || cancelarReconexion) return
+    if (conexion.value !== 'salaNoExiste' && conexion.value !== 'lleno') conexion.value = 'caida'
+    const espera = Math.min(ESPERA_MAX, BASE_RECONEXION * 2 ** Math.min(reintento, 10))
+    reintento++
+    cancelarReconexion = reloj.tras(espera, () => { cancelarReconexion = null; conectar() })
+  }
+
+  /** Al volver a la pantalla o a la red: reconecta ya, o comprueba que la conexión viva de verdad. */
+  function alVolver(): void {
+    if (cerrada || expulsado) return
+    if (!socket) {
+      cancelarReconexion?.()
+      cancelarReconexion = null
+      reintento = 0
+      conectar()
+      return
+    }
+    if (!listo()) return // ya se está reconectando: el «conectado» traerá el saludo
+    const enviadoEn = reloj.ahora()
+    enviarRelevo({ t: 'hola', clave: sesion?.clave })
+    cancelarVigilancia?.()
+    cancelarVigilancia = reloj.tras(TOPE_VIGILANCIA, () => {
+      cancelarVigilancia = null
+      if (ultimoMensaje < enviadoEn) socket?.cerrar()
+    })
+  }
+
+  // Al volver a la pantalla o a la red, sin esperar al siguiente intento.
+  const doc = typeof document !== 'undefined' ? document : null
+  const ventana = typeof window !== 'undefined' ? window : null
+  const alVisible = (): void => { if (doc?.visibilityState === 'visible') alVolver() }
+  doc?.addEventListener('visibilitychange', alVisible)
+  ventana?.addEventListener('online', alVolver)
+
+  conectar()
+
+  return {
+    conexion,
+    info,
+    yo,
+    pin,
+    vista,
+    opciones,
+    esperando,
+    vence,
+    animando,
+    enviando,
+
+    alPasar(cb) {
+      oyentes.add(cb)
+      return () => { oyentes.delete(cb) }
+    },
+
+    entrar(p: Perfil): Promise<Resultado> {
+      return esperarSala('entrar', { t: 'entrar', ...p } satisfies DelCelular)
+    },
+
+    perfil(p: Partial<Perfil>): Promise<Resultado> {
+      return esperarSala('perfil', { t: 'perfil', ...p } satisfies DelCelular)
+    },
+
+    retomar(asiento: string, codigoPin: string): Promise<Resultado> {
+      return esperarSala('retomar', { t: 'retomar', asiento, pin: codigoPin } satisfies DelCelular)
+    },
+
+    jugar(a: Accion): Promise<{ ok: boolean; error?: string }> {
+      if (enJuego) return Promise.resolve({ ok: false, error: 'Ya hay una jugada en camino.' })
+      const v = vista.value
+      if (!v || !yo.value) return Promise.resolve({ ok: false, error: 'Todavía no estás en la partida.' })
+      const id = nuevoId()
+      return new Promise(resolver => {
+        enJuego = {
+          id,
+          mensaje: { t: 'jugada', s: { partida: v.partida, id, version: v.version, accion: a } } satisfies DelCelular,
+          resolver,
+          cancelar: () => undefined,
+          reenvios: 0,
+        }
+        enviando.value = true
+        armarJugada()
+        enviarJugada()
+      })
+    },
+
+    salir() {
+      if (sesion) enviarTablero({ t: 'salir' } satisfies DelCelular)
+      olvidarSesion()
+      vista.value = null
+    },
+
+    cerrar() {
+      cerrada = true
+      cancelarReconexion?.()
+      cancelarVigilancia?.()
+      socket?.cerrar()
+      socket = null
+      doc?.removeEventListener('visibilitychange', alVisible)
+      ventana?.removeEventListener('online', alVolver)
+      conexion.value = 'caida'
+    },
+  }
+}
+
+/** Sesión guardada de una sala. Lo que no encaja se descarta. */
+function leerSesion(texto: string | null): Sesion | null {
+  if (!texto) return null
+  try {
+    const d: unknown = JSON.parse(texto)
+    if (!objeto(d)) return null
+    if (typeof d.clave !== 'string' || typeof d.pin !== 'string' || typeof d.yo !== 'string') return null
+    return { clave: d.clave, pin: d.pin, yo: d.yo }
+  } catch {
+    return null
+  }
+}
+
+function almacenDeSala(sala: string): Almacen {
+  const clave = `soles.sala.${sala}`
+  return {
+    leer: () => { try { return localStorage.getItem(clave) } catch { return null } },
+    escribir: t => { localStorage.setItem(clave, t) },
+    borrar: () => { localStorage.removeItem(clave) },
+  }
+}
+
+function urlDelRelevo(): string {
+  const p = location.protocol === 'https:' ? 'wss:' : 'ws:'
+  return `${p}//${location.host}/ws`
+}

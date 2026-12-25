@@ -1,0 +1,98 @@
+import { economia, grupos, prediosDe, propiedad, propiedades } from './datos.ts'
+import type { Construccion, Fase, FaseSubasta, Jugador, NombreGrupo, Propiedad, Titulo, Vista } from './tipos.ts'
+
+export const HOTEL = 5
+export const MAX_TRATOS_POR_TURNO = 5
+export const MAX_INTENTOS_COMISARIA = 3
+
+export function cima(e: Vista): Fase {
+  const f = e.fases.at(-1)
+  if (!f) throw new Error('La partida no tiene fase')
+  return f
+}
+export function jugador(e: Vista, id: string): Jugador {
+  const j = e.jugadores.find(x => x.id === id)
+  if (!j) throw new Error(`No existe el jugador ${id}`)
+  return j
+}
+export function deTurno(e: Vista): Jugador {
+  const j = e.jugadores[e.turno]
+  if (!j) throw new Error('Turno fuera de rango')
+  return j
+}
+export const activos = (e: Vista): Jugador[] => e.jugadores.filter(j => j.activo)
+export function titulo(e: Vista, casilla: number): Titulo {
+  const t = e.titulos[casilla]
+  if (!t) throw new Error(`La casilla ${casilla} no tiene título`)
+  return t
+}
+export const propiedadesDe = (e: Vista, id: string): Propiedad[] => propiedades.filter(p => titulo(e, p.id).dueno === id)
+
+export const nivelesDe = (e: Vista, g: NombreGrupo): number[] => prediosDe(g).map(p => titulo(e, p.id).nivel)
+export const tieneGrupo = (e: Vista, id: string, g: NombreGrupo): boolean =>
+  prediosDe(g).every(p => titulo(e, p.id).dueno === id)
+export const grupoConstruido = (e: Vista, p: Propiedad): boolean =>
+  p.tipo === 'predio' && nivelesDe(e, p.grupo).some(n => n > 0)
+
+export const precioVenta = (g: NombreGrupo): number => Math.floor(grupos[g].casa * economia.devolucionConstruccion)
+export const interes = (p: Propiedad): number => Math.ceil(p.hipoteca * economia.interesHipoteca)
+export const costoLevantar = (p: Propiedad): number => p.hipoteca + interes(p)
+
+/** Alquiler que cobraría hoy el dueño. `suma` es la tirada, que solo importa en los servicios. */
+export function alquiler(e: Vista, casilla: number, suma: number): number {
+  const t = titulo(e, casilla)
+  const p = propiedad(casilla)
+  if (!t.dueno || t.hipotecada) return 0
+  const dueno = t.dueno
+  if (p.tipo === 'predio') {
+    const base = p.alquiler[t.nivel] ?? 0
+    return t.nivel === 0 && tieneGrupo(e, dueno, p.grupo) ? base * 2 : base
+  }
+  const cuantos = propiedadesDe(e, dueno).filter(x => x.tipo === p.tipo).length
+  if (p.tipo === 'terminal') return economia.alquilerTerminal[cuantos - 1] ?? 0
+  return suma * (economia.multiplicadorServicio[cuantos - 1] ?? 0)
+}
+
+/** Efectivo más todo lo que el banco le daría por vender e hipotecar. */
+export function liquidable(e: Vista, id: string): number {
+  return propiedadesDe(e, id).reduce((total, p) => {
+    const t = titulo(e, p.id)
+    const casas = p.tipo === 'predio' ? t.nivel * precioVenta(p.grupo) : 0
+    return total + casas + (t.hipotecada ? 0 : p.hipoteca)
+  }, jugador(e, id).efectivo)
+}
+
+/** Riqueza con la que se decide una partida con límite de tiempo. */
+export function patrimonio(e: Vista, id: string): number {
+  return propiedadesDe(e, id).reduce((total, p) => {
+    const t = titulo(e, p.id)
+    const casas = p.tipo === 'predio' ? t.nivel * grupos[p.grupo].casa : 0
+    return total + casas + (t.hipotecada ? p.precio - p.hipoteca : p.precio)
+  }, jugador(e, id).efectivo)
+}
+
+export const minimoPuja = (f: FaseSubasta): number =>
+  f.lider === null ? economia.subastaMinima : f.puja + economia.subastaIncremento
+
+/** Dónde podría poner este jugador una casa u hotel, sin mirar su efectivo ni lo que queda en el banco. */
+export function sitiosPara(e: Vista, id: string, clase: Construccion): number[] {
+  return (Object.keys(grupos) as NombreGrupo[]).flatMap(g => {
+    if (!tieneGrupo(e, id, g) || prediosDe(g).some(p => titulo(e, p.id).hipotecada)) return []
+    const minimo = Math.min(...nivelesDe(e, g))
+    if (clase === 'hotel' ? minimo !== HOTEL - 1 : minimo >= HOTEL - 1) return []
+    return prediosDe(g).filter(p => titulo(e, p.id).nivel === minimo).map(p => p.id)
+  })
+}
+
+/** A quiénes les toca hacer algo ahora mismo. */
+export function esperandoA(e: Vista): string[] {
+  const f = cima(e)
+  switch (f.tipo) {
+    case 'tirar': case 'administrar': case 'decidirCompra': return [deTurno(e).id]
+    case 'subasta': return f.enPie.filter(id => id !== f.lider)
+    case 'deuda': return [f.deudor]
+    case 'trato': return [f.para]
+    case 'colocar': return [f.jugador]
+    default: return []
+  }
+}

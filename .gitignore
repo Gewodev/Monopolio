@@ -1,0 +1,26 @@
+node_modules/
+dist/
+.wrangler/
+__pycache__/
+*.blend1
+*.log
+.env
+.env.*
+.dev.vars
+# Conversaciones con Claude: privadas, no se comparten.
+chat/
+# Mapa del código para herramientas: se regenera.
+graphify-out/
+_transferencia/
+# Pruebas de imprenta y de render: se regeneran. Se guardan solo las que otro paso necesita.
+arte/salida/*
+!arte/salida/mesa.png
+arte/impresion/salida/*
+!arte/impresion/salida/mapa.png
+!arte/impresion/salida/altura.png
+!arte/impresion/salida/cortes.json
+# Miniaturas de fotos candidatas: quedan solo los datos (autor y licencia) y las elegidas.
+arte/fotos/muestras/**/*.jpg
+arte/fotos/encuadre-hojas/
+
+arte/fotos/candidatas/**/*.jpg

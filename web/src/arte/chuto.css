@@ -1,0 +1,52 @@
+/* Movimiento del Chuto. Las partes y sus ejes de giro vienen del dibujo (chuto.ts). */
+.chuto-caja { display: block; line-height: 0; }
+.chuto-caja svg { width: 100%; height: auto; overflow: visible; }
+.vivo .ch-todo { animation: ch-respira 2.8s ease-in-out infinite; }
+.vivo .ch-ojo { animation: ch-parpadea 4.6s infinite; }
+.vivo .ch-cabeza { animation: ch-asiente 4.2s ease-in-out infinite; }
+.vivo .ch-cintas { animation: ch-ondea 1.9s ease-in-out infinite; }
+.vivo .ch-chispa { animation: ch-brilla 1.5s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.vivo .ch-chispa:nth-child(even) { animation-delay: -0.7s; }
+.vivo .ch-humo { animation: ch-sube 2.4s ease-in-out infinite; }
+.vivo .ch-ondas path { animation: ch-suena 1.1s ease-out infinite; }
+.vivo .ch-ondas path + path { animation-delay: 0.22s; }
+.vivo .ch-sudor { animation: ch-gotea 1.5s ease-in infinite; }
+
+.ch-saluda .ch-brazo-d { animation: ch-saludo 1.15s ease-in-out infinite; }
+.ch-baile .ch-todo { animation: ch-baila 0.92s ease-in-out infinite; }
+.ch-baile .ch-brazo-d { animation: ch-saludo 0.92s ease-in-out infinite; }
+.ch-baile .ch-brazo-i { animation: ch-saludo 0.92s ease-in-out infinite reverse; }
+.ch-baile .ch-pierna-d, .ch-gana .ch-pierna-d { animation: ch-patea 0.92s ease-in-out infinite; }
+.ch-remate .ch-brazo-d { animation: ch-golpea 1.3s cubic-bezier(0.5, 0, 0.2, 1) infinite; }
+.ch-obra .ch-brazo-d { animation: ch-golpea 1s cubic-bezier(0.5, 0, 0.2, 1) infinite; }
+.ch-piensa .ch-cabeza { animation: ch-duda 3.4s ease-in-out infinite; }
+.ch-pobre .ch-cabeza { animation: ch-niega 2.6s ease-in-out infinite; }
+.ch-alto .ch-todo { animation: ch-tiembla 0.32s linear infinite; }
+.ch-gana .ch-todo, .ch-fortuna .ch-todo { animation: ch-salta 1.1s cubic-bezier(0.4, 0, 0.3, 1) infinite; }
+.ch-viaja .ch-todo { animation: ch-camina 0.7s ease-in-out infinite; }
+.ch-viaja .ch-pierna-d { animation: ch-paso 0.7s ease-in-out infinite; }
+.ch-viaja .ch-pierna-i { animation: ch-paso 0.7s ease-in-out infinite reverse; }
+.ch-viaja .ch-brazo-i { animation: ch-saludo 0.7s ease-in-out infinite; }
+.ch-senala .ch-brazo-i { animation: ch-apunta 1.2s ease-in-out infinite; }
+
+@keyframes ch-respira { 50% { transform: scale(1.012, 0.985); } }
+@keyframes ch-parpadea { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.06); } }
+@keyframes ch-asiente { 50% { transform: rotate(1.6deg); } }
+@keyframes ch-ondea { 50% { transform: rotate(9deg); } }
+@keyframes ch-brilla { 50% { transform: scale(0.45) rotate(35deg); opacity: 0.4; } }
+@keyframes ch-sube { from { transform: translateY(8px); opacity: 0; } 40% { opacity: 1; } to { transform: translateY(-14px); opacity: 0; } }
+@keyframes ch-suena { from { opacity: 0; transform: translateX(26px); } 50% { opacity: 1; } to { opacity: 0; transform: translateX(-14px); } }
+@keyframes ch-gotea { from { transform: translateY(-10px); opacity: 0; } 30% { opacity: 1; } to { transform: translateY(46px); opacity: 0; } }
+@keyframes ch-saludo { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(13deg); } }
+@keyframes ch-baila { 0%, 100% { transform: translateX(-13px) rotate(-4deg); } 25%, 75% { transform: translateY(-20px); } 50% { transform: translateX(13px) rotate(4deg); } }
+@keyframes ch-patea { 50% { transform: rotate(-16deg); } }
+@keyframes ch-golpea { 0%, 60%, 100% { transform: rotate(0); } 30% { transform: rotate(16deg); } 44% { transform: rotate(-34deg); } }
+@keyframes ch-duda { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(5deg); } }
+@keyframes ch-niega { 0%, 100% { transform: rotate(-2.5deg) translateX(-3px); } 50% { transform: rotate(2.5deg) translateX(3px); } }
+@keyframes ch-tiembla { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+@keyframes ch-salta { 0%, 100% { transform: scale(1.03, 0.96); } 40% { transform: translateY(-34px) scale(0.98, 1.03); } 80% { transform: none; } }
+@keyframes ch-camina { 50% { transform: translateY(-11px) rotate(2deg); } }
+@keyframes ch-paso { 0%, 100% { transform: rotate(13deg); } 50% { transform: rotate(-20deg); } }
+@keyframes ch-apunta { 50% { transform: translateX(13px) rotate(-4deg); } }
+@media (prefers-reduced-motion: reduce) { .vivo * { animation: none !important; } }
+.sin-movimiento .vivo * { animation: none !important; }

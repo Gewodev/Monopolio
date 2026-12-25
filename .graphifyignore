@@ -1,0 +1,24 @@
+node_modules/
+.pnpm-store/
+.next/
+dist/
+build/
+out/
+coverage/
+.gradle/
+android/app/build/
+ios/Pods/
+*.lock
+pnpm-lock.yaml
+package-lock.json
+graphify-out/
+
+# Salidas compiladas y temporales: inflan el grafo y no son codigo fuente
+dist-*/
+build-*/
+[Tt]emp/
+tmp/
+*.min.js
+*.min.mjs
+*.bundle.js
+*.map

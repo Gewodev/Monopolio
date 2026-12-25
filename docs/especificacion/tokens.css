@@ -1,0 +1,31 @@
+/* PERUPOLY · tokens comunes. Todo hilo importa este archivo; no se inventan colores ni tamaños fuera de aquí. */
+@font-face{font-family:Archivo;font-weight:100 900;font-stretch:62% 125%;src:url(fuentes/archivo-latin-wdth-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Figtree;font-weight:500;src:url(fuentes/figtree-latin-500-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Figtree;font-weight:700;src:url(fuentes/figtree-latin-700-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Figtree;font-weight:800;src:url(fuentes/figtree-latin-800-normal.woff2) format("woff2");font-display:swap}
+:root{
+ /* base */
+ --noche:#161320; --noche-2:#231E33; --noche-3:#342C4A; --linea:#4A4066;
+ --papel:#FFFBF0; --papel-2:#F3EBD8; --tinta:#161320; --tinta-2:#5A5268;
+ --claro:#FFFBF0; --claro-2:#C9C0DC;
+ /* acentos: uno por significado */
+ --accion:#D81464; --accion-baja:#B20F52;   /* presionado */ /* lo que toca hacer ahora */
+ --dinero:#FFD21F; --dinero-baja:#E0B400;   /* dinero y turno */
+ --info:#19C2B4;   --bien:#2FBF71; --mal:#FF6B5E;
+ /* grupos */
+ --g-tierra:#8A4B2A; --g-cielo:#8FD3F0; --g-rosa:#E04C98; --g-naranja:#F28C1E;
+ --g-rojo:#D42B2B; --g-amarillo:#FFD21F; --g-verde:#1A8046; --g-azul:#1F4FB5;
+ --casa:#1FA055; --hotel:#D42B2B;
+ /* jugadores: siempre junto a su ficha y su nombre, nunca solo color */
+ --j1:#FF5A36; --j2:#19C2B4; --j3:#FFD21F; --j4:#B58CFF; --j5:#7ED321; --j6:#FF8FC4; --j7:#5AB0FF; --j8:#F3EBD8;
+ /* letra */
+ --titulo:Archivo,system-ui,sans-serif; --titulo-peso:800; --titulo-ancho:112%; --texto:Figtree,system-ui,sans-serif;
+ --t-xs:.8125rem; --t-s:.9375rem; --t-m:1.0625rem; --t-l:1.375rem; --t-xl:1.875rem; --t-xxl:2.75rem;
+ /* espacio, radios, relieve */
+ --e1:4px; --e2:8px; --e3:12px; --e4:16px; --e5:24px; --e6:32px; --e7:48px;
+ --r-s:8px; --r-m:14px; --r-l:22px;
+ --sombra-carta:0 1px 0 #fff inset,0 2px 3px #0004,0 14px 28px -10px #0009;
+ /* tiempo */
+ --rapido:140ms; --normal:260ms; --escena:620ms;
+ --salir:cubic-bezier(.2,.9,.25,1); --rebote:cubic-bezier(.3,1.5,.5,1);
+}

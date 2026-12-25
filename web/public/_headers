@@ -1,0 +1,13 @@
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+/impreso/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/modelos/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/piezas/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/avatares/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800

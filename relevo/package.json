@@ -1,0 +1,19 @@
+{
+  "name": "@soles/relevo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/servidor.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "ws": "8.23.4"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@types/ws": "8.18.2",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
+  }
+}

@@ -1,0 +1,72 @@
+import { BANCO, POZO, casillas, tarjetas, type Evento, type Motivo } from '@soles/motor'
+import { soles } from '../comun/catalogo.ts'
+
+let secuencia = 0
+
+export interface Aviso { id: number; texto: string; tono: 'bien' | 'mal' | 'neutro' }
+
+const MOTIVO: Partial<Record<Motivo, string>> = {
+  vuelta: 'por pasar por la Plaza de Armas',
+  alquiler: 'de alquiler',
+  compra: 'por una propiedad',
+  subasta: 'de una subasta',
+  pago: 'de un pago',
+  tarjeta: 'de una tarjeta',
+  fianza: 'de fianza',
+  pozo: 'al pozo',
+  construccion: 'por construir',
+  ventaConstruccion: 'por vender construcciones',
+  hipoteca: 'por una hipoteca',
+  levantarHipoteca: 'por levantar una hipoteca',
+  interesHipoteca: 'de interés de hipoteca',
+  trato: 'de un trato',
+  bancarrota: 'por la bancarrota',
+}
+
+/** Convierte un evento en una frase para el celular de `yo`. Los movimientos de dinero solo se cuentan si tocan a `yo`. */
+export function avisoDe(ev: Evento, yo: string, nombre: (id: string) => string): Aviso | null {
+  const quien = (id: string) => (id === yo ? 'Tú' : id === BANCO ? 'El banco' : id === POZO ? 'El pozo' : nombre(id))
+  const motivo = (m: Motivo) => MOTIVO[m] ?? ''
+  const id = ++secuencia
+  switch (ev.tipo) {
+    case 'dinero': {
+      if (ev.de !== yo && ev.a !== yo) return null
+      const cobra = ev.a === yo
+      const texto = cobra
+        ? `${quien(ev.de)} te pagó ${soles(ev.monto)} ${motivo(ev.motivo)}`.replace(/\s+/g, ' ')
+        : `Pagaste ${soles(ev.monto)} ${ev.a === BANCO ? 'al banco' : `a ${quien(ev.a)}`} ${motivo(ev.motivo)}`.replace(/\s+/g, ' ')
+      return { id, texto: texto.trim(), tono: cobra ? 'bien' : 'mal' }
+    }
+    case 'dados':
+      return ev.jugador === yo ? null : { id, texto: `${quien(ev.jugador)} sacó ${ev.dados[0] + ev.dados[1]}${ev.doble ? ', doble' : ''}`, tono: 'neutro' }
+    case 'turno':
+      return { id, texto: ev.jugador === yo ? 'Te toca jugar' : `Le toca a ${quien(ev.jugador)}`, tono: ev.jugador === yo ? 'bien' : 'neutro' }
+    case 'propiedad': {
+      if (!ev.a) return null
+      const nombreCasilla = casillas[ev.casilla]?.nombre ?? ''
+      return { id, texto: `${quien(ev.a)} ${ev.a === yo ? 'compraste' : 'compró'} ${nombreCasilla}`, tono: ev.a === yo ? 'bien' : 'neutro' }
+    }
+    case 'puja':
+      return { id, texto: `${quien(ev.jugador)} puja ${soles(ev.monto)}`, tono: 'neutro' }
+    case 'seRetira':
+      return { id, texto: `${quien(ev.jugador)} se retiró de la subasta`, tono: 'neutro' }
+    case 'subastaCierra':
+      return { id, texto: ev.ganador ? `${quien(ev.ganador)} se llevó la subasta por ${soles(ev.monto)}` : 'Nadie compró en la subasta', tono: 'neutro' }
+    case 'tarjeta': {
+      const t = tarjetas.get(ev.tarjeta)
+      return t ? { id, texto: t.texto, tono: 'neutro' } : null
+    }
+    case 'tratoPropuesto':
+      return ev.trato.para === yo ? { id, texto: `${quien(ev.trato.de)} te propone un trato`, tono: 'neutro' } : null
+    case 'tratoCerrado':
+      return { id, texto: `Trato ${ev.como === 'aceptado' ? 'aceptado' : ev.como === 'rechazado' ? 'rechazado' : 'cerrado'}`, tono: ev.como === 'aceptado' ? 'bien' : 'neutro' }
+    case 'deuda':
+      return ev.deudor === yo ? { id, texto: 'Te falta dinero: cúbrelo para seguir', tono: 'mal' } : null
+    case 'eliminado':
+      return { id, texto: ev.jugador === yo ? 'Quedaste fuera de la partida' : `${quien(ev.jugador)} quedó fuera`, tono: 'mal' }
+    case 'ultimaRonda':
+      return { id, texto: 'Última ronda: el tiempo se acabó', tono: 'neutro' }
+    default:
+      return null
+  }
+}

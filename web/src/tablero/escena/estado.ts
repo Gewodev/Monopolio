@@ -1,0 +1,113 @@
+import { cima, type Estado } from '@soles/motor'
+import { Color, type MeshBasicMaterial } from 'three'
+import { colorDe } from '../../comun/catalogo.ts'
+import type { Asiento } from '../../comun/contrato.ts'
+import { escalaRemate, postores, puestoRemate, TARIMA, tomaDeFase } from './camara.ts'
+import { orientacionDado } from './dados.ts'
+import { enCasilla, Y_MAPA, Y_SUPERFICIE, type Mundo } from './mundo.ts'
+
+/** Tinte de una casilla hipotecada. */
+export const APAGADA = 0.34
+
+/** Pone la escena exactamente en `e`. Lo usa al cargar, tras errores y al terminar cada animación; la cámara llega con suavidad. */
+export function ponerEstado(m: Mundo, e: Estado, asientos: Asiento[]): void {
+  m.tiempo.vaciar()
+  const f = cima(e)
+  const color = (id: string) => colorDe(asientos.find(a => a.id === id)?.color ?? 'carmin').hex
+  const ids = new Set(e.jugadores.map(j => j.id))
+  for (const id of [...m.fichas.mapa.keys()]) if (!ids.has(id)) m.fichas.quitar(id)
+
+  const enRemate = f.tipo === 'subasta' ? postores(e, f) : []
+  const porCasilla = new Map<number, string[]>()
+  for (const j of e.jugadores) {
+    const a = asientos.find(x => x.id === j.id)
+    const ficha = m.fichas.asegurar(j.id, j.ficha, color(j.id), a?.acabado ?? 'pintado')
+    ficha.casilla = j.casilla
+    ficha.visible = j.activo
+    ficha.pivote.visible = j.activo
+    ficha.pivote.rotation.set(0, 0, 0)
+    if (j.activo && !enRemate.includes(j.id)) porCasilla.set(j.casilla, [...(porCasilla.get(j.casilla) ?? []), j.id])
+  }
+  for (const [casilla, lista] of porCasilla)
+    for (const [id, obj] of m.fichas.repartir(casilla, lista)) {
+      const ficha = m.fichas.mapa.get(id)!
+      ficha.pivote.position.copy(obj.p)
+      ficha.pivote.rotation.y = obj.giro
+      ficha.cuerpo.scale.setScalar(obj.escala)
+    }
+  if (f.tipo === 'subasta') enRemate.forEach((id, i) => {
+    const ficha = m.fichas.mapa.get(id)!
+    const p = id === f.lider ? TARIMA.clone().setY(TARIMA.y + 0.16) : puestoRemate(i, enRemate.length)
+    ficha.pivote.position.copy(p)
+    ficha.pivote.rotation.y = id === f.lider ? 0 : Math.atan2(TARIMA.x - p.x, TARIMA.z - p.z) * 0.35
+    ficha.cuerpo.scale.setScalar(escalaRemate(enRemate.length))
+  })
+  m.tarima.visible = f.tipo === 'subasta'
+
+  // Comisaría: la reja está donde hay alguien detenido
+  m.rejas.visible = e.jugadores.some(j => j.activo && j.comisaria !== null)
+  m.rejas.position.copy(enCasilla(9, 0, 0))
+
+  // Dueños, hipotecas y construcciones
+  m.marcasEstado.clear()
+  m.construcciones = []
+  const apagadas = new Set<number>()
+  for (const [k, t] of Object.entries(e.titulos)) {
+    const casilla = Number(k)
+    if (t.hipotecada) apagadas.add(casilla)
+    if (t.dueno) m.marcasEstado.set(casilla, { color: new Color(color(t.dueno)), esc: 1 })
+    if (t.nivel >= 5) m.construcciones.push({ casilla, kind: 'hotel', idx: 0, esc: 1, dy: 0 })
+    else for (let idx = 0; idx < t.nivel; idx++) m.construcciones.push({ casilla, kind: 'casa', idx, esc: 1, dy: 0 })
+  }
+  for (let c = 0; c < 36; c++) m.tinte(c, apagadas.has(c) ? APAGADA : 1)
+  m.escribirMarcas()
+  m.escribirConstrucciones()
+
+  // Los dados quedan donde cayeron; al cargar la mesa, uno junto al otro
+  e.dados?.forEach((v, i) => {
+    const d = m.dados[i]!
+    if (d.position.lengthSq() < 0.001) {
+      d.position.set(i ? 2.75 : 2.1, Y_MAPA + 0.22, 1.2 + i * 0.35)
+      d.quaternion.copy(orientacionDado(v, 0.4 - i))
+    }
+  })
+  const enUso = f.tipo !== 'subasta' && f.tipo !== 'fin'
+  m.dados.forEach((d, i) => {
+    if (d.position.lengthSq() < 0.001) {
+      d.position.set(i ? 2.75 : 2.1, Y_MAPA + 0.22, 1.2 + i * 0.35)
+      d.quaternion.copy(orientacionDado(i ? 5 : 6, 0.4 - i))
+    }
+    d.visible = enUso
+  })
+
+  // Anillo de turno
+  const turno = e.jugadores[e.turno]
+  const ft = turno && turno.activo && f.tipo !== 'fin' && f.tipo !== 'subasta' ? m.fichas.mapa.get(turno.id) : undefined
+  m.anillo.visible = !!ft
+  if (ft && turno) {
+    ;(m.anillo.material as MeshBasicMaterial).color.set(color(turno.id))
+    m.anillo.position.set(ft.pivote.position.x, Y_SUPERFICIE + 0.012, ft.pivote.position.z)
+  }
+
+  m.martillo.visible = m.sobre.visible = false
+  if (f.tipo !== 'fin') {
+    m.podio.visible = false
+    m.confeti.limpiar()
+    tomaDeFase(m, e)
+  } else subirAlPodio(m, f.clasificacion)
+  m.polvo.limpiar()
+}
+
+/** Los tres primeros, sobre el podio en el centro del mapa. */
+export function subirAlPodio(m: Mundo, clasificacion: string[]): void {
+  m.podio.visible = true
+  for (const x of m.fichas.mapa.values()) x.pivote.visible = false
+  clasificacion.slice(0, 3).forEach((id, n) => {
+    const ficha = m.fichas.mapa.get(id)
+    if (!ficha) return
+    ficha.pivote.visible = true
+    ficha.pivote.rotation.set(0, 0, 0)
+    ficha.pivote.position.set([0, -1.3, 1.3][n]!, Y_MAPA + [1.0, 0.7, 0.45][n]!, 0)
+    ficha.cuerpo.scale.setScalar(1.25)
+  })
+}

@@ -1,0 +1,480 @@
+import { comprobarInvariantes, type Config, type Estado, type Evento } from '@soles/motor'
+import { describe, expect, it } from 'vitest'
+import { crearMesaTablero, type MesaTableroRecuperable } from '../../src/tablero/anfitrion.ts'
+import type { Animador, Perfil } from '../../src/comun/contrato.ts'
+import { almacenFalso, type AlmacenFalso, type Enlace, relevoFalso, type RelevoFalso, relojFalso, type RelojFalso, semilla } from '../apoyo.ts'
+
+const CLAVE_SALA = 'k'.repeat(32)
+const ALFA: Perfil = { nombre: 'Ana', ficha: 'alpaca', color: 'carmin', acabado: 'oro' }
+const BETA: Perfil = { nombre: 'Beto', ficha: 'caballo', color: 'anil', acabado: 'plata' }
+const GAMA: Perfil = { nombre: 'Carla', ficha: 'sombrero', color: 'maiz', acabado: 'pintado' }
+const DELTA: Perfil = { nombre: 'Dani', ficha: 'torito', color: 'hoja', acabado: 'pintado' }
+
+interface Banco {
+  mesa: MesaTableroRecuperable
+  rel: RelevoFalso
+  reloj: RelojFalso
+  almacen: AlmacenFalso
+  tab: Enlace
+}
+
+/** Un animador que espera a que la prueba lo suelte, para ver el estado mientras anima. */
+function animadorControlado() {
+  let retener = false
+  const guardados: (() => void)[] = []
+  const animador: Animador = {
+    poner: () => undefined,
+    animar: () => (retener ? new Promise<void>(ok => { guardados.push(ok) }) : Promise.resolve()),
+  }
+  return {
+    animador,
+    retener(si: boolean) { retener = si },
+    soltar() { for (const ok of guardados.splice(0)) ok() },
+  }
+}
+
+const esperar = (): Promise<void> => new Promise(r => setTimeout(r, 0))
+
+function abrirMesa(opciones: { animador?: Animador; almacen?: AlmacenFalso; reloj?: RelojFalso; tiempoAnimacion?: number } = {}): Banco {
+  const rel = relevoFalso()
+  const reloj = opciones.reloj ?? relojFalso()
+  const almacen = opciones.almacen ?? almacenFalso()
+  const mesa = crearMesaTablero({
+    abrir: rel.abrir,
+    almacen,
+    reloj,
+    azar: semilla(42),
+    url: 'ws://tablero.test/ws',
+    puerto: 8080,
+    animador: opciones.animador,
+    tiempoAnimacion: opciones.tiempoAnimacion,
+  })
+  const tab = rel.ultimo()
+  tab.entrega({ t: 'abierta', sala: 'ABCD', clave: CLAVE_SALA, ips: ['192.168.1.5', '10.0.0.2'] })
+  return { mesa, rel, reloj, almacen, tab }
+}
+
+/** Mensajes que el tablero manda a un celular: los dirigidos a él y los de difusión. */
+const paraCelular = (b: Banco, conn: string): Record<string, unknown>[] =>
+  b.tab.enviados.filter(x => x.a === conn || x.a === '*').map(x => x.m as Record<string, unknown>)
+
+const ultimoPara = (b: Banco, conn: string, t: string): Record<string, unknown> | undefined =>
+  paraCelular(b, conn).filter(m => m.t === t).at(-1)
+
+const llega = (b: Banco, conn: string): void => b.tab.entrega({ llega: conn })
+const dice = (b: Banco, conn: string, m: unknown): void => b.tab.entrega({ de: conn, m })
+function entra(b: Banco, conn: string, perfil: Perfil): void {
+  llega(b, conn)
+  dice(b, conn, { t: 'entrar', ...perfil })
+}
+
+/** Asiento de cada celular, según el «bienvenido» que recibió. */
+function asientoDe(b: Banco, conn: string): string {
+  const m = ultimoPara(b, conn, 'bienvenido')
+  if (!m) throw new Error(`${conn} no tiene asiento`)
+  return String(m.asiento)
+}
+const estadoDe = (b: Banco): Estado => {
+  const e = b.mesa.estado.value
+  if (!e) throw new Error('No hay partida')
+  return e
+}
+/** Celular que tiene el turno. */
+function turnoConn(b: Banco): string {
+  const e = estadoDe(b)
+  const id = e.jugadores[e.turno]!.id
+  const conn = ['c1', 'c2', 'c3', 'c4'].find(c => ultimoPara(b, c, 'bienvenido')?.asiento === id)
+  if (!conn) throw new Error('El turno es de alguien sin celular')
+  return conn
+}
+
+/** Mesa con `n` celulares, la configuración dada y la partida empezada. */
+async function partidaCon(n: number, opciones: { config?: Partial<Config>; animador?: Animador; tiempoAnimacion?: number; reloj?: RelojFalso } = {}): Promise<Banco> {
+  const b = abrirMesa({ animador: opciones.animador, tiempoAnimacion: opciones.tiempoAnimacion, reloj: opciones.reloj })
+  if (opciones.config) b.mesa.configurar(opciones.config)
+  const perfiles = [ALFA, BETA, GAMA, DELTA]
+  for (let i = 0; i < n; i++) entra(b, `c${i + 1}`, perfiles[i]!)
+  expect(b.mesa.empezar()).toBeNull()
+  await esperar()
+  return b
+}
+
+const jugar = (b: Banco, conn: string, id: string, accion: { tipo: string; [k: string]: unknown }) => {
+  const e = estadoDe(b)
+  dice(b, conn, { t: 'jugada', s: { partida: e.partida, id, version: e.version, accion } })
+}
+
+describe('sala', () => {
+  it('abre la sala y arma un enlace por cada IP con el puerto', () => {
+    const b = abrirMesa()
+    expect(b.mesa.conexion.value).toBe('lista')
+    expect(b.mesa.info.value.sala).toBe('ABCD')
+    expect(b.mesa.enlaces.value).toEqual(['http://192.168.1.5:8080/jugar?s=ABCD', 'http://10.0.0.2:8080/jugar?s=ABCD'])
+  })
+
+  it('al entrar da asiento con clave de 32 caracteres y PIN de 4 dígitos', () => {
+    const b = abrirMesa()
+    entra(b, 'c1', ALFA)
+    const m = ultimoPara(b, 'c1', 'bienvenido')!
+    expect(String(m.clave)).toHaveLength(32)
+    expect(String(m.pin)).toMatch(/^\d{4}$/)
+    expect(b.mesa.pines.value[String(m.asiento)]).toBe(m.pin)
+  })
+
+  it('rechaza nombres de más de 14 letras y repetidos sin distinguir tildes ni mayúsculas', () => {
+    const b = abrirMesa()
+    entra(b, 'c1', ALFA)
+    llega(b, 'c2')
+    dice(b, 'c2', { t: 'entrar', ...BETA, nombre: 'ANÁ' })
+    expect(ultimoPara(b, 'c2', 'noEntra')).toMatchObject({ campo: 'nombre' })
+    llega(b, 'c3')
+    dice(b, 'c3', { t: 'entrar', ...BETA, nombre: 'Abcdefghijklmnop' })
+    expect(ultimoPara(b, 'c3', 'noEntra')).toMatchObject({ campo: 'nombre' })
+  })
+
+  it('no deja repetir ficha ni color', () => {
+    const b = abrirMesa()
+    entra(b, 'c1', ALFA)
+    llega(b, 'c2')
+    dice(b, 'c2', { t: 'entrar', ...BETA, ficha: 'alpaca' })
+    expect(ultimoPara(b, 'c2', 'noEntra')).toMatchObject({ campo: 'ficha' })
+    dice(b, 'c2', { t: 'entrar', ...BETA, color: 'carmin' })
+    expect(ultimoPara(b, 'c2', 'noEntra')).toMatchObject({ campo: 'color' })
+  })
+
+  it('descarta mensajes que no encajan en el esquema, sin tocar la sala', () => {
+    const b = abrirMesa()
+    llega(b, 'c1')
+    dice(b, 'c1', { t: 'entrar', nombre: 'Ana', ficha: 'alpaca', color: 'carmin', acabado: 'oro', extra: 1 })
+    dice(b, 'c1', 'basura')
+    dice(b, 'c1', { t: 'jugada' })
+    expect(b.mesa.info.value.asientos).toHaveLength(0)
+  })
+
+  it('reconoce al celular por su conexión y su clave, nunca por lo que diga', () => {
+    const b = abrirMesa()
+    entra(b, 'c1', ALFA)
+    const clave = String(ultimoPara(b, 'c1', 'bienvenido')!.clave)
+    llega(b, 'c2')
+    dice(b, 'c2', { t: 'hola', clave })
+    expect(ultimoPara(b, 'c2', 'bienvenido')).toMatchObject({ asiento: asientoDe(b, 'c1') })
+    llega(b, 'c3')
+    dice(b, 'c3', { t: 'hola', clave: 'x'.repeat(32) })
+    expect(ultimoPara(b, 'c3', 'bienvenido')).toBeUndefined()
+  })
+
+  it('no empieza con menos de dos jugadores', () => {
+    const b = abrirMesa()
+    entra(b, 'c1', ALFA)
+    expect(b.mesa.empezar()).toMatch(/al menos 2/)
+  })
+
+  it('sacar de la sala avisa al celular y lo quita de la mesa', () => {
+    const b = abrirMesa()
+    entra(b, 'c1', ALFA)
+    entra(b, 'c2', BETA)
+    const asiento = asientoDe(b, 'c1')
+    b.mesa.sacarDeSala(asiento)
+    expect(b.mesa.info.value.asientos.map(a => a.id)).not.toContain(asiento)
+    expect(ultimoPara(b, 'c1', 'fuera')).toBeDefined()
+  })
+
+  it('el asiento muestra su color, ficha y acabado y si está conectado', () => {
+    const b = abrirMesa()
+    entra(b, 'c1', ALFA)
+    expect(b.mesa.info.value.asientos[0]).toMatchObject({ nombre: 'Ana', ficha: 'alpaca', color: 'carmin', acabado: 'oro', conectado: true })
+    b.tab.entrega({ seva: 'c1' })
+    expect(b.mesa.info.value.asientos[0]?.conectado).toBe(false)
+  })
+})
+
+describe('partida', () => {
+  it('empieza con orden de turno y un estado válido', async () => {
+    const b = await partidaCon(3)
+    expect(b.mesa.info.value.etapa).toBe('jugando')
+    expect(estadoDe(b).jugadores).toHaveLength(3)
+    expect(() => comprobarInvariantes(estadoDe(b))).not.toThrow()
+  })
+
+  it('acepta una jugada del que tiene el turno y la responde con su id', async () => {
+    const b = await partidaCon(2)
+    const conn = turnoConn(b)
+    const v = estadoDe(b).version
+    jugar(b, conn, 'j1', { tipo: 'tirar' })
+    expect(ultimoPara(b, conn, 'respuesta')).toMatchObject({ id: 'j1', ok: true })
+    expect(estadoDe(b).version).toBe(v + 1)
+  })
+
+  it('un reenvío con el mismo id se responde pero no se aplica dos veces', async () => {
+    const b = await partidaCon(2)
+    const conn = turnoConn(b)
+    jugar(b, conn, 'doble', { tipo: 'tirar' })
+    const trasPrimera = estadoDe(b).version
+    jugar(b, conn, 'doble', { tipo: 'tirar' })
+    expect(estadoDe(b).version).toBe(trasPrimera)
+    expect(paraCelular(b, conn).filter(m => m.t === 'respuesta' && m.id === 'doble')).toHaveLength(2)
+  })
+
+  it('rechaza una jugada de quien no tiene el turno', async () => {
+    const b = await partidaCon(2)
+    const otra = turnoConn(b) === 'c1' ? 'c2' : 'c1'
+    jugar(b, otra, 'x', { tipo: 'tirar' })
+    expect(ultimoPara(b, otra, 'respuesta')).toMatchObject({ ok: false })
+  })
+
+  it('rechaza jugadas de otra partida', async () => {
+    const b = await partidaCon(2)
+    const conn = turnoConn(b)
+    dice(b, conn, { t: 'jugada', s: { partida: 'otra', id: 'y', version: estadoDe(b).version, accion: { tipo: 'tirar' } } })
+    expect(ultimoPara(b, conn, 'respuesta')).toMatchObject({ ok: false })
+  })
+
+  it('no deja cambiar la ficha durante la partida, pero sí el nombre y el color', async () => {
+    const b = await partidaCon(2)
+    dice(b, 'c1', { t: 'perfil', ficha: 'torito' })
+    expect(ultimoPara(b, 'c1', 'noEntra')).toMatchObject({ campo: 'ficha' })
+    dice(b, 'c1', { t: 'perfil', nombre: 'Ana M', color: 'hoja' })
+    expect(estadoDe(b).jugadores.find(j => j.id === asientoDe(b, 'c1'))?.nombre).toBe('Ana M')
+    expect(b.mesa.info.value.asientos.find(a => a.id === asientoDe(b, 'c1'))).toMatchObject({ nombre: 'Ana M', color: 'hoja' })
+  })
+
+  it('pausar bloquea las jugadas y reanudar las vuelve a aceptar', async () => {
+    const b = await partidaCon(2)
+    b.mesa.pausar(true)
+    const conn = turnoConn(b)
+    jugar(b, conn, 'p', { tipo: 'tirar' })
+    expect(ultimoPara(b, conn, 'respuesta')).toMatchObject({ ok: false })
+    b.mesa.pausar(false)
+    jugar(b, conn, 'p2', { tipo: 'tirar' })
+    expect(ultimoPara(b, conn, 'respuesta')).toMatchObject({ ok: true })
+  })
+
+  it('retirar a alguien lo deja fuera y las cuentas siguen cuadrando', async () => {
+    const b = await partidaCon(3)
+    const asiento = estadoDe(b).jugadores[0]!.id
+    b.mesa.retirar(asiento)
+    expect(estadoDe(b).jugadores.find(j => j.id === asiento)?.activo).toBe(false)
+    expect(() => comprobarInvariantes(estadoDe(b))).not.toThrow()
+  })
+
+  it('jugarPor juega la opción prudente de quien tiene el turno', async () => {
+    const b = await partidaCon(2)
+    const e0 = estadoDe(b)
+    b.mesa.jugarPor(e0.jugadores[e0.turno]!.id)
+    expect(estadoDe(b).version).toBe(e0.version + 1)
+  })
+
+  it('otraPartida vuelve a la sala con la misma gente', async () => {
+    const b = await partidaCon(2)
+    b.mesa.otraPartida()
+    expect(b.mesa.info.value.etapa).toBe('sala')
+    expect(b.mesa.info.value.asientos).toHaveLength(2)
+  })
+})
+
+describe('animaciones', () => {
+  it('manda «animando» al instante y el estado cuando el animador termina', async () => {
+    const ctl = animadorControlado()
+    const b = await partidaCon(2, { animador: ctl.animador })
+    const conn = turnoConn(b)
+    ctl.retener(true)
+    jugar(b, conn, 'd', { tipo: 'tirar' })
+    expect(ultimoPara(b, conn, 'animando')).toBeDefined()
+    expect(b.mesa.animando.value).toBe(true)
+    const estadosAntes = paraCelular(b, conn).filter(m => m.t === 'estado').length
+    ctl.retener(false)
+    ctl.soltar()
+    await esperar()
+    expect(b.mesa.animando.value).toBe(false)
+    expect(paraCelular(b, conn).filter(m => m.t === 'estado').length).toBeGreaterThan(estadosAntes)
+  })
+
+  it('no se bloquea si la animación nunca termina: avanza al tope', async () => {
+    const ctl = animadorControlado()
+    const b = await partidaCon(2, { animador: ctl.animador, tiempoAnimacion: 9000 })
+    const conn = turnoConn(b)
+    ctl.retener(true)
+    jugar(b, conn, 'd', { tipo: 'tirar' })
+    await esperar()
+    expect(b.mesa.animando.value).toBe(true)
+    b.reloj.avanzar(9000)
+    await esperar()
+    expect(b.mesa.animando.value).toBe(false)
+  })
+
+  it('un animador que falla no detiene el juego', async () => {
+    const animador: Animador = { poner: () => { throw new Error('sin gráficos') }, animar: () => Promise.reject(new Error('fallo')) }
+    const b = await partidaCon(2, { animador })
+    const conn = turnoConn(b)
+    const v = estadoDe(b).version
+    jugar(b, conn, 'f', { tipo: 'tirar' })
+    await esperar()
+    expect(estadoDe(b).version).toBe(v + 1)
+    expect(b.mesa.animando.value).toBe(false)
+  })
+
+  it('las animaciones van en fila: la segunda no arranca hasta que termina la primera', async () => {
+    const orden: string[] = []
+    let soltar: () => void = () => undefined
+    let n = 0
+    const animador: Animador = {
+      poner: () => undefined,
+      animar: (ev: Evento[]) => {
+        const id = ++n
+        orden.push(`empieza ${id} ${ev[0]?.tipo}`)
+        return id === 1
+          ? new Promise<void>(ok => { soltar = ok }).then(() => { orden.push('termina 1') })
+          : Promise.resolve().then(() => { orden.push(`termina ${id}`) })
+      },
+    }
+    const b = abrirMesa({ animador })
+    entra(b, 'c1', ALFA)
+    entra(b, 'c2', BETA)
+    b.mesa.empezar()
+    await esperar()
+    jugar(b, turnoConn(b), 'fila', { tipo: 'tirar' })
+    await esperar()
+    expect(orden).toEqual(['empieza 1 orden'])
+    soltar()
+    await esperar()
+    await esperar()
+    expect(orden.indexOf('termina 1')).toBeGreaterThan(-1)
+    expect(orden.indexOf('termina 1')).toBeLessThan(orden.indexOf('empieza 2 dados'))
+  })
+
+  it('lo que se muestra avanza jugada por jugada, aunque la fila de animaciones no se vacíe', async () => {
+    const pendientes: (() => void)[] = []
+    const animador: Animador = { poner: () => undefined, animar: () => new Promise<void>(ok => { pendientes.push(ok) }) }
+    const b = abrirMesa({ animador })
+    entra(b, 'c1', ALFA)
+    entra(b, 'c2', BETA)
+    b.mesa.empezar()
+    await esperar()
+    const inicial = estadoDe(b)
+    jugar(b, turnoConn(b), 'visto', { tipo: 'tirar' })
+    await esperar()
+    expect(estadoDe(b).version).toBe(inicial.version + 1)
+    pendientes.shift()!()
+    await esperar()
+    expect(b.mesa.animando.value).toBe(true)
+    expect(b.mesa.mostrado.value?.version).toBe(inicial.version)
+    pendientes.shift()!()
+    await esperar()
+    expect(b.mesa.mostrado.value?.version).toBe(inicial.version + 1)
+  })
+})
+
+describe('reloj', () => {
+  it('vence la decisión y juega por defecto (tirar) cuando el tiempo se acaba', async () => {
+    const b = await partidaCon(2, { config: { segundosPorDecision: 10 } })
+    const conn = turnoConn(b)
+    expect(conn).toBeDefined()
+    const v = estadoDe(b).version
+    b.reloj.avanzar(10_000)
+    expect(estadoDe(b).version).toBe(v + 1)
+    expect(estadoDe(b).dados).not.toBeNull()
+  })
+
+  it('la decisión no vence mientras la partida está en pausa', async () => {
+    const b = await partidaCon(2, { config: { segundosPorDecision: 10 } })
+    const v = estadoDe(b).version
+    b.mesa.pausar(true)
+    b.reloj.avanzar(60_000)
+    expect(estadoDe(b).version).toBe(v)
+  })
+
+  it('no corre con la persona esperada ausente, y sí cuando vuelve', async () => {
+    const b = await partidaCon(2, { config: { segundosPorDecision: 10 } })
+    const conn = turnoConn(b)
+    const v = estadoDe(b).version
+    b.tab.entrega({ seva: conn })
+    b.reloj.avanzar(60_000)
+    expect(estadoDe(b).version).toBe(v)
+    llega(b, conn)
+    dice(b, conn, { t: 'hola', clave: String(ultimoPara(b, conn, 'bienvenido')?.clave ?? '') })
+    b.reloj.avanzar(10_000)
+    expect(estadoDe(b).version).toBe(v + 1)
+  })
+
+  it('el límite de partida al vencer cierra la última ronda', async () => {
+    const b = await partidaCon(2, { config: { limiteMinutos: 5 } })
+    b.reloj.avanzar(5 * 60_000)
+    expect(estadoDe(b).tiempoAgotado).toBe(true)
+  })
+
+  it('el límite de partida no corre durante una animación', async () => {
+    const ctl = animadorControlado()
+    const b = await partidaCon(2, { config: { limiteMinutos: 5 }, animador: ctl.animador })
+    ctl.retener(true)
+    jugar(b, turnoConn(b), 'z', { tipo: 'tirar' })
+    b.reloj.avanzar(10 * 60_000)
+    expect(estadoDe(b).tiempoAgotado).toBe(false)
+    ctl.soltar()
+  })
+})
+
+describe('guardado', () => {
+  it('guarda tras cada acción y ofrece retomar desde otra carga', async () => {
+    const b = await partidaCon(2)
+    expect(b.almacen.valor).not.toBeNull()
+    const otra = crearMesaTablero({ abrir: relevoFalso().abrir, almacen: b.almacen, reloj: relojFalso(), azar: semilla(1), url: 'ws://x/ws' })
+    expect(otra.guardada.value).toMatchObject({ jugadores: 2, etapa: 'jugando' })
+    otra.retomarGuardada()
+    expect(otra.estado.value?.partida).toBe(estadoDe(b).partida)
+    expect(otra.info.value.asientos).toHaveLength(2)
+  })
+
+  it('descarta un guardado dañado sin romper nada', () => {
+    const almacen = almacenFalso('{no es json')
+    const mesa = crearMesaTablero({ abrir: relevoFalso().abrir, almacen, reloj: relojFalso(), url: 'ws://x/ws' })
+    expect(mesa.guardada.value).toBeNull()
+    expect(almacen.valor).toBeNull()
+  })
+
+  it('descarta un guardado de otra versión', () => {
+    const almacen = almacenFalso(JSON.stringify({ v: 0, sala: null, plazas: [] }))
+    const mesa = crearMesaTablero({ abrir: relevoFalso().abrir, almacen, reloj: relojFalso(), url: 'ws://x/ws' })
+    expect(mesa.guardada.value).toBeNull()
+  })
+
+  it('descarta un guardado con cuentas que no cuadran', async () => {
+    const b = await partidaCon(2)
+    const guardado = JSON.parse(String(b.almacen.valor)) as { partida: { banco: number } }
+    guardado.partida.banco += 1
+    const almacen = almacenFalso(JSON.stringify(guardado))
+    const mesa = crearMesaTablero({ abrir: relevoFalso().abrir, almacen, reloj: relojFalso(), url: 'ws://x/ws' })
+    expect(mesa.guardada.value).toBeNull()
+  })
+
+  it('descartar la partida guardada la borra', async () => {
+    const b = await partidaCon(2)
+    const otra = crearMesaTablero({ abrir: relevoFalso().abrir, almacen: b.almacen, reloj: relojFalso(), url: 'ws://x/ws' })
+    otra.descartarGuardada()
+    expect(otra.guardada.value).toBeNull()
+    expect(b.almacen.valor).toBeNull()
+  })
+})
+
+describe('volver a entrar desde otro aparato', () => {
+  it('con el PIN, el aparato anterior queda fuera y el nuevo toma el asiento', () => {
+    const b = abrirMesa()
+    entra(b, 'c1', ALFA)
+    const asiento = asientoDe(b, 'c1')
+    const pin = String(ultimoPara(b, 'c1', 'bienvenido')!.pin)
+    llega(b, 'c2')
+    dice(b, 'c2', { t: 'retomar', asiento, pin })
+    expect(ultimoPara(b, 'c2', 'bienvenido')).toMatchObject({ asiento })
+    expect(ultimoPara(b, 'c1', 'fuera')).toBeDefined()
+  })
+
+  it('tras cinco PIN incorrectos bloquea un rato', () => {
+    const b = abrirMesa()
+    entra(b, 'c1', ALFA)
+    const asiento = asientoDe(b, 'c1')
+    llega(b, 'c2')
+    for (let i = 0; i < 5; i++) dice(b, 'c2', { t: 'retomar', asiento, pin: '0000' })
+    dice(b, 'c2', { t: 'retomar', asiento, pin: '0000' })
+    expect(ultimoPara(b, 'c2', 'noEntra')).toMatchObject({ campo: 'pin' })
+    expect(String(ultimoPara(b, 'c2', 'noEntra')?.motivo)).toMatch(/Demasiados/)
+  })
+})

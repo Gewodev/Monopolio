@@ -1,0 +1,500 @@
+{
+  "moneda": {
+    "simbolo": "S/",
+    "billetes": [
+      200,
+      100,
+      50,
+      20,
+      10
+    ],
+    "monedas": [
+      5,
+      2,
+      1
+    ]
+  },
+  "economia": {
+    "inicial": 1600,
+    "vuelta": 200,
+    "fianza": 50,
+    "interesHipoteca": 0.1,
+    "casasBanco": 28,
+    "hotelesBanco": 10,
+    "alquilerTerminal": [
+      25,
+      60,
+      120,
+      220
+    ],
+    "multiplicadorServicio": [
+      4,
+      10
+    ],
+    "devolucionConstruccion": 0.5,
+    "subastaMinima": 10,
+    "subastaIncremento": 5
+  },
+  "grupos": {
+    "desierto": {
+      "nombre": "Desierto",
+      "color": "#E3A21A",
+      "casa": 50
+    },
+    "norte": {
+      "nombre": "Norte",
+      "color": "#0E9290",
+      "casa": 50
+    },
+    "selva": {
+      "nombre": "Selva",
+      "color": "#25913F",
+      "casa": 100
+    },
+    "centro": {
+      "nombre": "Centro",
+      "color": "#EA5B0C",
+      "casa": 100
+    },
+    "altiplano": {
+      "nombre": "Altiplano",
+      "color": "#2F6BE0",
+      "casa": 150
+    },
+    "misti": {
+      "nombre": "Misti",
+      "color": "#EE3A86",
+      "casa": 150
+    },
+    "imperial": {
+      "nombre": "Imperial",
+      "color": "#D3222F",
+      "casa": 200
+    },
+    "capital": {
+      "nombre": "Capital",
+      "color": "#6E3CC8",
+      "casa": 200
+    }
+  },
+  "casillas": [
+    {
+      "id": 0,
+      "tipo": "salida",
+      "nombre": "Plaza de Armas"
+    },
+    {
+      "id": 1,
+      "tipo": "predio",
+      "nombre": "Huacachina",
+      "grupo": "desierto",
+      "precio": 70,
+      "hipoteca": 35,
+      "alquiler": [
+        4,
+        20,
+        60,
+        155,
+        215,
+        280
+      ]
+    },
+    {
+      "id": 2,
+      "tipo": "tarjeta",
+      "nombre": "Feria",
+      "mazo": "feria"
+    },
+    {
+      "id": 3,
+      "tipo": "predio",
+      "nombre": "Paracas",
+      "grupo": "desierto",
+      "precio": 80,
+      "hipoteca": 40,
+      "alquiler": [
+        5,
+        25,
+        70,
+        180,
+        250,
+        320
+      ]
+    },
+    {
+      "id": 4,
+      "tipo": "pago",
+      "nombre": "Peaje Panamericana",
+      "monto": 80
+    },
+    {
+      "id": 5,
+      "tipo": "terminal",
+      "nombre": "Puerto del Callao",
+      "precio": 190,
+      "hipoteca": 95
+    },
+    {
+      "id": 6,
+      "tipo": "predio",
+      "nombre": "Máncora",
+      "grupo": "norte",
+      "precio": 110,
+      "hipoteca": 55,
+      "alquiler": [
+        7,
+        35,
+        100,
+        255,
+        350,
+        450
+      ]
+    },
+    {
+      "id": 7,
+      "tipo": "tarjeta",
+      "nombre": "Chasqui",
+      "mazo": "chasqui"
+    },
+    {
+      "id": 8,
+      "tipo": "predio",
+      "nombre": "Huanchaco",
+      "grupo": "norte",
+      "precio": 120,
+      "hipoteca": 60,
+      "alquiler": [
+        7,
+        40,
+        110,
+        280,
+        385,
+        490
+      ]
+    },
+    {
+      "id": 9,
+      "tipo": "comisaria",
+      "nombre": "Comisaría"
+    },
+    {
+      "id": 10,
+      "tipo": "predio",
+      "nombre": "Iquitos",
+      "grupo": "selva",
+      "precio": 140,
+      "hipoteca": 70,
+      "alquiler": [
+        9,
+        45,
+        130,
+        335,
+        455,
+        575
+      ]
+    },
+    {
+      "id": 11,
+      "tipo": "predio",
+      "nombre": "Tarapoto",
+      "grupo": "selva",
+      "precio": 140,
+      "hipoteca": 70,
+      "alquiler": [
+        9,
+        45,
+        130,
+        335,
+        455,
+        575
+      ]
+    },
+    {
+      "id": 12,
+      "tipo": "servicio",
+      "nombre": "Luz del Mantaro",
+      "precio": 150,
+      "hipoteca": 75
+    },
+    {
+      "id": 13,
+      "tipo": "predio",
+      "nombre": "Oxapampa",
+      "grupo": "selva",
+      "precio": 160,
+      "hipoteca": 80,
+      "alquiler": [
+        11,
+        55,
+        155,
+        395,
+        530,
+        665
+      ]
+    },
+    {
+      "id": 14,
+      "tipo": "terminal",
+      "nombre": "Tren de la Sierra",
+      "precio": 190,
+      "hipoteca": 95
+    },
+    {
+      "id": 15,
+      "tipo": "predio",
+      "nombre": "Huancayo",
+      "grupo": "centro",
+      "precio": 180,
+      "hipoteca": 90,
+      "alquiler": [
+        12,
+        60,
+        180,
+        455,
+        605,
+        755
+      ]
+    },
+    {
+      "id": 16,
+      "tipo": "predio",
+      "nombre": "Tarma",
+      "grupo": "centro",
+      "precio": 180,
+      "hipoteca": 90,
+      "alquiler": [
+        12,
+        60,
+        180,
+        455,
+        605,
+        755
+      ]
+    },
+    {
+      "id": 17,
+      "tipo": "predio",
+      "nombre": "Ayacucho",
+      "grupo": "centro",
+      "precio": 200,
+      "hipoteca": 100,
+      "alquiler": [
+        14,
+        70,
+        205,
+        515,
+        680,
+        845
+      ]
+    },
+    {
+      "id": 18,
+      "tipo": "descanso",
+      "nombre": "Mirador"
+    },
+    {
+      "id": 19,
+      "tipo": "predio",
+      "nombre": "Puno",
+      "grupo": "altiplano",
+      "precio": 220,
+      "hipoteca": 110,
+      "alquiler": [
+        16,
+        80,
+        230,
+        580,
+        755,
+        935
+      ]
+    },
+    {
+      "id": 20,
+      "tipo": "tarjeta",
+      "nombre": "Chasqui",
+      "mazo": "chasqui"
+    },
+    {
+      "id": 21,
+      "tipo": "predio",
+      "nombre": "Lampa",
+      "grupo": "altiplano",
+      "precio": 220,
+      "hipoteca": 110,
+      "alquiler": [
+        16,
+        80,
+        230,
+        580,
+        755,
+        935
+      ]
+    },
+    {
+      "id": 22,
+      "tipo": "predio",
+      "nombre": "Taquile",
+      "grupo": "altiplano",
+      "precio": 240,
+      "hipoteca": 120,
+      "alquiler": [
+        18,
+        90,
+        255,
+        645,
+        835,
+        1030
+      ]
+    },
+    {
+      "id": 23,
+      "tipo": "terminal",
+      "nombre": "Terminal Terrestre",
+      "precio": 190,
+      "hipoteca": 95
+    },
+    {
+      "id": 24,
+      "tipo": "predio",
+      "nombre": "Yanahuara",
+      "grupo": "misti",
+      "precio": 260,
+      "hipoteca": 130,
+      "alquiler": [
+        20,
+        100,
+        285,
+        715,
+        920,
+        1125
+      ]
+    },
+    {
+      "id": 25,
+      "tipo": "predio",
+      "nombre": "Cayma",
+      "grupo": "misti",
+      "precio": 260,
+      "hipoteca": 130,
+      "alquiler": [
+        20,
+        100,
+        285,
+        715,
+        920,
+        1125
+      ]
+    },
+    {
+      "id": 26,
+      "tipo": "predio",
+      "nombre": "Chivay",
+      "grupo": "misti",
+      "precio": 280,
+      "hipoteca": 140,
+      "alquiler": [
+        25,
+        110,
+        315,
+        785,
+        1000,
+        1220
+      ]
+    },
+    {
+      "id": 27,
+      "tipo": "control",
+      "nombre": "Control Policial"
+    },
+    {
+      "id": 28,
+      "tipo": "predio",
+      "nombre": "San Blas",
+      "grupo": "imperial",
+      "precio": 310,
+      "hipoteca": 155,
+      "alquiler": [
+        25,
+        125,
+        360,
+        895,
+        1130,
+        1370
+      ]
+    },
+    {
+      "id": 29,
+      "tipo": "predio",
+      "nombre": "Ollantaytambo",
+      "grupo": "imperial",
+      "precio": 330,
+      "hipoteca": 165,
+      "alquiler": [
+        30,
+        135,
+        390,
+        970,
+        1220,
+        1465
+      ]
+    },
+    {
+      "id": 30,
+      "tipo": "tarjeta",
+      "nombre": "Feria",
+      "mazo": "feria"
+    },
+    {
+      "id": 31,
+      "tipo": "servicio",
+      "nombre": "Agua de los Andes",
+      "precio": 150,
+      "hipoteca": 75
+    },
+    {
+      "id": 32,
+      "tipo": "terminal",
+      "nombre": "Aeropuerto",
+      "precio": 190,
+      "hipoteca": 95
+    },
+    {
+      "id": 33,
+      "tipo": "predio",
+      "nombre": "Barranco",
+      "grupo": "capital",
+      "precio": 360,
+      "hipoteca": 180,
+      "alquiler": [
+        35,
+        155,
+        440,
+        1090,
+        1355,
+        1620
+      ]
+    },
+    {
+      "id": 34,
+      "tipo": "pago",
+      "nombre": "Arbitrios municipales",
+      "monto": 150
+    },
+    {
+      "id": 35,
+      "tipo": "predio",
+      "nombre": "Miraflores",
+      "grupo": "capital",
+      "precio": 420,
+      "hipoteca": 210,
+      "alquiler": [
+        40,
+        190,
+        545,
+        1345,
+        1640,
+        1930
+      ]
+    }
+  ]
+}

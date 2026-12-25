@@ -1,0 +1,241 @@
+import { describe, expect, it } from 'vitest'
+import { crearMesaCelular, type OpcionesCelular } from '../../src/comun/red.ts'
+import { almacenFalso, type AlmacenFalso, type Enlace, relevoFalso, type RelevoFalso, relojFalso, type RelojFalso } from '../apoyo.ts'
+
+const PERFIL = { nombre: 'Ana', ficha: 'alpaca', color: 'carmin', acabado: 'oro' } as const
+const CLAVE = 'c'.repeat(32)
+
+interface Celular {
+  mesa: ReturnType<typeof crearMesaCelular>
+  rel: RelevoFalso
+  reloj: RelojFalso
+  almacen: AlmacenFalso
+  enlace: () => Enlace
+}
+
+function celular(opciones: Partial<OpcionesCelular> = {}, almacen = almacenFalso()): Celular {
+  const rel = relevoFalso()
+  const reloj = relojFalso()
+  const mesa = crearMesaCelular('ABCD', { abrir: rel.abrir, almacen, reloj, url: 'ws://relevo.test/ws', tiempoRespuesta: 1000, reenvios: 2, ...opciones })
+  return { mesa, rel, reloj, almacen, enlace: () => rel.ultimo() }
+}
+
+/** Un celular ya conectado al tablero. */
+function conectado(c: Celular): void {
+  const e = c.enlace()
+  e.eventos.abierto()
+  e.entrega({ t: 'conectado' })
+}
+
+/** Los «entrar» con perfil; el saludo inicial al relevo no lleva nombre. */
+const pidenEntrar = (e: Enlace): Record<string, unknown>[] => e.enviados.filter(m => m.t === "entrar" && "nombre" in m)
+
+describe('conexión del celular', () => {
+  it('al abrirse se identifica con su sala', () => {
+    const c = celular()
+    c.enlace().eventos.abierto()
+    expect(c.enlace().enviados[0]).toEqual({ t: 'entrar', sala: 'ABCD' })
+  })
+
+  it('al llegar el tablero saluda con la clave guardada de su sala', () => {
+    const c = celular({}, almacenFalso(JSON.stringify({ clave: CLAVE, pin: '1234', yo: 'a1' })))
+    conectado(c)
+    expect(c.enlace().enviados.at(-1)).toEqual({ t: 'hola', clave: CLAVE })
+    expect(c.mesa.yo.value).toBe('a1')
+    expect(c.mesa.pin.value).toBe('1234')
+  })
+
+  it('sin tablero queda en espera y no pierde los mensajes de sala', async () => {
+    const c = celular()
+    c.enlace().eventos.abierto()
+    c.enlace().entrega({ t: 'sinTablero' })
+    expect(c.mesa.conexion.value).toBe('sinTablero')
+    const p = c.mesa.entrar(PERFIL)
+    expect(pidenEntrar(c.enlace())).toHaveLength(0)
+    conectado(c)
+    expect(pidenEntrar(c.enlace())).toHaveLength(1)
+    c.enlace().entrega({ t: 'bienvenido', asiento: 'a1', clave: CLAVE, pin: '0420' })
+    await expect(p).resolves.toEqual({ ok: true })
+  })
+
+  it('si se cae, reconecta con espera creciente y se identifica de nuevo', () => {
+    const c = celular({}, almacenFalso(JSON.stringify({ clave: CLAVE, pin: '1234', yo: 'a1' })))
+    conectado(c)
+    c.enlace().caer()
+    expect(c.mesa.conexion.value).toBe('caida')
+    c.reloj.avanzar(500)
+    expect(c.rel.enlaces).toHaveLength(2)
+    c.enlace().eventos.abierto()
+    c.enlace().entrega({ t: 'conectado' })
+    expect(c.enlace().enviados.at(-1)).toEqual({ t: 'hola', clave: CLAVE })
+  })
+
+  it('volver a la pantalla reconecta ya, sin esperar la espera', () => {
+    const oyentes: Record<string, () => void> = {}
+    const documento = {
+      visibilityState: 'visible',
+      addEventListener: (t: string, f: () => void) => { oyentes[t] = f },
+      removeEventListener: () => undefined,
+    }
+    const global = globalThis as unknown as { document?: unknown }
+    global.document = documento
+    try {
+      const c = celular()
+      conectado(c)
+      c.enlace().caer()
+      expect(c.rel.enlaces).toHaveLength(1)
+      oyentes.visibilitychange!()
+      expect(c.rel.enlaces).toHaveLength(2)
+      c.mesa.cerrar()
+    } finally {
+      delete global.document
+    }
+  })
+
+  it('una expulsión borra la sesión y no vuelve a conectar sola', () => {
+    const almacen = almacenFalso(JSON.stringify({ clave: CLAVE, pin: '1234', yo: 'a1' }))
+    const c = celular({}, almacen)
+    conectado(c)
+    c.enlace().entrega({ t: 'fuera', motivo: 'Entraron desde otro aparato.' })
+    expect(c.mesa.conexion.value).toBe('fuera')
+    expect(c.mesa.yo.value).toBeNull()
+    expect(almacen.valor).toBeNull()
+    c.reloj.avanzar(60_000)
+    expect(c.rel.enlaces).toHaveLength(1)
+  })
+
+  it('cerrar corta la conexión y ya no reconecta', () => {
+    const c = celular()
+    conectado(c)
+    c.mesa.cerrar()
+    c.reloj.avanzar(60_000)
+    expect(c.rel.enlaces).toHaveLength(1)
+  })
+})
+
+describe('entrar y perfil', () => {
+  it('entrar resuelve con el rechazo del tablero y su campo', async () => {
+    const c = celular()
+    conectado(c)
+    const p = c.mesa.entrar(PERFIL)
+    c.enlace().entrega({ t: 'noEntra', motivo: 'Ese nombre ya lo usa alguien en la mesa.', campo: 'nombre' })
+    await expect(p).resolves.toEqual({ ok: false, motivo: 'Ese nombre ya lo usa alguien en la mesa.', campo: 'nombre' })
+  })
+
+  it('entrar guarda clave y PIN al aceptarlo', async () => {
+    const almacen = almacenFalso()
+    const c = celular({}, almacen)
+    conectado(c)
+    const p = c.mesa.entrar(PERFIL)
+    c.enlace().entrega({ t: 'bienvenido', asiento: 'a2', clave: CLAVE, pin: '0420' })
+    await expect(p).resolves.toEqual({ ok: true })
+    expect(JSON.parse(String(almacen.valor))).toEqual({ clave: CLAVE, pin: '0420', yo: 'a2' })
+  })
+
+  it('un segundo entrar mientras se espera no envía otro', async () => {
+    const c = celular()
+    conectado(c)
+    void c.mesa.entrar(PERFIL)
+    const otro = await c.mesa.entrar(PERFIL)
+    expect(otro.ok).toBe(false)
+    expect(pidenEntrar(c.enlace())).toHaveLength(1)
+  })
+
+  it('sin respuesta, se rinde con un mensaje claro', async () => {
+    const c = celular()
+    conectado(c)
+    const p = c.mesa.entrar(PERFIL)
+    c.reloj.avanzar(10_000)
+    const r = await p
+    expect(r.ok).toBe(false)
+  })
+})
+
+describe('jugadas', () => {
+  /** Un celular dentro de la partida, con su vista. */
+  function enPartida(opciones: Partial<OpcionesCelular> = {}): Celular {
+    const c = celular(opciones, almacenFalso(JSON.stringify({ clave: CLAVE, pin: '1234', yo: 'a1' })))
+    conectado(c)
+    c.enlace().entrega({
+      t: 'estado',
+      vista: { partida: 'P1', version: 7, jugadores: [], turno: 0 } as never,
+      opciones: [{ tipo: 'tirar' }],
+      esperando: ['a1'],
+      quedan: null,
+      eventos: [],
+    })
+    return c
+  }
+
+  it('manda la jugada con su id, la partida y la versión que tenía', () => {
+    const c = enPartida()
+    void c.mesa.jugar({ tipo: 'tirar' })
+    const j = c.enlace().enviados.find(m => m.t === 'jugada') as { s: { partida: string; version: number; accion: unknown; id: string } }
+    expect(j.s).toMatchObject({ partida: 'P1', version: 7, accion: { tipo: 'tirar' } })
+    expect(j.s.id).toMatch(/^[0-9a-f]{16}$/)
+    expect(c.mesa.enviando.value).toBe(true)
+  })
+
+  it('un doble toque no manda otra jugada mientras la primera espera', async () => {
+    const c = enPartida()
+    const primera = c.mesa.jugar({ tipo: 'tirar' })
+    const segunda = await c.mesa.jugar({ tipo: 'tirar' })
+    expect(segunda.ok).toBe(false)
+    expect(c.enlace().enviados.filter(m => m.t === 'jugada')).toHaveLength(1)
+    const id = (c.enlace().enviados.find(m => m.t === 'jugada') as { s: { id: string } }).s.id
+    c.enlace().entrega({ t: 'respuesta', id, ok: true })
+    await expect(primera).resolves.toEqual({ ok: true })
+    expect(c.mesa.enviando.value).toBe(false)
+  })
+
+  it('sin respuesta reenvía el mismo id y, si nada llega, se rinde', async () => {
+    const c = enPartida({ tiempoRespuesta: 1000, reenvios: 2 })
+    const p = c.mesa.jugar({ tipo: 'tirar' })
+    c.reloj.avanzar(1000)
+    c.reloj.avanzar(1000)
+    c.reloj.avanzar(1000)
+    const r = await p
+    expect(r.ok).toBe(false)
+    expect(r.error).toMatch(/no respondió/)
+    const ids = c.enlace().enviados.filter(m => m.t === 'jugada').map(m => (m.s as { id: string }).id)
+    expect(ids).toHaveLength(3)
+    expect(new Set(ids).size).toBe(1)
+  })
+
+  it('si se corta antes de la respuesta, la reenvía con el mismo id al volver', async () => {
+    const c = enPartida({ tiempoRespuesta: 60_000 })
+    const p = c.mesa.jugar({ tipo: 'tirar' })
+    c.enlace().caer()
+    c.reloj.avanzar(500)
+    c.enlace().eventos.abierto()
+    c.enlace().entrega({ t: 'conectado' })
+    const ids = c.enlace().enviados.filter(m => m.t === 'jugada').map(m => (m.s as { id: string }).id)
+    expect(ids).toHaveLength(1)
+    c.enlace().entrega({ t: 'respuesta', id: ids[0], ok: true })
+    await expect(p).resolves.toEqual({ ok: true })
+  })
+
+  it('muestra el motivo cuando el tablero rechaza la jugada', async () => {
+    const c = enPartida()
+    const p = c.mesa.jugar({ tipo: 'comprar' })
+    const id = (c.enlace().enviados.find(m => m.t === 'jugada') as { s: { id: string } }).s.id
+    c.enlace().entrega({ t: 'respuesta', id, ok: false, error: 'No hay dinero para comprar.' })
+    await expect(p).resolves.toEqual({ ok: false, error: 'No hay dinero para comprar.' })
+  })
+
+  it('una jugada sin vista o sin asiento se rechaza sin enviarla', async () => {
+    const c = celular()
+    conectado(c)
+    await expect(c.mesa.jugar({ tipo: 'tirar' })).resolves.toMatchObject({ ok: false })
+    expect(c.enlace().enviados.some(m => m.t === 'jugada')).toBe(false)
+  })
+
+  it('al recibir un estado avisa a quien escucha con sus eventos', () => {
+    const c = enPartida()
+    const vistos: unknown[] = []
+    c.mesa.alPasar((ev, v) => { vistos.push(ev, v.version) })
+    c.enlace().entrega({ t: 'estado', vista: { partida: 'P1', version: 8 } as never, opciones: [], esperando: [], quedan: 4000, eventos: [{ tipo: 'dinero' }] as never })
+    expect(vistos).toEqual([[{ tipo: 'dinero' }], 8])
+    expect(c.mesa.vence.value).not.toBeNull()
+  })
+})

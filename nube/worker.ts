@@ -1,0 +1,172 @@
+/**
+ * TUNANTE en Cloudflare. Sirve la web y pasa mensajes entre el tablero y los celulares con el mismo
+ * protocolo que `relevo/src/relevo.ts`. No conoce las reglas: la partida vive en el tablero.
+ */
+interface Entorno { WEB: Fetcher; SALAS: DurableObjectNamespace }
+interface Sala { codigo: string; clave: string; tablero: WebSocket | null; celulares: Map<string, WebSocket>; sinTableroDesde: number }
+type Papel = { sala: Sala; id: string | null }
+
+const LETRAS = 'ACDEFGHJKLMNPRTUVWXY34679'
+const MAX_SALAS = 400, MAX_CELULARES = 24, MAX_POR_SEGUNDO = 60, MAX_LARGO = 256 * 1024
+// Todos los de una mesa salen por la misma IP (hasta 25); el margen es para varias mesas y reconexiones.
+const MAX_POR_IP = 100, MAX_FALLOS = 5, CELULAR_MUDO = 10 * 60_000
+
+/** El navegador manda `Origin`; «null» u otra basura cuentan como ajeno. */
+function mismoOrigen(origen: string | null, url: string): boolean {
+  if (origen === null) return true
+  try { return new URL(origen).host === new URL(url).host } catch { return false }
+}
+
+export default {
+  async fetch(req, env): Promise<Response> {
+    if (new URL(req.url).pathname !== '/ws') return env.WEB.fetch(req)
+    if (req.headers.get('Upgrade') !== 'websocket') return new Response('Aquí solo se conecta el juego.', { status: 426 })
+    // Solo la propia web puede abrir la conexión
+    if (!mismoOrigen(req.headers.get('Origin'), req.url)) return new Response('Origen no permitido', { status: 403 })
+    return env.SALAS.get(env.SALAS.idFromName('mesa')).fetch(req)
+  },
+} satisfies ExportedHandler<Entorno>
+
+const objeto = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
+function enviar(ws: WebSocket | null | undefined, m: unknown): void {
+  try { ws?.send(JSON.stringify(m)) } catch { /* ya se fue */ }
+}
+/** Compara sin revelar por el tiempo cuántas letras coinciden. */
+function iguales(a: string, b: string): boolean {
+  let d = a.length ^ b.length
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i % Math.max(1, b.length))
+  return d === 0
+}
+function azar(n: number): number {
+  const tope = Math.floor(0x1_0000_0000 / n) * n
+  for (;;) {
+    const v = crypto.getRandomValues(new Uint32Array(1))[0]!
+    if (v < tope) return v % n
+  }
+}
+const nuevaClave = (): string => [...crypto.getRandomValues(new Uint8Array(18))].map(b => b.toString(16).padStart(2, '0')).join('')
+
+/** Todas las salas, en memoria. Si Cloudflare la reinicia, el tablero la vuelve a abrir con su código y su clave. */
+export class Salas implements DurableObject {
+  private salas = new Map<string, Sala>()
+  private porIp = new Map<string, number>()
+  private ultimoDe = new WeakMap<WebSocket, number>()
+
+  fetch(req: Request): Response {
+    const ip = req.headers.get('CF-Connecting-IP') ?? 'local'
+    const abiertas = this.porIp.get(ip) ?? 0
+    if (abiertas >= MAX_POR_IP) return new Response('Demasiadas conexiones', { status: 429 })
+    this.porIp.set(ip, abiertas + 1)
+    const [cliente, ws] = Object.values(new WebSocketPair()) as [WebSocket, WebSocket]
+    ws.accept()
+    this.atender(ws, () => {
+      const n = (this.porIp.get(ip) ?? 1) - 1
+      if (n > 0) this.porIp.set(ip, n)
+      else this.porIp.delete(ip)
+    })
+    return new Response(null, { status: 101, webSocket: cliente })
+  }
+
+  private atender(ws: WebSocket, liberar: () => void): void {
+    let papel: Papel | null = null
+    let ventana = 0, cuenta = 0, fallos = 0, ido = false
+    const cortar = (codigo: number, motivo: string): void => {
+      try { ws.close(codigo, motivo) } catch { /* ya estaba cerrada */ }
+      alIrse()
+    }
+    ws.addEventListener('message', ev => {
+      if (ido) return
+      this.ultimoDe.set(ws, Date.now())
+      const ahora = Math.floor(Date.now() / 1000)
+      if (ahora !== ventana) { ventana = ahora; cuenta = 0 }
+      if (++cuenta > MAX_POR_SEGUNDO && papel?.id !== null) return
+      if (typeof ev.data !== 'string') return
+      if (ev.data.length > MAX_LARGO) return cortar(1009, 'Mensaje demasiado grande')
+      let m: unknown
+      try { m = JSON.parse(ev.data) } catch { return }
+      if (!objeto(m)) return
+      if (papel === null) {
+        if (m.t === 'abrir') papel = this.abrir(ws, m)
+        else if (m.t === 'entrar') papel = this.entrar(ws, m)
+        // Frena a quien prueba códigos o claves a ciegas
+        if (!papel && ++fallos >= MAX_FALLOS) cortar(1008, 'Demasiados intentos')
+      } else if (papel.id === null) {
+        if (papel.sala.tablero !== ws) return
+        if (m.a === '*') for (const c of papel.sala.celulares.values()) enviar(c, m.m)
+        else if (typeof m.a === 'string') enviar(papel.sala.celulares.get(m.a), m.m)
+      } else enviar(papel.sala.tablero, { de: papel.id, m })
+    })
+    const alIrse = (): void => {
+      if (!ido) { ido = true; liberar() }
+      if (!papel) return
+      const { sala, id } = papel
+      papel = null
+      if (id !== null) {
+        if (sala.celulares.get(id) === ws) sala.celulares.delete(id)
+        enviar(sala.tablero, { seva: id })
+      } else if (sala.tablero === ws) {
+        sala.tablero = null
+        sala.sinTableroDesde = Date.now()
+        for (const c of sala.celulares.values()) enviar(c, { t: 'sinTablero' })
+      }
+    }
+    ws.addEventListener('close', alIrse)
+    ws.addEventListener('error', alIrse)
+  }
+
+  private abrir(ws: WebSocket, m: Record<string, unknown>): Papel | null {
+    for (const s of this.salas.values()) if (!s.tablero && s.celulares.size === 0 && Date.now() - s.sinTableroDesde > 30 * 60_000) this.salas.delete(s.codigo)
+    const pide = typeof m.sala === 'string' && /^[A-Z0-9]{4}$/.test(m.sala) ? m.sala : null
+    const trae = typeof m.clave === 'string' && m.clave.length >= 20 && m.clave.length <= 64 ? m.clave : null
+    let sala = pide ? this.salas.get(pide) : undefined
+    if (sala && !(trae && iguales(trae, sala.clave))) { enviar(ws, { t: 'claveIncorrecta' }); return null }
+    if (!sala) {
+      if (this.salas.size >= MAX_SALAS) this.soltarSalaVacia()
+      if (this.salas.size >= MAX_SALAS) { enviar(ws, { t: 'lleno' }); return null }
+      let codigo = pide && trae ? pide : ''
+      while (!codigo || this.salas.has(codigo)) codigo = Array.from({ length: 4 }, () => LETRAS[azar(LETRAS.length)]).join('')
+      sala = { codigo, clave: trae && codigo === pide ? trae : nuevaClave(), tablero: null, celulares: new Map(), sinTableroDesde: 0 }
+      this.salas.set(codigo, sala)
+    }
+    const anterior = sala.tablero
+    sala.tablero = ws
+    if (anterior && anterior !== ws) { enviar(anterior, { t: 'reemplazado' }); try { anterior.close() } catch { /* ya estaba cerrada */ } }
+    enviar(ws, { t: 'abierta', sala: sala.codigo, clave: sala.clave, ips: [] })
+    for (const [id, c] of sala.celulares) { enviar(ws, { llega: id }); enviar(c, { t: 'conectado' }) }
+    return { sala, id: null }
+  }
+
+  /** Con el cupo lleno, sale la sala sin nadie que lleve más tiempo sola: abrir y colgar no bloquea a los demás. */
+  private soltarSalaVacia(): void {
+    let vieja: Sala | undefined
+    for (const s of this.salas.values())
+      if (!s.tablero && s.celulares.size === 0 && (!vieja || s.sinTableroDesde < vieja.sinTableroDesde)) vieja = s
+    if (vieja) this.salas.delete(vieja.codigo)
+  }
+
+  /** Aquí no hay ping: un celular apagado puede quedarse ocupando sitio. Si estaba vivo, vuelve a entrar solo. */
+  private soltarCelularMudo(sala: Sala): void {
+    let mudo: [string, WebSocket, number] | undefined
+    for (const [id, c] of sala.celulares) {
+      const visto = this.ultimoDe.get(c) ?? 0
+      if (!mudo || visto < mudo[2]) mudo = [id, c, visto]
+    }
+    if (!mudo || Date.now() - mudo[2] < CELULAR_MUDO) return
+    sala.celulares.delete(mudo[0])
+    try { mudo[1].close(1001, 'Sin actividad') } catch { /* ya estaba cerrada */ }
+    enviar(sala.tablero, { seva: mudo[0] })
+  }
+
+  private entrar(ws: WebSocket, m: Record<string, unknown>): Papel | null {
+    const sala = typeof m.sala === 'string' ? this.salas.get(m.sala.toUpperCase()) : undefined
+    if (!sala) { enviar(ws, { t: 'salaNoExiste' }); return null }
+    if (sala.celulares.size >= MAX_CELULARES) this.soltarCelularMudo(sala)
+    if (sala.celulares.size >= MAX_CELULARES) { enviar(ws, { t: 'lleno' }); return null }
+    // Al azar y no en orden: tras un reinicio, un id repetido heredaría el asiento de otro en el tablero
+    const id = `c${crypto.randomUUID()}`
+    sala.celulares.set(id, ws)
+    enviar(sala.tablero, { llega: id })
+    enviar(ws, { t: sala.tablero ? 'conectado' : 'sinTablero' })
+    return { sala, id }
+  }
+}

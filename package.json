@@ -1,0 +1,14 @@
+{
+  "name": "perupoly",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.31.0",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node datos/verificar.mjs && pnpm -r test",
+    "typecheck": "pnpm -r typecheck",
+    "build": "pnpm --filter @soles/web build",
+    "start": "pnpm --filter @soles/relevo start",
+    "simular": "pnpm --filter @soles/motor simular"
+  }
+}

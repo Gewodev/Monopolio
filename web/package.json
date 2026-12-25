@@ -1,0 +1,28 @@
+{
+  "name": "@soles/web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fontsource-variable/archivo": "5.3.1",
+    "@preact/signals": "2.12.0",
+    "@soles/motor": "workspace:*",
+    "preact": "11.3.0",
+    "qrcode-generator": "2.0.4",
+    "three": "0.188.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "2.10.6",
+    "@types/three": "0.188.0",
+    "jsqr": "1.4.0",
+    "typescript": "7.1.2",
+    "vite": "8.4.5",
+    "vitest": "5.1.2"
+  }
+}

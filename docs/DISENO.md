@@ -1,0 +1,154 @@
+# Diseño: PERUPOLY (antes TUNANTE)
+
+> Describe lo que ya está programado. El rediseño aprobado está en `especificacion/`: nombre PERUPOLY, personaje huanca, letra, cartas, celular y escenas nuevas.
+
+## 1. Cómo se juega en la mesa
+1. En la tablet se abre el juego y se toca **Empezar partida**. Esa tablet queda como tablero y anfitrión.
+2. El tablero muestra un QR enmarcado como una casilla del juego, y al lado los asientos que se van llenando.
+3. Cada jugador escanea, escribe su nombre, elige su ficha viéndola girar en 3D y entra. Una ficha elegida se bloquea para los demás.
+4. El anfitrión ajusta las reglas y empieza. El orden de turno sale de una tirada.
+5. Cada quien juega desde su celular. El tablero anima dados, fichas, tarjetas, compras y construcciones.
+
+De 2 a 8 jugadores.
+
+## 2. Conexión
+Una página web no puede recibir conexiones de otros aparatos, así que el tablero necesita algo que haga de servidor.
+
+| Opción | Sin internet | Quién puede ser tablero | Veredicto |
+|---|---|---|---|
+| **App Android en el tablero**, con servidor web y WebSocket adentro | Sí | Tablet o celular Android | **Elegida.** Los jugadores no instalan nada: escanean y juegan en el navegador, con iPhone o Android |
+| App en iPad | Sí | iPad | Posible, pero compilarla exige una Mac |
+| Página en internet (Cloudflare) | No | Cualquiera | Plan B si la tablet es un iPad. Usa el mismo juego; solo cambia el relevo |
+| Bluetooth desde el navegador | Sí | Ninguno | Descartada: Safari en iPhone no lo soporta |
+
+**Red.** Sirve cualquiera de estas, tenga o no internet:
+- Todos en el mismo Wi-Fi. Las redes de invitados suelen aislar a los aparatos entre sí y ahí no funciona.
+- El hotspot de cualquier celular o de la tablet.
+- Red propia creada por la app (`startLocalOnlyHotspot` de Android). La sala muestra entonces dos QR: "1. Conéctate" (Wi-Fi) y "2. Entra a jugar" (dirección). En Android 13 o superior pide el permiso de dispositivos cercanos.
+
+El QR lleva la IP, no un nombre `.local`, que en Android no siempre resuelve.
+
+**Por probar con aparatos reales:** que un iPhone se mantenga en un Wi-Fi sin internet y no salte a datos móviles.
+
+**Límites de servir por `http://` con una IP local:** el navegador no da bloqueo de apagado de pantalla ni `crypto.randomUUID`. La app mantiene la pantalla encendida de forma nativa. El celular debe tolerar que la pantalla se apague y reconectar solo.
+
+## 3. Arquitectura
+```
+Tablet (tablero)                               Celulares
+┌────────────────────────────────┐
+│ Página del tablero             │   WebSocket   ┌─────────────┐
+│  motor de reglas (autoridad)   │ ◄──────────► │ Página del  │
+│  escena 3D y animaciones       │   por el      │ jugador     │
+│ Relevo: sirve archivos y pasa  │   relevo      └─────────────┘
+│ mensajes. No conoce las reglas │
+└────────────────────────────────┘
+```
+El motor vive en la página del tablero y el relevo solo pasa mensajes. Así el mismo juego corre con tres relevos: Node (desarrollo), app Android (definitivo) y Cloudflare (plan B).
+
+```
+datos/     tablero.json, tarjetas.json
+arte/      .blend y scripts de Blender
+motor/     reglas, TypeScript puro, con pruebas
+web/       Vite + TypeScript + Three.js; rutas /tablero y /jugar
+relevo/    servidor Node para jugar en casa y desarrollar
+nube/      el mismo relevo para Cloudflare
+android/   app Kotlin con WebView y servidor Ktor (pendiente)
+```
+
+## 4. Que nada se cruce
+- **Una sola autoridad y una sola cola.** El tablero procesa las acciones de una en una, en orden de llegada.
+- **Cada acción trae identificador, versión del estado y clave del jugador.** Un doble toque o un reenvío se reconoce por el identificador y no se aplica dos veces. Si la versión es vieja y la acción ya no es válida, se rechaza y el celular se actualiza.
+- **El tablero dice qué puede hacer cada jugador.** Cada celular recibe su lista de acciones permitidas y solo dibuja esos botones. El motor igual valida.
+- **Fases con pila.** `tirar`, `decidirCompra`, `subasta`, `deuda`, `administrar`, `trato`, `fin`. Subasta, deuda y trato interrumpen, se resuelven y devuelven el turno a donde estaba.
+- **Las animaciones no deciden.** El motor calcula la jugada y emite eventos; el tablero los anima en fila. Los celulares muestran el nuevo saldo cuando el tablero avisa que terminó, con un máximo de espera para no bloquearse.
+- **Partidas separadas.** Cada partida tiene código propio; un mensaje de otra partida se descarta.
+- **Reconexión.** La clave del jugador se guarda en su celular: si se cierra o se queda sin batería, vuelve a su asiento. Con el QR y su PIN puede retomar desde otro aparato.
+- **El tablero guarda la partida tras cada acción** y ofrece continuarla si se reinicia.
+- **Jugador ausente.** Si le toca y no está conectado, la partida se pausa y el anfitrión puede esperar, saltar o retirarlo.
+
+Invariantes que las pruebas comprueban después de cada acción: el dinero no aparece ni desaparece fuera del banco, cada propiedad tiene un solo dueño, las casas en juego más las del banco siempre suman lo mismo, y nunca hay dos jugadores con el turno.
+
+## 5. Reglas
+Valores en `datos/tablero.json`.
+
+- **Turno.** Se tiran dos dados y se avanza. Con dobles se repite; al tercer doble seguido se va a la Comisaría.
+- **Vuelta.** Pasar o caer en la Plaza de Armas da S/ 200.
+- **Compra.** Quien cae en una propiedad libre la compra o sale a subasta. En la subasta participan todos, incluido quien la rechazó, desde S/ 10.
+- **Alquiler.** Se cobra solo. Grupo completo sin casas: alquiler doble. Propiedad hipotecada: no cobra.
+- **Terminales.** S/ 25, 60, 120 o 220 según cuántos tenga el dueño.
+- **Servicios.** La tirada por 4, o por 10 si tiene los dos.
+- **Construcción.** Con el grupo completo y sin hipotecas en él, de forma pareja. Cuatro casas se cambian por un hotel. El banco tiene 28 casas y 10 hoteles; si varios quieren la última, se subasta. Se venden a mitad de precio, también de forma pareja.
+- **Hipoteca.** Da la mitad del precio, sin construcciones en el grupo. Se levanta pagando 10 % más. Quien recibe una hipotecada paga el 10 % en el momento y decide si la levanta.
+- **Comisaría.** Se sale con dobles, S/ 50 o salvoconducto. Al tercer intento fallido se paga y se avanza. Desde ahí se cobra alquiler, se negocia y se construye.
+- **Mirador.** Descanso, sin efecto. Variante opcional: pozo con multas e impuestos.
+- **Tratos.** Dinero, propiedades y salvoconductos entre dos jugadores, en cualquier momento salvo en subasta o deuda ajena. Quien recibe puede aceptar, rechazar o contraofertar. Antes de aplicarlo se revalida que ambos aún tengan lo ofrecido. Un predio con construcciones en su grupo no se negocia.
+- **Deuda.** Si no alcanza, se abre la fase de deuda: vender, hipotecar o negociar hasta cubrirla, o declararse en bancarrota.
+- **Bancarrota.** Contra un jugador: recibe todo lo que queda. Contra el banco: las propiedades se subastan. Gana el último en pie.
+
+**Configurable:** dinero inicial, pago por vuelta, subastas, pozo del Mirador, límite de tiempo con victoria por patrimonio y tiempo máximo por decisión.
+
+**Decisiones que completan las reglas** (el motor las cumple y las prueba):
+- Se construye, vende e hipoteca en el turno propio. También se vende e hipoteca para cubrir una deuda o para pujar por una propiedad.
+- La subasta sube de S/ 5 en S/ 5. Quien no llega al mínimo ni vendiendo todo sale solo.
+- Cuando queda una casa u hotel y otro jugador también podría ponerla, se subasta desde lo que pagaría quien la pidió. Si gana otro, elige dónde va.
+- Vender un grupo entero siempre se puede, aunque el banco no tenga casas para bajar un hotel.
+- Un trato exige que ambos den algo, y solo uno pone dinero. Quien debe no puede ceder algo por menos de lo que le daría el banco. Hay 5 propuestas por persona y turno.
+- La bancarrota solo se ofrece cuando de verdad no se puede cubrir la deuda. Si se debía a varios, el efectivo se reparte y lo demás se subasta.
+- Con límite de tiempo se completa la ronda, para que todos jueguen los mismos turnos.
+
+**Economía medida** con jugadores automáticos (`pnpm simular`): la mitad de las partidas termina antes de 133 turnos con 2 personas, 147 con 4, 178 con 6 y 194 con 8. Con 2 personas, el 4 % no termina en 1500 turnos: para eso está el límite de tiempo. Los precios no se tocaron: no hubo una mejora clara. Falta contrastarlo con partidas entre personas.
+
+## 6. Dirección visual: juego de caja con el mapa del Perú
+Un juego original con aspecto de juego de mesa impreso: cartulina blanca, tintas vivas y fotos reales. Sin flores ni estética de retablo.
+
+- **Nombre y anfitrión.** TUNANTE, por la Tunantada de Jauja. El Chuto es el anfitrión, banquero y rematador: cabezón, barba blanca, cachetes rojos y sombrero de cintas. Es un dibujo propio en vectores (`web/src/arte/chuto.ts`) con 14 poses; en pantalla se mueve con `chuto.css`, y en tablero, cartas y billetes va impreso.
+- **Tablero.** 36 casillas alrededor del relieve real del Perú. Cada casilla lleva arriba la franja de color con el nombre, la foto del lugar y el precio. Por fuera, cada propiedad tiene cuatro solares donde se paran las casas.
+- **Construcciones.** Casas verdes y hoteles rojos. Cuatro casas suben y cae el hotel.
+- **Cartas.** Horizontales. Título: foto y nombre a la izquierda, alquileres a la derecha; el reverso es la hipoteca. Chasqui (turquesa) y Feria (fucsia): el Chuto a la izquierda, lo que pasó en blanco y la orden en amarillo.
+- **Dinero.** Billetes de 10, 20, 50, 100 y 200 del «Banco del Tunante», con diseño propio; no imitan billetes reales ni de otros juegos.
+- **Color.** Azul noche `#101b33`, blanco y amarillo sol `#ffc42e`. Los colores vivos son de los barrios y de los jugadores.
+- **Letra.** Archivo variable: ancha y pesada en el logotipo, condensada en las casillas, cifras de ancho fijo.
+- **Cámara.** General para esperar; se acerca a quien tiene el turno, sigue la ficha casilla por casilla y gira para que cada lado se lea derecho. Al comprar: carta a la izquierda, ficha a la derecha, decisión abajo. En el remate, quien puja embiste a quien va ganando y ocupa la tarima. Tocar una casilla la acerca y muestra su título; arrastrar gira la mesa un momento.
+- **Dados.** Se simulan con física (`escena/dados.ts`) y se elige qué cara lleva cada lado para que termine en el valor del motor. En el celular se arrastran y se lanzan hacia arriba.
+
+### Imprenta
+Todo lo impreso sale de `arte/impresion/*.mjs` (HTML y SVG que Edge convierte en láminas) y `cortar.py`. La web solo usa las imágenes de `web/public/impreso`. Las fotos son de Wikimedia Commons con licencia libre: autor y licencia quedan en `creditos.json` y se ven en el juego. El relieve viene de Terrain Tiles (AWS Open Data) y los límites, de Natural Earth.
+
+### Fichas
+Alpaca, caballo de paso, sombrero de paja, torito de Pucará, mototaxi, caballito de totora, cajón y gallito de las rocas, en Blender, a color, doradas o plateadas, con el aro del color del jugador.
+
+### Presupuesto para la tablet
+Cada ficha tiene dos modelos: detallado para el celular y ligero para el tablero. Con ocho fichas, veinte casas y cinco hoteles: 84 llamadas de dibujo y 338 000 triángulos. Falta medir los cuadros por segundo en la tablet; `calidad` baja sola si se caen.
+
+## 7. Billetera del jugador
+Vertical, a una mano, con las acciones abajo.
+
+- **Cabecera fija:** ficha en 3D, nombre y saldo. Si debe, el saldo pasa a "Debes S/ X" con acceso a cómo cubrirlo.
+- **Botón del momento:** una sola acción principal (Lanzar, Comprar, Pagar, Terminar turno). Fuera de turno dice a quién le toca.
+- **Dinero:** billetes y monedas ordenados por valor y color, con diseño propio. Es una vista del saldo; el cambio se arma solo.
+- **Propiedades:** tarjetas por grupo con el avance del conjunto. Al tocar una se abre su título impreso y se voltea para ver la hipoteca. Desde ahí se construye, vende o hipoteca, viendo antes cuánto queda.
+- **Construcciones:** cada terreno muestra sus cuatro solares con casitas verdes o el hotel rojo.
+- **Tratos:** dos bandejas, "doy" y "recibo", y resumen claro antes de enviar.
+- **Subasta:** puja actual, botones de aumento rápido y retirarse.
+- **Configuración:** nombre, sonido, vibración, movimiento reducido, tamaño de texto, PIN y salir.
+
+Vibración solo en Android; en iPhone el aviso es visual y sonoro.
+
+## 8. Hitos
+Cada uno termina con algo que el usuario puede probar.
+
+1. **Motor** con pruebas y simulación de partidas completas.
+2. **Sala:** relevo Node, QR, ingreso, elección de ficha y reconexión.
+3. **Arte en Blender:** primero la alpaca y una casa, validarlas con el usuario, y luego el resto.
+4. **Tablero 3D** con todas las animaciones.
+5. **Billetera** completa.
+6. **Partida entera** con varios celulares a la vez, cortes de conexión y dobles toques.
+7. **App Android** con servidor y red propia, probada con iPhone y Android sin internet.
+
+Los hitos 1 a 6 se prueban con la laptop haciendo de relevo y la tablet abriendo la página del tablero.
+
+## Fuentes de la evaluación de conexión
+- Bluetooth en navegadores: https://caniuse.com/web-bluetooth
+- Hotspot local de Android: https://developer.android.com/develop/connectivity/wifi/localonlyhotspot
+- Servidor Ktor dentro de una app Android: https://dev.to/superfunicular/embedding-a-ktor-web-server-inside-an-android-app-2ica
+- Bloqueo de apagado de pantalla: https://developer.mozilla.org/docs/Web/API/Screen_Wake_Lock_API

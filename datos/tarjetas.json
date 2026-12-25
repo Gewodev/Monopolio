@@ -1,0 +1,30 @@
+{
+  "chasqui": [
+    { "id": "ch01", "texto": "El chasqui te trae buenas nuevas: corre hasta la Plaza de Armas y cobra tu vuelta.", "efecto": { "tipo": "irA", "casilla": 0 } },
+    { "id": "ch02", "texto": "Conseguiste mesa frente al mar en Miraflores. Ve para allá.", "efecto": { "tipo": "irA", "casilla": 35 } },
+    { "id": "ch03", "texto": "Festival de marinera en Huanchaco. Ve para allá; si pasas por la Plaza, cobra.", "efecto": { "tipo": "irA", "casilla": 8 } },
+    { "id": "ch04", "texto": "Vuelo de último minuto: avanza al terminal más cercano. Si tiene dueño, paga el doble de alquiler.", "efecto": { "tipo": "irAlMasCercano", "clase": "terminal", "factor": 2 } },
+    { "id": "ch05", "texto": "Huaico en la carretera. Retrocede tres casillas.", "efecto": { "tipo": "mover", "pasos": -3 } },
+    { "id": "ch06", "texto": "Te quedaste sin brevete. Ve directo a la Comisaría sin cobrar la vuelta.", "efecto": { "tipo": "irAComisaria" } },
+    { "id": "ch07", "texto": "Tu primo conoce al comisario. Guarda esta tarjeta: sales libre una vez.", "efecto": { "tipo": "salvoconducto" } },
+    { "id": "ch08", "texto": "Tu emprendimiento de café de altura ganó un premio. Cobra S/ 150.", "efecto": { "tipo": "cobrar", "monto": 150 } },
+    { "id": "ch09", "texto": "Papeleta por estacionar en zona rígida. Paga S/ 20.", "efecto": { "tipo": "pagar", "monto": 20 } },
+    { "id": "ch10", "texto": "Temporada de lluvias: repara tus techos. S/ 25 por casa y S/ 100 por hotel.", "efecto": { "tipo": "reparar", "casa": 25, "hotel": 100 } },
+    { "id": "ch11", "texto": "Te toca invitar el almuerzo. Paga S/ 40 a cada jugador.", "efecto": { "tipo": "pagarACadaUno", "monto": 40 } },
+    { "id": "ch12", "texto": "Alquilaste tu casa a unos turistas. Cobra S/ 60.", "efecto": { "tipo": "cobrar", "monto": 60 } }
+  ],
+  "feria": [
+    { "id": "fe01", "texto": "Vendiste toda tu cosecha de papa nativa. Cobra S/ 100.", "efecto": { "tipo": "cobrar", "monto": 100 } },
+    { "id": "fe02", "texto": "La junta te tocó a ti este mes. Cobra S/ 200.", "efecto": { "tipo": "cobrar", "monto": 200 } },
+    { "id": "fe03", "texto": "Es tu santo: cada jugador te regala S/ 15.", "efecto": { "tipo": "cobrarDeCadaUno", "monto": 15 } },
+    { "id": "fe04", "texto": "Tu pollada fue un éxito. Cada jugador te compra una tarjeta de S/ 30.", "efecto": { "tipo": "cobrarDeCadaUno", "monto": 30 } },
+    { "id": "fe05", "texto": "Consulta en la posta y medicinas. Paga S/ 50.", "efecto": { "tipo": "pagar", "monto": 50 } },
+    { "id": "fe06", "texto": "Matrícula, uniformes y útiles escolares. Paga S/ 120.", "efecto": { "tipo": "pagar", "monto": 120 } },
+    { "id": "fe07", "texto": "Eres mayordomo de la fiesta patronal. Paga S/ 100 por la banda.", "efecto": { "tipo": "pagar", "monto": 100 } },
+    { "id": "fe08", "texto": "Tu retablo ganó el concurso de artesanía. Cobra S/ 80.", "efecto": { "tipo": "cobrar", "monto": 80 } },
+    { "id": "fe09", "texto": "Encontraste un billete en un pantalón viejo. Cobra S/ 20.", "efecto": { "tipo": "cobrar", "monto": 20 } },
+    { "id": "fe10", "texto": "El serenazgo dio fe de tu buena conducta. Guarda esta tarjeta: sales libre una vez.", "efecto": { "tipo": "salvoconducto" } },
+    { "id": "fe11", "texto": "Peña hasta el amanecer y bulla en la cuadra. Ve directo a la Comisaría.", "efecto": { "tipo": "irAComisaria" } },
+    { "id": "fe12", "texto": "Regresas a tu tierra por la fiesta. Avanza a la Plaza de Armas y cobra tu vuelta.", "efecto": { "tipo": "irA", "casilla": 0 } }
+  ]
+}

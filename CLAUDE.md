@@ -1,0 +1,59 @@
+# PERUPOLY (en el código todavía dice TUNANTE; antes «Soles y Solares»)
+
+Juego de mesa digital de compra y alquiler de propiedades, ambientado en el Perú. Una tablet o celular es el tablero 3D; el celular de cada jugador es su billetera. Se juega en una misma mesa. Habla con el usuario en español.
+
+**Antes de trabajar lee `docs/DISENO.md`**: tiene las decisiones, reglas, arquitectura e hitos. Para interfaz, tablero, cartas o imágenes, lee además `docs/especificacion/ESPECIFICACION.md`; es más reciente y manda en lo visual.
+
+## Decidido por el usuario
+- El tablero es una tablet o un celular. No hay PC en la mesa.
+- Las jugadas se hacen desde cada celular; las animaciones se ven en el tablero.
+- Estilo visual: juego de caja clásico y original, sin flores ni retablo. Fotos reales, casas verdes, hoteles rojos, cartas horizontales.
+- El personaje pasa a ser una pareja huanca de la sierra, en 2D, amigable y animada, en lugar del Chuto que hoy está en el código: va en el tablero, las cartas, los billetes y las pantallas; nunca es una ficha ni un modelo 3D.
+- Reglas clásicas completas: subasta, construcción pareja, hipoteca, comisaría, tratos, bancarrota. Configurables antes de empezar.
+- Las fichas, casas y hoteles se modelan en Blender.
+- Quiere nivel de juego de consola, algo más minimalista y muy dinámico: tipografía y botones nuevos, celular sin espacios vacíos ni textos cortados, jugadores alrededor del tablero sin bloques simples.
+- Los dados se lanzan deslizando en el celular y caen en el tablero; la cámara sigue la ficha casilla por casilla.
+- Cartas y billetes con tamaño y proporción de la vida real, pero con diseño propio.
+- Trabaja por versiones: entrega algo jugable, recibe comentarios, propone mejoras y las valida con el usuario antes de hacerlas.
+- Quiere calidad alta de diseño y experiencia de uso. Usa las skills que apliquen si están instaladas: `blender`, `threejs`, `3dviz-pro-max`, `frontend-design`, `impeccable`, `animacion-ui`, `test-driven-development`.
+
+## Pendiente de confirmar
+- Si la tablet es Android o iPad. Cambia el hito 7 (ver "Conexión" en el diseño).
+- Aplicar el nombre PERUPOLY, ya elegido por el usuario. En la interfaz se cambia en `web/src/comun/marca.ts`; en lo impreso, en `logo()` de `arte/impresion/estilo.mjs`.
+
+## Reglas del proyecto
+- Es un juego original, aunque el usuario pida una copia idéntica. No usar el nombre, logo, mascota, tablero, precios, textos de tarjetas, tipografía ni fichas de Monopoly/Monopolio. Solo se comparte la mecánica.
+- `datos/tablero.json` y `datos/tarjetas.json` son la única fuente de casillas, precios y tarjetas. Tras editarlos: `node datos/verificar.mjs`.
+- El motor de reglas es TypeScript puro: sin DOM, red, reloj ni `Math.random` directo (el azar se inyecta).
+- Todo movimiento de dinero pasa por una sola función del motor.
+- El celular nunca decide el resultado de una jugada: pide, y el tablero responde.
+- Los archivos `.blend` y los scripts de Blender se guardan en `arte/`; los `.glb` exportados, en la carpeta pública de la web.
+- Textos de interfaz en español peruano.
+
+## Preparar una máquina en la nube
+- `sh herramientas/preparar-nube.sh` instala todo; con `--arte` añade Blender 5.3.1 como paquete de Python (430 MB).
+- Comandos: `pnpm install --frozen-lockfile`, `pnpm test`, `pnpm typecheck`, `pnpm build`, `pnpm start` (puerto 8080, sirve `web/dist`).
+- Node 22 o superior y pnpm 12. Nada del juego depende de Windows; solo `JUGAR.cmd` y `herramientas/*.ps1`, que son atajos para la laptop.
+- `sh herramientas/blender.sh` usa el Blender instalado o, si no hay, el paquete. Sin tarjeta NVIDIA calcula con el procesador: funciona, pero más lento.
+- La imprenta usa Edge o Chrome; con `NAVEGADOR=/ruta` se elige otro.
+- Buscar fotos nuevas necesita acceso de red a `commons.wikimedia.org` y `upload.wikimedia.org`. Publicar necesita la cuenta de Cloudflare del usuario.
+- Cada PR corre pruebas, tipos y compilación (`.github/workflows/pruebas.yml`).
+
+## Cómo se trabaja
+- `JUGAR.cmd` compila lo necesario y enciende el servidor en el puerto 8080. Desarrollo: `pnpm --filter @soles/relevo start` y `pnpm --filter @soles/web dev` (5173).
+- Pruebas: `pnpm test`. Tipos: `pnpm typecheck`. Economía: `pnpm simular`.
+- Pantallas del celular sin red: `/jugar?demo=compra|subasta|deuda|trato|comisaria|colocar|rica|sala|fin` (solo en desarrollo). Escena 3D: `/escena-demo.html`. Mesa llena de verdad: `web/pruebas/mesa-llena.ts`.
+- `web/src/comun/contrato.ts` es el contrato entre tablero, celular y escena: cambiarlo afecta a los tres.
+- Fichas: `sh arte/ver.sh <ficha> [--hornear | --cara]`. Tablero, casas, dados y mesa: `sh herramientas/blender.sh -b --factory-startup -P arte/hacer_tablero.py -- [tablero] [piezas] [mesa]`.
+- Impreso: `node arte/impresion/tablero.mjs`, `node arte/impresion/cartas.mjs [lámina]` y luego `uv run --no-project --with pillow python arte/impresion/cortar.py`. Tras cambiar `datos/` hay que reimprimir.
+- Fotos: `arte/fotos/elegidas.json` dice cuál va en cada casilla; `elegir.py` las baja con su crédito. Solo licencias libres.
+- Nube: `pnpm --filter @soles/nube dev` prueba en local; `publicar` sube a Cloudflare (pedir permiso antes).
+- Al hornear, una malla orientada al revés sale negra y no se nota en la vista previa: revisa siempre `arte/salida/<nombre>.png` después de `--hornear`.
+- La lana y otros detalles que sobresalen necesitan más `EXTRUSION` en su archivo; los ojos van en una pieza llamada `Ojos` que no se hornea.
+
+## Estado
+Hitos 1 a 6 hechos, con el rediseño de diciembre de 2026: tablero con mapa y 29 fotos reales, cartas y billetes impresos, dados con física, cámara que sigue la ficha y celular nuevo (vertical y echado).
+- Las franjas de jugadores leen `mesa.mostrado` (hasta donde llegó la animación), no `mesa.estado`.
+- En el celular, lo que cubre toda la pantalla usa `.velo-cel` y `createPortal`: `.contenido` recorta lo que tiene dentro.
+- `arte/fotos/encuadre.json` acomoda cada foto en casilla, carta y billete.
+Falta: publicar en Cloudflare, el hito 7 (app Android sin laptop) y probar con aparatos reales: iPhone sin internet, rendimiento en la tablet y sonido.
