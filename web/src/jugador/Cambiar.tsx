@@ -61,8 +61,8 @@ export function TratoLlegado({ mesa, vista, opciones, yo, asientos, jugar, alVol
         {rechazar && <button class="boton contorno" type="button" disabled={enviando} onClick={() => jugar(rechazar)}>Rechazar</button>}
       </div>}
       {retirar && <button class="boton contorno" type="button" disabled={enviando} onClick={() => jugar(retirar)}>Retirar mi oferta</button>}
-    </>}>
-      <div class="trato-quien"><Disco a={a} tam={64} /><p>{mio ? `${nombre} está pensando tu oferta.` : 'Mira bien antes de aceptar.'}</p></div>
+    </>}
+      alLado={<div class="trato-quien"><Disco a={a} tam={64} /><p>{mio ? `${nombre} está pensando tu oferta.` : 'Mira bien antes de aceptar.'}</p></div>}>
       <Lado rotulo="Recibes" lote={recibo} vista={vista} para={yo} mio />
       <Lado rotulo="Das" lote={doy} vista={vista} para={otro} mio={false} />
       <p class="trato-final">Quedarías con <b>{soles(queda)}</b>{pago > 0 && <small>Incluye {soles(pago)} al banco por recibir cartas hipotecadas.</small>}</p>

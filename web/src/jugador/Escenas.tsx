@@ -9,7 +9,8 @@ import { soles } from '../comun/catalogo.ts'
 import { diferido } from '../comun/diferido.tsx'
 import { empuje } from './empuje.ts'
 import { Icono } from './iconos.tsx'
-import { Boton, Disco, Escena, foto, FotoLugar, Obras, TituloVolteable, tono } from './piezas.tsx'
+import { recordarOrigen } from './Archivar.tsx'
+import { Boton, Disco, Escena, foto, FotoLugar, Obras, TituloVolteable, tono, useEchado } from './piezas.tsx'
 import { cobraHoy, contar, lugar, nombreDe, opcion, opcionEn, serieDe, SERIES, unir } from './util.ts'
 import { TratoLlegado } from './Cambiar.tsx'
 
@@ -69,13 +70,12 @@ function Tirada({ mesa, vista, opciones, yo, asientos, jugar, alVolver }: PropsE
           {fianza && <Boton clase="dinero" texto="Pagar fianza" monto={soles(economia.fianza)} ocupado={enviando} alTocar={() => jugar(fianza)} />}
         </div>}
       </>}
-    >
-      {preso && <div class="celda"><Anfitrion pose="preso" quien="el" /><div>
+      alLado={preso ? <div class="celda"><Anfitrion pose="preso" quien="el" /><div>
         <p class="intentos" aria-label={`Intento ${intento + 1} de 3`}>{[0, 1, 2].map(i => <i key={i} class={i < intento ? 'fallo' : i === intento ? 'este' : ''} />)}<b>Intento {intento + 1} de 3</b></p>
         <p>Con dobles sales libre y avanzas.{intento === 2 ? ` Si fallas, pagas ${soles(economia.fianza)}.` : ''}</p>
-      </div></div>}
+      </div></div> : <DondeCaigo vista={vista} desde={j?.casilla ?? 0} asientos={asientos} yo={yo} />}
+    >
       {vista.dobles === 2 && !preso && <p class="aviso-dobles">Un tercer doble te lleva a la Comisaría.</p>}
-      {!preso && <DondeCaigo vista={vista} desde={j?.casilla ?? 0} asientos={asientos} yo={yo} />}
       <div class="bandeja-dados">
         <Dados3D activo={puede && !enviando && !volaron} alLanzar={g => jugar({ tipo: 'tirar' }, g)} />
         <p class="lanzar-guia" aria-hidden="true"><Icono nombre="arriba" tam={40} />Desliza hacia el tablero</p>
@@ -105,26 +105,29 @@ function Compra({ mesa, vista, opciones, yo, jugar, alVolver, abrir, casilla }: 
   const efectivo = miEfectivo(vista, yo), queda = efectivo - c.precio
   const tengo = s.ids.filter(id => titulo(vista, id).dueno === yo).length
   const comprar = opcion(opciones, 'comprar'), dejar = opcion(opciones, 'rechazarCompra')
-  const enviando = mesa.enviando.value
+  const enviando = mesa.enviando.value, echado = useEchado()
+  const cuentas = (
+    <div class="compra-cuentas">
+      <dl>
+        <div><dt>Precio</dt><dd>{soles(c.precio)}</dd></div>
+        <div class={queda < 0 ? 'mal' : ''}><dt>{queda < 0 ? 'Te faltan' : 'Te quedan'}</dt><dd>{soles(queda)}</dd></div>
+      </dl>
+      <div class="compra-grupo">
+        <span class="tacos grandes"><span style={{ '--g': s.color }}>{s.ids.map((id, i) => <i key={id} class={i < tengo ? 'si' : i === tengo ? 'nuevo' : ''} />)}</span></span>
+        <p>{tengo + 1 === s.ids.length ? `Completas ${s.nombre}` : `${tengo + 1} de ${s.ids.length} en ${s.nombre}`}</p>
+      </div>
+      <button type="button" class="enlace" onClick={() => abrir(casilla, s.ids)}>Ver el grupo</button>
+    </div>
+  )
   return (
-    <Escena titulo={c.nombre} clase="compra" alVolver={alVolver} mesa={mesa} saldo={soles(efectivo)} estilo={{ '--g': s.color }} pie={<>
+    <Escena titulo={c.nombre} clase="compra" alVolver={alVolver} mesa={mesa} saldo={soles(efectivo)} estilo={{ '--g': s.color }} alLado={echado && cuentas} pie={<>
       {dejar && <Boton clase="contorno" {...(vista.config.subastas ? { icono: 'martillo' as const } : {})} texto={vista.config.subastas ? 'Subastar' : 'No comprar'} ocupado={enviando} alTocar={() => jugar(dejar)} />}
-      <Boton clase="dinero" texto="Comprar" monto={queda < 0 ? `Te faltan ${soles(-queda)}` : soles(c.precio)} desactivado={!comprar} ocupado={enviando} alTocar={() => jugar({ tipo: 'comprar' })} />
+      <Boton clase="dinero" texto="Comprar" monto={queda < 0 ? `Te faltan ${soles(-queda)}` : soles(c.precio)} desactivado={!comprar} ocupado={enviando} alTocar={() => { recordarOrigen(document.querySelector('.compra-titulo')?.getBoundingClientRect()); jugar({ tipo: 'comprar' }) }} />
     </>}>
       <img class="compra-foto" src={foto(casilla)} alt={`Vista de ${c.nombre}`} />
       <div class="compra-dato">
         <div class="compra-titulo"><TituloVolteable id={casilla} /></div>
-        <div class="compra-cuentas">
-          <dl>
-            <div><dt>Precio</dt><dd>{soles(c.precio)}</dd></div>
-            <div class={queda < 0 ? 'mal' : ''}><dt>{queda < 0 ? 'Te faltan' : 'Te quedan'}</dt><dd>{soles(queda)}</dd></div>
-          </dl>
-          <div class="compra-grupo">
-            <span class="tacos grandes"><span style={{ '--g': s.color }}>{s.ids.map((id, i) => <i key={id} class={i < tengo ? 'si' : i === tengo ? 'nuevo' : ''} />)}</span></span>
-            <p>{tengo + 1 === s.ids.length ? `Completas ${s.nombre}` : `${tengo + 1} de ${s.ids.length} en ${s.nombre}`}</p>
-          </div>
-          <button type="button" class="enlace" onClick={() => abrir(casilla, s.ids)}>Ver el grupo</button>
-        </div>
+        {!echado && cuentas}
       </div>
     </Escena>
   )
@@ -145,12 +148,12 @@ function Subasta({ mesa, vista, opciones, yo, asientos, jugar, alVolver, abrir, 
         <button key={i} class={`boton ${i ? 'oscuro' : 'dinero'}`} type="button" disabled={enviando} onClick={() => jugar({ tipo: 'pujar', monto: m })}>{soles(m)}</button>
       ))}</div> : <p class="nota">{gano ? 'Vas ganando. Los demás deciden si suben.' : 'Ya no te alcanza para subir.'}</p>}
       {retirar && <button class="boton contorno" type="button" disabled={enviando} onClick={() => jugar(retirar)}>Retirarme</button>}
-    </>}>
-      <button type="button" class="subasta-lugar" onClick={() => abrir(obj.casilla, [obj.casilla])}>
-        <img src={foto(obj.casilla)} alt="" />
-        <span><b>{obj.clase === 'propiedad' ? p.nombre : obj.clase === 'hotel' ? 'Último hotel del banco' : 'Última casa del banco'}</b><small>{obj.clase === 'propiedad' ? `Precio ${soles(p.precio)}, cobra ${cobraHoy(vista, p.id)}` : `La pidieron para ${p.nombre}`}</small></span>
-        <Icono nombre="cartas" />
-      </button>
+    </>}
+      alLado={<button type="button" class="subasta-lugar" onClick={() => abrir(obj.casilla, [obj.casilla])}>
+          <img src={foto(obj.casilla)} alt="" />
+          <span><b>{obj.clase === 'propiedad' ? p.nombre : obj.clase === 'hotel' ? 'Último hotel del banco' : 'Última casa del banco'}</b><small>{obj.clase === 'propiedad' ? `Precio ${soles(p.precio)}, cobra ${cobraHoy(vista, p.id)}` : `La pidieron para ${p.nombre}`}</small></span>
+          <Icono nombre="cartas" />
+        </button>}>
       <div class={`martillo${gano ? ' gano' : ''}${lider ? ' con-lider' : ''}`}>
         {lider ? <Disco a={lider} tam={92} /> : <Anfitrion pose="remate" quien="el" />}
         <p>{gano ? 'Vas ganando con' : lider ? `${lider.nombre} ofrece` : 'Nadie ha ofrecido. Empieza en'}</p>
@@ -195,12 +198,14 @@ function Deuda({ mesa, vista, opciones, yo, jugar, alVolver, fase }: PropsEscena
     </> : <>
       <Boton clase="dinero principal" texto="Pagar" monto={pagar ? soles(total) : `Te faltan ${soles(faltan)}`} desactivado={!pagar} ocupado={enviando} alTocar={() => jugar({ tipo: 'pagarDeuda' })} />
       {quiebra && <button class="boton contorno" type="button" onClick={() => setRendirse(true)}>Declararme en quiebra</button>}
-    </>}>
+    </>}
+      alLado={<>
       <div class="falta">
         <Anfitrion pose={faltan ? 'pobre' : 'gana'} quien="ella" />
         <div><p>{faltan ? 'Te faltan' : 'Ya te alcanza'}</p><strong>{soles(faltan || total)}</strong><p>para pagar{unir(fase.partes.map(p => (p.a === BANCO ? ' al banco' : ` a ${nombreDe(vista, p.a, yo)}`)))}</p></div>
       </div>
       <div class="barra-deuda" role="progressbar" aria-label="Cuánto cubres" aria-valuemin={0} aria-valuemax={total} aria-valuenow={Math.min(total, efectivo)}><span style={{ transform: `scaleX(${Math.min(1, efectivo / total)})` }} /></div>
+      </>}>
       {lista.length > 0 && <>
         <h2>{faltan ? 'Junta lo que falta' : 'También puedes'}</h2>
         <ul class="filas">{lista.map(s => (
@@ -219,8 +224,8 @@ function Deuda({ mesa, vista, opciones, yo, jugar, alVolver, fase }: PropsEscena
 function Colocar({ mesa, vista, opciones, jugar, alVolver, fase }: PropsEscena & { fase: Extract<Fase, { tipo: 'colocar' }> }) {
   const sitios = opciones.filter((o): o is Extract<Opcion, { tipo: 'colocar' }> => o.tipo === 'colocar')
   return (
-    <Escena titulo={fase.clase === 'hotel' ? '¿Dónde va el hotel?' : '¿Dónde va la casa?'} clase="construir" alVolver={alVolver} mesa={mesa}>
-      <div class="obra-figura"><Anfitrion pose="obra" quien="pareja" /><p>Toca el terreno donde va. Se construye parejo en todo el grupo.</p></div>
+    <Escena titulo={fase.clase === 'hotel' ? '¿Dónde va el hotel?' : '¿Dónde va la casa?'} clase="construir" alVolver={alVolver} mesa={mesa}
+      alLado={<div class="obra-figura"><Anfitrion pose="obra" quien="pareja" /><p>Toca el terreno donde va. Se construye parejo en todo el grupo.</p></div>}>
       <ul class="sitios">{sitios.map(s => {
         const p = propiedad(s.casilla), n = titulo(vista, s.casilla).nivel
         const sube = p.tipo === 'predio' ? p.alquiler[n + 1] : undefined
@@ -272,8 +277,8 @@ function Fin({ vista, yo, asientos, alVolver, fase }: PropsEscena & { fase: Extr
   const ganador = asientos.find(a => a.id === fase.ganadores[0])
   const { terrenos } = contar(vista, fase.ganadores[0] ?? yo)
   return (
-    <Escena titulo={gane ? '¡Ganaste!' : `Ganó ${unir(fase.ganadores.map(id => nombreDe(vista, id, yo)))}`} clase="fin" pie={<button class="boton oscuro" type="button" onClick={alVolver}>Ver mis cartas</button>}>
-      <div class="fin-figura" style={tono(ganador)}><div class="fin-quien"><Disco a={ganador} tam={88} /><p><b>{nombreDe(vista, fase.ganadores[0] ?? yo, yo)}</b><span>{terrenos === 1 ? '1 terreno' : `${terrenos} terrenos`} y {soles(miEfectivo(vista, fase.ganadores[0] ?? yo))}</span></p></div><Anfitrion pose={gane ? 'gana' : 'saluda'} quien="pareja" /></div>
+    <Escena titulo={gane ? '¡Ganaste!' : `Ganó ${unir(fase.ganadores.map(id => nombreDe(vista, id, yo)))}`} clase="fin" pie={<button class="boton oscuro" type="button" onClick={alVolver}>Ver mis cartas</button>}
+      alLado={<div class="fin-figura" style={tono(ganador)}><div class="fin-quien"><Disco a={ganador} tam={88} /><p><b>{nombreDe(vista, fase.ganadores[0] ?? yo, yo)}</b><span>{terrenos === 1 ? '1 terreno' : `${terrenos} terrenos`} y {soles(miEfectivo(vista, fase.ganadores[0] ?? yo))}</span></p></div><Anfitrion pose={gane ? 'gana' : 'saluda'} quien="pareja" /></div>}>
       <ol class="clasificacion">{fase.clasificacion.map((id, i) => (
         <li key={id} class={id === yo ? 'yo' : ''}><b>{i + 1}</b><Disco a={asientos.find(a => a.id === id)} tam={40} /><span>{nombreDe(vista, id, yo)}</span><strong>{soles(miEfectivo(vista, id))}</strong></li>
       ))}</ol>

@@ -6,6 +6,7 @@ import { Casa, Hotel } from '../comun/Obra.tsx'
 import type { Asiento, MesaCelular } from '../comun/contrato.ts'
 import { ajustes } from '../comun/ajustes.ts'
 import { colorDe } from '../comun/catalogo.ts'
+import { sonar, vibrar } from '../comun/sonido.ts'
 import { Icono, type NombreIcono } from './iconos.tsx'
 import { Retrato } from './retrato.tsx'
 import { cobraHoy, lugar, SERIES, serieDe } from './util.ts'
@@ -67,11 +68,19 @@ export function Lomo({ id, vista, clase = '', elegida, alTocar, dato }: {
 export function TituloVolteable({ id, reves = false, resalta, alTocar }: { id: number; reves?: boolean; resalta?: number; alTocar?: () => void }) {
   const [giro, setGiro] = useState(reves ? 1 : 0)
   useEffect(() => { setGiro(g => (g % 2 === 1) === reves ? g : g + 1) }, [reves])
+  const cuerpo = useRef<HTMLSpanElement>(null)
+  const voltear = () => {
+    setGiro(g => g + 1)
+    sonar('toque')
+    vibrar(8)
+    // Se despega de la mesa mientras gira.
+    if (!ajustes.value.movimiento) cuerpo.current?.animate([{ scale: '1' }, { scale: '1.07', offset: 0.45 }, { scale: '1' }], { duration: 420, easing: 'ease-in-out' })
+  }
   return (
-    <button type="button" class="volteable" style={{ '--giro': `${giro * 180}deg` }} aria-label={`Título de ${lugar(id)}. Toca para ${alTocar ? 'verlo grande' : 'voltearlo'}.`} onClick={alTocar ?? (() => setGiro(g => g + 1))}>
-      <span class="volteable-cuerpo">
+    <button type="button" class="volteable" style={{ '--giro': `${giro * 180}deg` }} aria-label={`Título de ${lugar(id)}. Toca para ${alTocar ? 'verlo grande' : 'voltearlo'}.`} onClick={alTocar ?? voltear}>
+      <span ref={cuerpo} class="volteable-cuerpo">
         <span class="cara"><Titulo id={id} {...(resalta === undefined ? {} : { resalta })} /></span>
-        <span class="cara dorso" aria-hidden={giro % 2 === 0}><TituloReves id={id} /></span>
+        <span class="cara cara-atras" aria-hidden={giro % 2 === 0}><TituloReves id={id} /></span>
       </span>
     </button>
   )
@@ -104,11 +113,26 @@ export function Reloj({ mesa }: { mesa: MesaCelular }) {
   return <span class={`reloj${s <= 10 ? ' apura' : ''}`} role="timer" aria-label={`Quedan ${s} segundos`}><Icono nombre="reloj" tam={18} />{s}</span>
 }
 
+const ECHADO = matchMedia('(orientation: landscape) and (max-height: 520px)')
+/** Celular echado: lo que acompaña a la decisión va a la izquierda, sobre los botones. */
+export function useEchado(): boolean {
+  const [si, setSi] = useState(ECHADO.matches)
+  useEffect(() => {
+    const mirar = () => setSi(ECHADO.matches)
+    ECHADO.addEventListener('change', mirar)
+    return () => ECHADO.removeEventListener('change', mirar)
+  }, [])
+  return si
+}
+
 /** Pantalla de una situación: título arriba, el objeto al centro y las acciones al alcance del pulgar. */
-export function Escena({ titulo: rotulo, clase = '', alVolver, mesa, saldo, children, pie, estilo }: {
+export function Escena({ titulo: rotulo, clase = '', alVolver, mesa, saldo, children, pie, estilo, alLado }: {
   titulo: string; clase?: string; alVolver?: (() => void) | undefined; mesa?: MesaCelular; saldo?: string; children: ComponentChildren; pie?: ComponentChildren; estilo?: Record<string, string>
+  /** Abre el cuerpo; con el celular echado pasa a la columna izquierda. */
+  alLado?: ComponentChildren
 }) {
   const raiz = useRef<HTMLElement>(null)
+  const echado = useEchado()
   useEffect(() => { raiz.current?.focus({ preventScroll: true }) }, [])
   return (
     <section ref={raiz} tabIndex={-1} class={`escena ${clase}${ajustes.value.movimiento ? '' : ' viva'}`} style={estilo} role="dialog" aria-modal="true" aria-label={rotulo}>
@@ -118,7 +142,8 @@ export function Escena({ titulo: rotulo, clase = '', alVolver, mesa, saldo, chil
         {mesa && <Reloj mesa={mesa} />}
         {saldo && <span key={saldo} class="escena-saldo" aria-label={`Tienes ${saldo}`}>{saldo}</span>}
       </header>
-      <div class="escena-cuerpo">{children}</div>
+      {echado && alLado && <div class="escena-lado">{alLado}</div>}
+      <div class="escena-cuerpo">{!echado && alLado}{children}</div>
       {pie && <footer class="escena-pie">{pie}</footer>}
     </section>
   )
