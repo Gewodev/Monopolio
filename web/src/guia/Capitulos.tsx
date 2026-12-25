@@ -356,7 +356,7 @@ export function Trato({ config }: Props) {
         <Regla si="Se puede cambiar">terrenos, terminales, servicios, cartas de salir libre y dinero. El dinero lo pone uno solo de los dos.</Regla>
         <Regla si="Los dos dan algo.">No se regala ni se presta.</Regla>
         <Regla si="Responde la otra persona.">Puede aceptar, rechazar o proponer otra cosa. Mientras tanto puedes retirar tu oferta.</Regla>
-        <Regla si={config.tratosEnTurnoAjeno === false ? 'En esta mesa solo propones en tu turno,' : 'Puedes proponer en cualquier turno,'}>si no hay otra decisión pendiente. Son hasta {MAX_TRATOS_POR_TURNO} propuestas por persona en cada turno.</Regla>
+        <Regla si={config.tratosEnTurnoAjeno === false ? 'Propones en tu turno,' : 'En esta mesa puedes proponer en cualquier turno,'}>si no hay otra decisión pendiente. Son hasta {MAX_TRATOS_POR_TURNO} propuestas por persona en cada turno.{config.tratosEnTurnoAjeno === false && ' Para cambiar también mientras juega otro, actívenlo en «Reglas» antes de empezar.'}</Regla>
         <Regla si="Un trato no frena los dados:">quien tiene el turno lanza y compra primero, aunque el trato sea suyo.{config.tratosEnTurnoAjeno !== false && ' Si otros dos cierran uno mientras tanto, al terminar el turno la pantalla grande dice «¡Alto!», lo cuenta y recién empieza el siguiente.'}</Regla>
         <Regla si="Un trato se anula solo">si nadie responde en un minuto y medio, si empieza una subasta o una deuda, o si a uno ya no le alcanza para cumplirlo.</Regla>
         <Regla si="Con casas no se cambia.">Si el grupo tiene casas u hotel, primero hay que venderlos.</Regla>

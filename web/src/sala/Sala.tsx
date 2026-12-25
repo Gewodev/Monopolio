@@ -75,7 +75,7 @@ export function Sala({ mesa, alEmpezar }: { mesa: MesaTablero; alEmpezar: () => 
               </div>
             )
           })}
-          {([['tratosEnTurnoAjeno', 'Cambios mientras juega otro', 'El tablero los cuenta al terminar el turno. Apagado, cada uno propone solo en su turno.'], ['subastas', 'Subastas', 'Lo que nadie compra se subasta entre todos.'], ['pozoMirador', 'Pozo del Mirador', 'Las multas se juntan y se las lleva quien cae ahí.']] as const).map(([campo, nombre, ayuda]) => (
+          {([['tratosEnTurnoAjeno', 'Cambios mientras juega otro', 'Permite tratos a espaldas de quien juega; el tablero los cuenta al terminar el turno.'], ['subastas', 'Subastas', 'Lo que nadie compra se subasta entre todos.'], ['pozoMirador', 'Pozo del Mirador', 'Las multas se juntan y se las lleva quien cae ahí.']] as const).map(([campo, nombre, ayuda]) => (
             <label class="regla" key={campo}>
               <div><b>{nombre}</b><span>{ayuda}</span></div>
               <input type="checkbox" role="switch" class="llave" checked={config[campo]} onChange={e => mesa.configurar({ [campo]: e.currentTarget.checked })} />

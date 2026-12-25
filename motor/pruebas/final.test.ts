@@ -80,7 +80,7 @@ describe('retirar a un jugador', () => {
     expect(cima(r.estado)).toMatchObject({ tipo: 'subasta', enPie: ['a', 'c', 'd'], lider: null, puja: 0 })
   })
   test('su trato pendiente se anula', () => {
-    const e0 = partida(); dar(e0, 'b', 5)
+    const e0 = partida(3, { tratosEnTurnoAjeno: true }); dar(e0, 'b', 5)
     const { e } = hacer(e0, 'b', { tipo: 'proponerTrato', para: 'a', doy: { dinero: 0, casillas: [5], salvoconductos: 0 }, recibo: { dinero: 9, casillas: [], salvoconductos: 0 } })
     const r = retirarJugador(e, 'b')
     if (!r.ok) throw new Error(r.error)
@@ -166,9 +166,10 @@ describe('solicitudes de los celulares', () => {
 
 describe('acciones permitidas', () => {
   test('solo ofrece lo que toca', () => {
-    const e = partida(); dar(e, 'a', 5)
+    const e = partida(3, { tratosEnTurnoAjeno: true }); dar(e, 'a', 5)
     expect(accionesPermitidas(e, 'a').map(x => x.tipo)).toEqual(['tirar', 'hipotecar', 'proponerTrato'])
     expect(accionesPermitidas(e, 'b').map(x => x.tipo)).toEqual(['proponerTrato'])
+    expect(accionesPermitidas(partida(), 'b')).toEqual([]) // de inicio, cada uno propone en su turno
     expect(esperandoA(e)).toEqual(['a'])
   })
   test('en subasta da el mínimo y el máximo', () => {

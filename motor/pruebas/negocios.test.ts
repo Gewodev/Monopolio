@@ -1,7 +1,10 @@
 import { describe, expect, test } from 'vitest'
 import { recibir } from '../src/index.ts'
 import { accionesPermitidas, comprobarInvariantes, esperandoA, faseDe, retirarJugador, type Estado, type Lote } from '../src/index.ts'
-import { cima, dados, dar, darGrupo, efectivo, falla, hacer, jug, nivelar, pagos, partida } from './ayuda.ts'
+import { cima, dados, dar, darGrupo, efectivo, falla, hacer, jug, nivelar, pagos, partida as mesaCon } from './ayuda.ts'
+
+/** Casi todo aquí prueba cambios mientras juega otro, que se activan antes de empezar. */
+const partida: typeof mesaCon = (n, config) => mesaCon(n, { tratosEnTurnoAjeno: true, ...config })
 
 const lote = (x: Partial<Lote> = {}): Lote => ({ dinero: 0, casillas: [], salvoconductos: 0, ...x })
 const enCompra = (e = partida()) => hacer(e, 'a', { tipo: 'tirar' }, dados(1, 2)).e
@@ -361,7 +364,7 @@ describe('lo que costó cada terreno', () => {
 })
 
 describe('sin cambios mientras juega otro', () => {
-  const mesa = () => { const e = partida(3, { tratosEnTurnoAjeno: false }); dar(e, 'b', 1); return e }
+  const mesa = () => { const e = mesaCon(); dar(e, 'b', 1); return e }
   test('solo propone quien tiene el turno; el otro sí puede contraofertar', () => {
     const e0 = mesa()
     falla(e0, 'b', { tipo: 'proponerTrato', para: 'c', doy: lote({ casillas: [1] }), recibo: lote({ dinero: 50 }) }, /solo se propone en tu turno/)
