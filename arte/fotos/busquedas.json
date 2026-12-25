@@ -1,0 +1,143 @@
+{
+ "01-huacachina": [
+  "Huacachina"
+ ],
+ "03-paracas": [
+  "Paracas coast",
+  "Paracas reserva"
+ ],
+ "05-callao": [
+  "Callao port",
+  "Puerto Callao"
+ ],
+ "06-mancora": [
+  "Mancora beach",
+  "Máncora"
+ ],
+ "08-huanchaco": [
+  "Huanchaco caballitos",
+  "Huanchaco beach"
+ ],
+ "10-iquitos": [
+  "Iquitos river",
+  "Iquitos Amazonas"
+ ],
+ "11-tarapoto": [
+  "Tarapoto",
+  "Ahuashiyacu",
+  "Laguna Azul Sauce San Martin"
+ ],
+ "12-luz": [
+  "cat:Mantaro River",
+  "cat:Hydroelectric power plants in Peru",
+  "cat:Dams in Peru"
+ ],
+ "13-oxapampa": [
+  "cat:Oxapampa",
+  "cat:Oxapampa District",
+  "cat:Pozuzo",
+  "cat:Pozuzo District"
+ ],
+ "14-tren": [
+  "Ferrocarril Central Andino",
+  "FCCA locomotive Peru"
+ ],
+ "15-huancayo": [
+  "Huancayo",
+  "Valle del Mantaro"
+ ],
+ "16-tarma": [
+  "Tarma Peru",
+  "Tarma Junin"
+ ],
+ "17-ayacucho": [
+  "cat:Ayacucho Cathedral",
+  "cat:Ayacucho Cathedral - Interior"
+ ],
+ "19-puno": [
+  "Puno catedral",
+  "Puno Titicaca"
+ ],
+ "21-lampa": [
+  "Lampa Puno",
+  "Lampa church Peru"
+ ],
+ "22-taquile": [
+  "cat:Taquile Island",
+  "cat:Isla Taquile"
+ ],
+ "23-terminal": [
+  "cat:Buses in Peru",
+  "cat:Buses in Lima"
+ ],
+ "24-yanahuara": [
+  "Yanahuara mirador",
+  "Yanahuara Arequipa"
+ ],
+ "25-cayma": [
+  "Cayma Arequipa",
+  "Arequipa Misti"
+ ],
+ "26-chivay": [
+  "Chivay",
+  "Colca valley terraces"
+ ],
+ "28-sanblas": [
+  "San Blas Cusco",
+  "Cusco street"
+ ],
+ "29-ollantaytambo": [
+  "Ollantaytambo"
+ ],
+ "31-agua": [
+  "cat:Laguna Parón",
+  "cat:Laguna 69",
+  "cat:Llanganuco"
+ ],
+ "32-aeropuerto": [
+  "cat:Jorge Chávez International Airport"
+ ],
+ "33-barranco": [
+  "cat:Puente de los Suspiros",
+  "cat:Puente de los Suspiros (Lima)",
+  "cat:Barranco District"
+ ],
+ "35-miraflores": [
+  "cat:Malecón de Miraflores",
+  "cat:Costa Verde, Lima",
+  "cat:Miraflores District, Lima",
+  "cat:Miraflores, Lima"
+ ],
+ "00-plaza": [
+  "Plaza de Armas Cusco"
+ ],
+ "18-mirador": [
+  "cat:Machu Picchu",
+  "cat:Views of Machu Picchu",
+  "cat:Panoramics of Machu Picchu"
+ ],
+ "04-peaje": [
+  "cat:Pan-American Highway in Peru",
+  "cat:Carretera Panamericana (Perú)",
+  "cat:Panamericana Sur (Perú)"
+ ],
+ "34-arbitrios": [
+  "cat:Lima City Hall",
+  "cat:Municipal Palace of Lima"
+ ],
+ "02-feria": [
+  "Pisac market",
+  "mercado San Pedro Cusco"
+ ],
+ "07-chasqui": [
+  "Inca Trail Peru"
+ ],
+ "09-comisaria": [
+  "comisaría Perú",
+  "Policía Nacional del Perú"
+ ],
+ "27-control": [
+  "patrullero Perú policía",
+  "Peruvian police car"
+ ]
+}
