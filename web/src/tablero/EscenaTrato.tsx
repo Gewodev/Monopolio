@@ -21,6 +21,12 @@ function Pie({ nombre, precio, costo }: { nombre: string; precio: number; costo?
   return <figcaption><b>{nombre}</b><strong>{soles(precio)}</strong>{costo && <small>{costo}</small>}</figcaption>
 }
 
+/** El dinero, en billetes impresos. */
+function Abanico({ monto }: { monto: number }) {
+  const billetes = billetesDe(monto)
+  return <span class="tq-abanico" style={{ '--n': billetes.length }}>{billetes.map((b, i) => <i key={i} style={{ '--i': i }}><Billete valor={b} /></i>)}</span>
+}
+
 /** Lo que pone uno sobre la mesa. Al cerrarse ya cambió de dueño: su costo anterior no se muestra. */
 function Cosas({ de, lote, estado, cruza }: { de: string; lote: Lote; estado: Estado; cruza: boolean }) {
   const costo = (c: number) => (cruza ? '' : costoDe(estado, c))
@@ -31,7 +37,7 @@ function Cosas({ de, lote, estado, cruza }: { de: string; lote: Lote; estado: Es
     const carta = estado.jugadores.find(j => j.id === de)?.salvoconductos[0] ?? estado.jugadores.flatMap(j => j.salvoconductos)[0]
     return (
       <div class="tq-cosas">
-        {lote.dinero > 0 && <figure class="tq-plata"><span>{billetesDe(lote.dinero).map((b, i) => <Billete key={i} valor={b} />)}</span><Pie nombre="Dinero" precio={lote.dinero} /></figure>}
+        {lote.dinero > 0 && <figure class="tq-plata"><Abanico monto={lote.dinero} /><Pie nombre="Dinero" precio={lote.dinero} /></figure>}
         {lote.casillas.map(c => <figure key={c}><span><Titulo id={c} /></span><Pie nombre={lugar(c)} precio={valorCarta(estado, c)} costo={costo(c)} /></figure>)}
         {lote.salvoconductos > 0 && <figure class="tq-libre"><span>{carta ? <CartaMazo id={carta} /> : <Icono nombre="llave" tam={48} />}</span><Pie nombre={salir} precio={fianza} /></figure>}
       </div>
@@ -40,7 +46,7 @@ function Cosas({ de, lote, estado, cruza }: { de: string; lote: Lote; estado: Es
   const caben = lote.casillas.slice(0, EN_LISTA - (filas - lote.casillas.length)), mas = lote.casillas.length - caben.length
   return (
     <ul class="tq-lista">
-      {lote.dinero > 0 && <li class="plata"><Billete valor={billetesDe(lote.dinero)[0]!} chico /><p><b>Dinero</b></p><strong>{soles(lote.dinero)}</strong></li>}
+      {lote.dinero > 0 && <li class="plata"><Abanico monto={lote.dinero} /><p><b>Dinero</b></p><strong>{soles(lote.dinero)}</strong></li>}
       {caben.map(c => <li key={c} style={{ '--g': serieDe(c).color }}><img src={fotoDe(c, true)} alt="" /><p><b>{lugar(c)}</b><small>{costo(c)}</small></p><strong>{soles(valorCarta(estado, c))}</strong></li>)}
       {lote.salvoconductos > 0 && <li><Icono nombre="llave" tam={26} /><p><b>{salir}</b></p><strong>{soles(fianza)}</strong></li>}
       {mas > 0 && <li class="mas"><p><b>y {mas === 1 ? '1 terreno' : `${mas} terrenos`} más</b></p></li>}
