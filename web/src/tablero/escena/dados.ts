@@ -146,7 +146,9 @@ function simular(suelo: number, limite: number, l: Lanzamiento): Tirada | null {
   }
   // Vale si los dos quedaron planos, dentro y separados
   const planos = cuerpos.every(c => EJES.some(e => e.clone().applyQuaternion(c.q).y > 0.9985) && Math.abs(c.p.y - suelo - H) < 0.02)
-  if (!planos || cuerpos[0].p.distanceTo(cuerpos[1].p) < 0.8) return null
+  // Un choque al entrar puede dejar a uno en el borde: esa tirada se descarta y se simula otra
+  const dentro = cuerpos.every(c => Math.abs(c.p.x) <= limite && c.p.z <= limite && c.p.z >= -FONDO)
+  if (!planos || !dentro || cuerpos[0].p.distanceTo(cuerpos[1].p) < 0.8) return null
   return { pistas, golpes, segundos: pistas[0].length / 60 }
 }
 
