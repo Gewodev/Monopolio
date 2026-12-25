@@ -7,7 +7,9 @@ import { casillas, type NombreMazo } from '@soles/motor'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { cargarModelo } from '../../comun/modelos.ts'
-import type { Carta, Pose } from './cartas.ts'
+import { hoja, MAZO, type Diptico, type Pose } from './cartas.ts'
+import type { Anuncio, Trozo } from './anuncios.ts'
+import { ESCALA_DADO, type Lanzamiento } from './dados.ts'
 import { Fichas } from './fichas.ts'
 import type { Sonido } from './sonido.ts'
 import type { Tiempo } from './tiempo.ts'
@@ -215,6 +217,10 @@ export interface Toma {
   dx: number
   dy: number
   rapidez: number
+  /** Luz de la mesa: 1 normal; menos cuando importa lo que está al frente. */
+  luz: number
+  /** Radianes por segundo que la cámara gira sola alrededor de la mesa. */
+  orbita: number
   /** Si está, la cámara persigue este punto en cada cuadro. */
   sigue: (() => Vector3) | null
 }
@@ -233,9 +239,10 @@ export interface Mundo {
   /** Tinte por casilla (1 normal, menos si está hipotecada) y resaltado (0 a 1). */
   tinte(casilla: number, base: number): void
   resaltarCasillas(lista: number[], amplitud: number): void
+  /** Resalte propio por casilla: la estela que deja una ficha al avanzar. */
+  estela(marcas: Map<number, number>): void
   /** Levanta y gira una casilla sobre sí misma; la original queda oculta durante el giro. */
   volteo(casilla: number, dur: number, paso: (k: number, casilla: Mesh<BufferGeometry, MeshStandardMaterial>) => void): Promise<void>
-  cartaBase: Object3D
   mazos: Record<NombreMazo, Group>
   marcas: InstancedMesh
   marcasEstado: Map<number, { color: Color; esc: number }>
@@ -257,11 +264,28 @@ export interface Mundo {
   fichas: Fichas
   toma: Toma
   /** Carta que se queda a la vista mientras alguien decide (compra o remate). */
-  expuesta: { carta: Carta; casilla: number; pose: () => Pose } | null
-  /** Pose frente a la cámara: `alto` es la parte de la pantalla que ocupa; `x`, `y` van de -1 a 1. La define la escena. */
-  presentar: (alto: number, x?: number, y?: number) => Pose
+  expuesta: { carta: Diptico; casilla: number; pose: () => Pose } | null
+  /**
+   * Pose frente a la cámara: `alto` es la parte de la pantalla que ocupa; `x`, `y` van de -1 a 1 y `razon` es ancho/alto.
+   * Nunca se sale de la pantalla, salvo con `libre`. La define la escena.
+   */
+  presentar: (alto: number, x?: number, y?: number, razon?: number, libre?: boolean) => Pose
+  /** Luces de la Comisaría, de 0 a 1. */
+  sirena: number
+  /** Filete del borde de la mesa: toma el color de quien juega. */
+  filete: MeshStandardMaterial
   /** Avisa si hay una carta al frente, para que la interfaz despeje la pantalla. */
   alFrente: (si: boolean) => void
+  /** Lo que la interfaz debe decir en grande; `null` lo retira. */
+  anunciar: (a: Anuncio | null) => void
+  /** La línea de relato, al pie. */
+  relatar: (t: Trozo[]) => void
+  /** De qué lado y con qué fuerza lanza ese jugador; el gesto de su celular se usa una sola vez. */
+  lanzamiento: (jugador: string) => Lanzamiento
+  /** Lado de la pantalla donde está la placa del jugador: -1 izquierda, 1 derecha. */
+  lado: (jugador: string) => -1 | 0 | 1
+  /** Número de casillas que faltan, para llevarlo sobre la ficha. */
+  contador(n: number): { objeto: Sprite; soltar: () => void }
   /** Si la pantalla es más alta que ancha. */
   parada: () => boolean
   banco: Vector3
@@ -295,11 +319,11 @@ function primeraMalla(o: Object3D | undefined): Mesh<BufferGeometry, MeshStandar
 export async function construirMundo(renderer: WebGLRenderer, tiempo: Tiempo, sonido: Sonido, ligera: boolean): Promise<Mundo> {
   const tex = new Texturas(renderer.capabilities.getMaxAnisotropy())
   const chica = ligera || renderer.capabilities.maxTextureSize < 4096
-  const [, tablero, casa, hotel, dado, cartaM, martilloM, monedaM, lamina, mapa, madera, dorsoCh, dorsoFe, cesped] = await Promise.all([
+  const [, tablero, casa, hotel, dado, martilloM, monedaM, lamina, mapa, madera, dorsoCh, dorsoFe, cesped] = await Promise.all([
     cargarFuentes(),
-    ...['tablero', 'casa', 'hotel', 'dado', 'carta', 'martillo', 'moneda'].map(n => cargarModelo(`/piezas/${n}.glb`)) as [Promise<Group>, Promise<Group>, Promise<Group>, Promise<Group>, Promise<Group>, Promise<Group>, Promise<Group>],
+    ...['tablero', 'casa', 'hotel', 'dado', 'martillo', 'moneda'].map(n => cargarModelo(`/piezas/${n}.glb`)) as [Promise<Group>, Promise<Group>, Promise<Group>, Promise<Group>, Promise<Group>, Promise<Group>],
     tex.impreso(chica ? 'casillas-ligera' : 'casillas'), tex.impreso(chica ? 'centro-ligera' : 'centro'), tex.impreso('mesa'),
-    tex.impreso('dorso-chasqui'), tex.impreso('dorso-feria'), tex.impreso('solar'),
+    tex.carta('dorso-chasqui'), tex.carta('dorso-feria'), tex.impreso('solar'),
   ])
 
   // En glTF la V crece hacia abajo; las láminas se cargan con la V hacia arriba
@@ -307,8 +331,6 @@ export async function construirMundo(renderer: WebGLRenderer, tiempo: Tiempo, so
     const uv = g.attributes.uv!
     return g.clone().setAttribute('uv', new Float32BufferAttribute(Array.from({ length: uv.count }, (_, i) => [uv.getX(i), 1 - uv.getY(i)]).flat(), 2))
   }
-  const cartaBase = cartaM.clone(true)
-  cartaBase.traverse(o => { if (o instanceof Mesh && o.geometry.attributes.uv) o.geometry = enderezar(o.geometry) })
 
   const raiz = new Group()
   raiz.name = 'mesa'
@@ -322,7 +344,7 @@ export async function construirMundo(renderer: WebGLRenderer, tiempo: Tiempo, so
   const luzSuelo = new Float32Array(pos.count * 3)
   for (let i = 0; i < pos.count; i++) {
     const r = Math.hypot(pos.getX(i), pos.getY(i))
-    luzSuelo.fill(Math.max(0.05, 1 - Math.max(0, r - 8) / 15), i * 3, i * 3 + 3)
+    luzSuelo.fill(Math.max(0.02, (1 - Math.max(0, r - 6.5) / 13) * 0.8), i * 3, i * 3 + 3)
   }
   sueloGeo.setAttribute('color', new Float32BufferAttribute(luzSuelo, 3))
   const suelo = new Mesh(sueloGeo, new MeshStandardMaterial({ map: madera, roughness: 0.62, vertexColors: true }))
@@ -331,6 +353,7 @@ export async function construirMundo(renderer: WebGLRenderer, tiempo: Tiempo, so
   suelo.receiveShadow = true
   raiz.add(suelo)
 
+  let filete = new MeshStandardMaterial()
   // Cuerpo del tablero, filete, marco, solares y mapa en relieve
   tablero.updateMatrixWorld(true)
   for (const nombre of ['Base', 'Filete', 'Marco', 'Rombos', 'Solares', 'Lotes', 'Mapa']) {
@@ -347,6 +370,7 @@ export async function construirMundo(renderer: WebGLRenderer, tiempo: Tiempo, so
     if ((nombre === 'Base' || nombre === 'Marco') && malla.material instanceof MeshStandardMaterial) Object.assign(malla.material, { roughness: 0.78, clearcoat: 0 })
     malla.receiveShadow = true
     malla.castShadow = nombre === 'Base'
+    if (nombre === 'Filete' && malla.material instanceof MeshStandardMaterial) filete = malla.material
     raiz.add(malla)
   }
 
@@ -406,20 +430,19 @@ export async function construirMundo(renderer: WebGLRenderer, tiempo: Tiempo, so
   // Mazos: pilas de cartas horizontales, algo desordenadas, en sus recuadros del mapa
   const mazos = {} as Record<NombreMazo, Group>
   const cantoMazo = new MeshStandardMaterial({ color: '#f1ecdf', roughness: 0.8 })
-  const cartaGeo = new Map<string, BufferGeometry>()
-  cartaBase.traverse(o => { if (o instanceof Mesh && !Array.isArray(o.material)) cartaGeo.set(o.material.name, o.geometry) })
+  const reves = hoja(MAZO, 1)
   for (const [nombre, x, dorso] of [['chasqui', -2.91, dorsoCh], ['feria', 2.91, dorsoFe]] as const) {
     const g = new Group()
     const alto = 0.13
-    const taco = new Mesh(new BoxGeometry(ANCHO_MAZO - 0.02, alto, ANCHO_MAZO / 1.5 - 0.02), cantoMazo)
+    const taco = new Mesh(new BoxGeometry(ANCHO_MAZO - 0.02, alto, ANCHO_MAZO / MAZO - 0.02), cantoMazo)
     taco.position.y = alto / 2
     taco.castShadow = true
     g.add(taco)
     const cara = new MeshStandardMaterial({ map: dorso, roughness: 0.45 })
     for (let k = 0; k < 3; k++) {
-      const c = new Mesh(cartaGeo.get('Dorso')!, cara)
-      c.rotation.set(0, (k - 1) * 0.035, Math.PI)
-      c.scale.setScalar(ANCHO_MAZO / 1.5)
+      const c = new Mesh(reves, cara)
+      c.rotation.set(-Math.PI / 2, 0, (k - 1) * 0.035)
+      c.scale.setScalar(ANCHO_MAZO / MAZO)
       c.position.y = alto + 0.004 + k * 0.006
       g.add(c)
     }
@@ -438,6 +461,7 @@ export async function construirMundo(renderer: WebGLRenderer, tiempo: Tiempo, so
 
   const unDado = (): Object3D => {
     const d = dado.clone(true)
+    d.scale.setScalar(ESCALA_DADO)
     d.traverse(o => { if (o instanceof Mesh) { o.castShadow = !Array.isArray(o.material) && o.material.name === 'Hueso'; o.receiveShadow = true } })
     raiz.add(d)
     return d
@@ -534,6 +558,7 @@ export async function construirMundo(renderer: WebGLRenderer, tiempo: Tiempo, so
   tarima.visible = false
   raiz.add(tarima)
 
+  const numeros = new Map<number, Sprite>()
   const mtx = new Matrix4()
   const q = new Quaternion()
   const mundo: Mundo = {
@@ -548,6 +573,11 @@ export async function construirMundo(renderer: WebGLRenderer, tiempo: Tiempo, so
     resaltarCasillas(lista, amplitud) {
       resalte.clear()
       for (const c of lista) resalte.set(c, amplitud)
+      escribirColores()
+    },
+    estela(marcas) {
+      resalte.clear()
+      for (const [c, v] of marcas) resalte.set(c, v)
       escribirColores()
     },
     async volteo(casilla, dur, paso) {
@@ -567,7 +597,6 @@ export async function construirMundo(renderer: WebGLRenderer, tiempo: Tiempo, so
       mat.dispose()
       ocultarCasilla(casilla, false)
     },
-    cartaBase,
     mazos,
     marcas,
     marcasEstado: new Map(),
@@ -586,9 +615,21 @@ export async function construirMundo(renderer: WebGLRenderer, tiempo: Tiempo, so
     podio,
     tarima,
     fichas: new Fichas(raiz),
-    toma: { punto: new Vector3(), zoom: 1, theta: null, phi: 0, dx: 0, dy: 0, rapidez: 260, sigue: null },
+    toma: { punto: new Vector3(), zoom: 1, theta: null, phi: 0, dx: 0, dy: 0, rapidez: 260, luz: 1, orbita: 0, sigue: null },
+    sirena: 0,
+    filete,
     expuesta: null,
     alFrente: () => undefined,
+    anunciar: () => undefined,
+    relatar: () => undefined,
+    lado: () => 0,
+    contador(n) {
+      const s = numeros.get(n) ?? etiquetaSprite(texturaNumero(String(n), '#ffffff', tex), 0.62, 0.5)
+      numeros.set(n, s)
+      raiz.add(s)
+      return { objeto: s, soltar: () => { raiz.remove(s) } }
+    },
+    lanzamiento: () => ({ lado: 0, fuerza: 0.5, angulo: 0 }),
     presentar: () => ({ p: new Vector3(0, 3, 0), q: new Quaternion(), s: 3 }),
     parada: () => false,
     // El Chuto impreso junto al logotipo es el banquero: de él sale y a él vuelve el dinero

@@ -3,14 +3,18 @@ import { cima } from '@soles/motor'
 import { Sala } from '../sala/Sala.tsx'
 import { crearMesaTablero, type MesaTableroRecuperable } from './anfitrion.ts'
 import type { Escena } from './escena/index.ts'
+import { Icono } from '../comun/Icono.tsx'
 import { Avisos } from './Avisos.tsx'
 import { Final } from './Final.tsx'
 import { aplicarGusto, gusto, Menu } from './Menu.tsx'
 import { Placas } from './Placas.tsx'
+import { Relato } from './Relato.tsx'
 import './tablero.css'
 
 let mesa: MesaTableroRecuperable | null = null
-const laMesa = () => (mesa ??= crearMesaTablero())
+const laMesa = () => (mesa ??= demo ?? crearMesaTablero())
+/** Tablero sin red para revisar pantallas: `/tablero?demo=compra`. No entra en la versión publicada. */
+const demo = import.meta.env.DEV && new URLSearchParams(location.search).has('demo') ? (await import('./demo.ts')).crearMesaDemo(new URLSearchParams(location.search)) : null
 
 export default function Tablero() {
   const m = laMesa()
@@ -48,11 +52,18 @@ export default function Tablero() {
   // En la vista general, el tablero cabe entero entre las franjas de jugadores.
   useEffect(() => {
     if (!escena) return
-    const ajustar = () => { const alta = innerHeight > innerWidth; escena.reservar(alta ? 0.74 : 0.93, enSala ? 0.98 : alta ? 0.97 : innerWidth / innerHeight > 1.7 ? 0.69 : 0.73) }
+    const ajustar = () => {
+      const k = innerWidth / innerHeight
+      if (enSala) escena.reservar(0.93, 0.98)
+      else if (k < 1) escena.reservar(0.72, 0.97, 0.1)
+      else if (k <= 1.5) escena.reservar(0.64, 0.98, 0.045)
+      // A los lados van los marcadores: 24 px libres hasta el tablero
+      else { const lado = document.querySelector<HTMLElement>('.placas')?.offsetWidth ?? innerWidth * 0.185; escena.reservar(0.84, (m.info.value.asientos.length > 4 ? 1.01 : 1.06) - (2 * (lado + Math.min(48, innerWidth * 0.024) + 24)) / innerWidth, 0.035) }
+    }
     ajustar()
     addEventListener('resize', ajustar)
     return () => removeEventListener('resize', ajustar)
-  }, [escena, enSala])
+  }, [escena, enSala, !!m.mostrado.value])
 
   // La pantalla no se apaga en plena partida, donde el navegador lo permite.
   useEffect(() => {
@@ -82,8 +93,9 @@ export default function Tablero() {
         <>
           <Placas mesa={m} estado={estado} />
           <Avisos mesa={m} estado={estado} />
+          {escena && <Relato escena={escena} asientos={asientos} activo={m.animando.value} />}
           <button class="boton-menu" onClick={() => setMenu(true)} aria-label="Abrir el menú de la mesa">
-            <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+            <Icono nombre="ajustes" tam={28} />
           </button>
         </>
       )}

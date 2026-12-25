@@ -1,11 +1,11 @@
 import { CanvasTexture, SRGBColorSpace, TextureLoader, type Texture } from 'three'
 
-/** Tintas de TUNANTE, las mismas de `arte/impresion/estilo.mjs`. */
-export const TINTA = '#1c1a2b'
+/** Tintas de PERUPOLY, las mismas de `arte/impresion/estilo.mjs`. */
+export const TINTA = '#161320'
 export const PAPEL = '#fdfcf8'
-export const SOL = '#ffc42e'
-export const ROJO = '#e5323f'
-export const VERDE = '#1f8a52'
+export const SOL = '#ffd21f'
+export const ROJO = '#d42b2b'
+export const VERDE = '#1a8046'
 export const NOCHE = '#14213a'
 
 const fuente = (px: number, peso = 900): string => `${peso} ${px}px "Archivo Variable", Archivo, sans-serif`
@@ -45,18 +45,26 @@ export class Texturas {
     this.lista.add(t)
     return t
   }
+  /** Carta de `/cartas/<nombre>.webp`. No hay que liberarla: se reutiliza toda la partida. */
+  carta(nombre: string): Promise<Texture> {
+    // Mientras no exista la lámina nueva, sirve la impresa de antes
+    return this.pedir(`/cartas/${nombre}.webp`).catch(() => this.impreso(nombre.replace('postal-', 'foto-').replace(/^titulo-(\d+)-reves$/, 'hipoteca-$1')))
+  }
   /** Lámina de `/impreso/<nombre>.webp`. No hay que liberarla: se reutiliza toda la partida. */
   impreso(nombre: string): Promise<Texture> {
-    let p = this.impresas.get(nombre)
+    return this.pedir(`/impreso/${nombre}.webp`)
+  }
+  private pedir(ruta: string): Promise<Texture> {
+    let p = this.impresas.get(ruta)
     if (!p) {
-      p = this.cargador.loadAsync(`/impreso/${nombre}.webp`).then(t => {
+      p = this.cargador.loadAsync(ruta).then(t => {
         t.colorSpace = SRGBColorSpace
         t.anisotropy = this.aniso
         this.lista.add(t)
         return t
       })
-      p.catch(() => this.impresas.delete(nombre))
-      this.impresas.set(nombre, p)
+      p.catch(() => this.impresas.delete(ruta))
+      this.impresas.set(ruta, p)
     }
     return p
   }
@@ -89,13 +97,11 @@ export function texturaEtiqueta(texto: string, fondo: string, letra: string, tex
   g.font = fuente(96)
   const w = Math.min(496, g.measureText(texto).width + 90)
   const x = (512 - w) / 2
-  g.fillStyle = 'rgba(12,16,34,.35)'
-  g.beginPath(); g.roundRect(x, 26, w, 140, 44); g.fill()
-  g.fillStyle = '#fff'
-  g.beginPath(); g.roundRect(x, 14, w, 140, 44); g.fill()
+  g.fillStyle = 'rgba(13,10,18,.4)'
+  g.beginPath(); g.roundRect(x, 24, w, 136, 34); g.fill()
   g.fillStyle = fondo
-  g.beginPath(); g.roundRect(x + 9, 23, w - 18, 122, 36); g.fill()
-  rotulo(g, texto, 256, 88, w - 50, 92, letra)
+  g.beginPath(); g.roundRect(x, 14, w, 136, 34); g.fill()
+  rotulo(g, texto, 256, 86, w - 50, 92, letra)
   return tex.de(l)
 }
 

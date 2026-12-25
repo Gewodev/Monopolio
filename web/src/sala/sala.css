@@ -34,47 +34,38 @@
 
 .creditos { display: grid; gap: 9px; font-size: 0.95rem; } .creditos li { display: grid; } .creditos a { color: var(--azul-2); font-weight: 700; } .creditos span { color: #3f455e; }
 
-/* ───────── Sala: el tablero gira detrás */
-.sala { position: absolute; inset: 0; overflow: auto; display: grid; gap: clamp(12px, 1.8vw, 1.625rem); padding: clamp(12px, 2vw, 1.875rem); grid-template: 'marca reparto' auto 'invita reparto' 1fr / clamp(280px, 27vw, 23.25rem) minmax(0, 1fr); color: #fff; background: linear-gradient(90deg, rgb(9 16 36 / 0.86), rgb(9 16 36 / 0.5) 58%, rgb(9 16 36 / 0.58)); }
-.sala-marca { grid-area: marca; display: flex; align-items: center; gap: 6px; }
-.sala-marca .logo { --logo: clamp(1.9rem, 2.75vw, 2.7rem); }
-.sala-marca p { font-size: clamp(0.85rem, 1.1vw, 1rem); font-weight: 600; line-height: 1.2; padding-left: 5px; text-wrap: balance; }
-.sala-chuto { flex: 0 0 clamp(74px, 8vw, 7.25rem); margin-left: -8px; }
-.invitacion { grid-area: invita; align-self: start; display: grid; gap: 10px; justify-items: center; padding: 20px; border-radius: 28px; background: var(--papel); color: var(--tinta); text-align: center; box-shadow: 0 22px 50px rgb(3 8 24 / 0.5); }
-.invitacion h2 { font-size: clamp(1.4rem, 2vw, 1.8rem); }
-.invitacion-qr { width: 100%; max-width: min(100%, 48dvh); }
-.invitacion .qr { width: 100%; height: auto; }
-.invitacion .espera { padding: 60px 10px; font-weight: 650; }
-.invitacion-codigo { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 8px 18px; border-radius: 16px; background: var(--noche); color: #fff; }
-.invitacion-codigo span { font-weight: 650; color: var(--bruma); }
-.invitacion-codigo b { font-size: 2.3rem; line-height: 1.1; font-weight: 900; letter-spacing: 0.14em; margin-right: -0.14em; color: var(--sol); }
-.invitacion p { text-wrap: balance; font-size: 0.98rem; font-weight: 550; color: var(--gris); }
-.invitacion .enlace { font-size: 0.92rem; }
+/* ───────── Sala: la mesa 3D ocupa todo; a la izquierda se entra, abajo se ve quién está */
+.sala { position: absolute; inset: 0; overflow: auto; display: grid; grid-template: 'entra titulo' auto 'entra .' minmax(0, 1fr) 'entra pie' auto / clamp(340px, 31vw, 37rem) minmax(0, 1fr); gap: clamp(12px, 2dvh, 1.5rem) clamp(20px, 3vw, 3.5rem); padding: 0 clamp(18px, 2.6vw, 3rem) 0 0; color: var(--claro); background: linear-gradient(0deg, rgb(13 10 18 / 0.86), transparent 34%); }
+.sala .disco { --disco: 100%; }
+.invitacion { grid-area: entra; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; justify-items: center; gap: clamp(8px, 1.9dvh, 1.4rem); padding: clamp(16px, 2.4vw, 2.75rem); background: var(--noche); color: var(--claro); text-align: center; box-shadow: 0 0 60px rgb(0 0 0 / 0.55); }
+.invitacion .logo { --logo: clamp(1.9rem, 3.5vw, 4.2rem); }
+.invitacion-qr { width: min(100%, 52dvh); }
+.invitacion .qr { display: block; width: 100%; height: auto; }
+.invitacion .espera { padding: 60px 10px; font-weight: 700; }
+.invitacion-ayuda { max-width: 24ch; text-wrap: balance; font-size: clamp(1.05rem, 1.45vw, 1.6rem); font-weight: 700; line-height: 1.25; }
+.invitacion-codigo { font: 900 clamp(3.6rem, 7vw, 8.4rem)/0.86 var(--titulo); font-stretch: 108%; letter-spacing: 0.02em; color: var(--dinero); }
+.invitacion .enlace { font-size: 1rem; }
 
-.reparto { grid-area: reparto; min-width: 0; display: grid; grid-template-rows: auto 1fr auto; gap: clamp(12px, 1.6vw, 1.375rem); }
-.reparto-titulo { display: flex; align-items: center; justify-content: space-between; gap: var(--e4); }
-.reparto-titulo h2 { font-size: clamp(1.8rem, 3.7vw, 3.3rem); font-stretch: 100%; text-shadow: 0 3px 14px rgb(4 10 26 / 0.6); }
-.asientos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: clamp(8px, 1.1vw, 1rem); min-height: 0; }
-.asiento { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 158px; animation: cae 560ms var(--rebote); }
-@keyframes cae { from { transform: translateY(-46px) scale(0.86); opacity: 0; } }
-.asiento::before { content: ''; position: absolute; inset: 34% 0 0; border-radius: 20px; background: rgb(12 22 48 / 0.84); }
-.asiento > .retrato { align-self: end; justify-self: center; height: 100%; max-width: 88%; aspect-ratio: 1; }
-.asiento > .retrato img { width: 112%; }
-.asiento-nombre { position: relative; display: grid; justify-items: center; padding: 7px 10px 12px; text-align: center; }
-.asiento-nombre b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: clamp(1.1rem, 1.85vw, 1.7rem); font-weight: 760; font-stretch: 94%; line-height: 1.15; }
-.asiento-nombre small { font-size: clamp(0.82rem, 1.05vw, 1rem); font-weight: 500; color: var(--bruma); }
-.asiento.lejos > .retrato { filter: grayscale(1) opacity(0.6); } .asiento.lejos small { color: #ff9aa3; }
-.asiento-sacar { position: absolute; top: calc(34% + 6px); right: 6px; display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 50%; background: rgb(160 180 226 / 0.2); color: #fff; } .asiento-sacar:hover { background: var(--rojo); }
-.asiento.vacio { color: var(--bruma); animation: none; } .asiento.vacio::before { background: rgb(12 22 48 / 0.5); }
-.asiento-silueta { position: relative; align-self: end; justify-self: center; height: 100%; max-width: 88%; aspect-ratio: 1; object-fit: contain; filter: brightness(0) invert(1); opacity: 0.2; }
-.asiento.sigue .asiento-silueta { filter: brightness(0) invert(82%) sepia(58%) saturate(1100%) hue-rotate(345deg); opacity: 1; animation: late 1.5s ease-in-out infinite; transform-origin: 50% 90%; }
-.asiento.sigue { color: #fff; } .asiento.sigue::before { box-shadow: inset 0 0 0 3px var(--sol); }
-@keyframes late { 50% { transform: scale(1.08); } }
-.reparto-pie { display: flex; align-items: center; justify-content: space-between; gap: var(--e4); padding-bottom: 6px; }
-.reparto-pie p { font-size: clamp(1rem, 1.5vw, 1.25rem); font-weight: 650; text-shadow: 0 2px 8px rgb(4 10 26 / 0.7); }
+.sala-titulo { grid-area: titulo; display: flex; align-items: center; justify-content: space-between; gap: var(--e4); padding-top: clamp(16px, 3dvh, 2.2rem); }
+.sala-titulo h2 { font: 900 clamp(1.9rem, 3.7vw, 4.2rem)/1 var(--titulo); letter-spacing: -0.02em; text-shadow: 0 3px 20px rgb(0 0 0 / 0.7); }
+.sala-pie { grid-area: pie; display: flex; align-items: center; justify-content: space-between; gap: clamp(16px, 2.4vw, 2.6rem); padding-bottom: clamp(16px, 3dvh, 2.2rem); }
+.asientos { flex: 1; display: flex; gap: clamp(8px, 1vw, 1.1rem); min-width: 0; } .asiento { flex: 0 1 clamp(4.6rem, 6.4vw, 8rem); } .asiento.vacio { flex: 0 1 clamp(2.2rem, 3vw, 3.6rem); align-self: center; }
+/* Con mesa llena bastan los nombres que cada ficha lleva encima */
+.asientos.llena .asiento > b { display: none; }
+.asiento { position: relative; display: grid; justify-items: center; align-content: start; gap: 7px; min-width: 0; animation: cae 560ms var(--rebote); }
+@keyframes cae { from { transform: translateY(-40px) scale(0.8); opacity: 0; } }
+.asiento > .disco, .asiento > i { width: 100%; height: auto; max-width: 6.4rem; aspect-ratio: 1; }
+.asiento > b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: clamp(0.92rem, 1.15vw, 1.3rem); font-weight: 700; line-height: 1.25; }
+.asiento.lejos > .disco { filter: grayscale(1) opacity(0.6); } .asiento.lejos > b { color: var(--mal); }
+.asiento-sacar { position: absolute; top: -15px; right: -15px; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: var(--claro); } .asiento-sacar .icono { padding: 5px; width: 24px; height: 24px; border-radius: 50%; background: var(--noche); } .asiento-sacar:hover .icono { background: var(--accion); }
+.asiento.vacio { animation: none; } .asiento > i { display: grid; place-items: center; border-radius: 50%; border: 2px solid rgb(255 251 240 / 0.24); background: rgb(22 19 32 / 0.5); color: var(--claro-2); font: 800 clamp(1.1rem, 1.7vw, 1.8rem)/1 var(--titulo); }
+.asiento.sigue > i { border: 4px solid var(--dinero); color: var(--dinero); animation: late 1.5s ease-in-out infinite; }
+@keyframes late { 50% { transform: scale(1.07); } }
+.sala-empezar { flex: none; display: grid; justify-items: center; gap: 8px; } .sala-empezar .boton { min-height: clamp(60px, 9dvh, 5.6rem); padding-inline: clamp(24px, 2.6vw, 3rem); font-size: clamp(1.25rem, 1.7vw, 1.9rem); }
+.sala-empezar p { max-width: 24ch; text-align: center; text-wrap: balance; font-size: clamp(0.95rem, 1.1vw, 1.2rem); font-weight: 600; line-height: 1.3; }
 
-.reglas { display: grid; align-content: start; gap: 10px; min-height: 0; overflow: auto; }
-.regla { display: flex; align-items: center; justify-content: space-between; gap: var(--e4); padding: 12px 18px; border-radius: 18px; background: var(--papel); color: var(--tinta); }
+.reglas { position: absolute; z-index: 2; right: clamp(18px, 2.6vw, 3rem); top: clamp(76px, 13.5dvh, 8rem); width: min(43rem, 60vw); max-height: 82dvh; display: grid; align-content: start; overflow: auto; padding: 8px 24px; border-radius: var(--r-l); background: var(--papel); color: var(--tinta); box-shadow: 0 30px 70px rgb(0 0 0 / 0.6); animation: entra 280ms var(--salir); }
+.regla { display: flex; align-items: center; justify-content: space-between; gap: var(--e4); padding: 10px 0; } .regla + .regla { border-top: 1px solid var(--papel-3); }
 .regla div:first-child { display: grid; }
 .regla b { font-size: 1.12rem; font-weight: 800; }
 .regla span { font-size: 0.95rem; color: var(--gris); }
@@ -88,6 +79,7 @@
 .llave:checked::after { transform: translateX(30px); }
 
 @media (orientation: portrait) {
+  .sala { background: linear-gradient(0deg, rgb(13 10 18 / 0.94) 26%, transparent 46%); }
   .inicio { grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: center; gap: var(--e4); padding: var(--e5) var(--e5) 118px; text-align: center; }
   .inicio::before { right: 50%; top: 30%; translate: 50% -50%; width: 132vw; }
   .portada { justify-items: center; }
@@ -95,25 +87,14 @@
   .portada-chuto { order: -1; width: min(88vw, 52dvh); }
   .acciones, .acciones-enlaces { justify-content: center; }
   .portada-fichas li:nth-child(n + 6) { display: none; }
-  .sala { grid-template: 'marca' auto 'invita' auto 'reparto' 1fr / minmax(0, 1fr); background: rgb(9 16 36 / 0.62); }
-  .invitacion { grid-template: 'q h' 1fr 'q c' auto 'q p' auto 'q e' 1fr / minmax(0, 0.95fr) minmax(0, 1fr); align-items: center; text-align: left; justify-items: stretch; width: 100%; column-gap: 18px; }
-  .invitacion-qr { grid-area: q; } .invitacion h2 { grid-area: h; } .invitacion-codigo { grid-area: c; } .invitacion p { grid-area: p; } .invitacion .enlace { grid-area: e; align-self: start; justify-self: start; text-align: left; }
-  .invitacion h2 { align-self: end; font-size: clamp(1.3rem, 4.4vw, 2.6rem); } .invitacion p { font-size: clamp(0.9rem, 2.7vw, 1.5rem); align-self: start; } .invitacion-codigo b { font-size: clamp(2rem, 6.4vw, 3.8rem); }
-  .sala-marca .logo { --logo: clamp(2rem, 6.4vw, 3.6rem); } .sala-marca p { font-size: clamp(0.9rem, 2.2vw, 1.3rem); }
-  .asiento { min-height: 132px; }
+  .sala { grid-template: 'entra' auto 'titulo' auto '.' minmax(120px, 1fr) 'pie' auto / minmax(0, 1fr); padding: 0; }
+  .invitacion { grid-template: 'q l' auto 'q p' auto 'q c' auto 'q e' auto / minmax(0, 0.9fr) minmax(0, 1fr); align-content: center; align-items: center; justify-items: start; text-align: left; column-gap: 5vw; padding: clamp(16px, 4vw, 2.5rem); }
+  .invitacion-qr { grid-area: q; } .invitacion h1 { grid-area: l; } .invitacion-ayuda { grid-area: p; } .invitacion-codigo { grid-area: c; font-size: clamp(2.8rem, 12vw, 7.4rem); } .invitacion .enlace { grid-area: e; text-align: left; }
+  .invitacion .logo { --logo: clamp(1.7rem, 6vw, 3.6rem); }
+  .sala-titulo { padding: 4px clamp(16px, 4vw, 2.5rem) 0; } .sala-pie { flex-direction: column; align-items: stretch; padding-inline: clamp(16px, 4vw, 2.5rem); } .asientos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; max-width: none; } .asiento > .disco, .asiento > i { max-width: 5.2rem; } .sala-empezar .boton { width: 100%; } .sala-empezar { justify-items: stretch; } .sala-empezar p { max-width: none; }
+  .reglas { left: 16px; right: 16px; width: auto; }
 }
 @media (max-width: 560px) {
-  .sala-marca p { display: none; }
-  .invitacion { padding: 14px; }
-  .invitacion h2 { font-size: 1.25rem; }
-  .invitacion p { font-size: 0.86rem; }
-  .invitacion-codigo { flex-direction: column; align-items: flex-start; padding: 8px 14px; }
-  .invitacion-codigo b { font-size: 1.9rem; }
-  .asientos { gap: 8px; }
-  .asiento { min-height: 124px; }
-  .asiento-nombre { padding: 4px 4px 9px; } .asiento-nombre b { font-size: 0.95rem; } .asiento-nombre small { display: none; }
-  .reparto-pie { flex-direction: column; text-align: center; }
-  .reparto-pie .boton { width: 100%; }
   .regla { flex-wrap: wrap; }
 }
 
@@ -123,8 +104,7 @@
   .portada { gap: 12px; } .portada .logo { --logo: 3.3rem; } .lema { max-width: 34ch; font-size: 1.05rem; }
   .portada-fichas { display: none; }
   .portada-chuto { width: min(38vw, 72dvh); }
-  .sala { gap: 10px 16px; padding: 10px 14px; }
-  .sala-marca p { display: none; } .sala-chuto { flex-basis: 52px; }
-  .invitacion { padding: 12px; gap: 6px; } .invitacion h2 { font-size: 1.1rem; } .invitacion-qr { max-width: 46dvh; } .invitacion p { display: none; } .invitacion-codigo b { font-size: 1.7rem; }
-  .asiento { min-height: 104px; } .reparto-titulo h2 { font-size: 1.5rem; }
+  .sala { gap: 8px 16px; grid-template-columns: 252px minmax(0, 1fr); }
+  .invitacion { padding: 10px 16px; gap: 5px; } .invitacion .logo { --logo: 1.5rem; } .invitacion-ayuda { font-size: 0.86rem; } .invitacion-codigo { font-size: 3rem; } .invitacion-qr { width: min(100%, 50dvh); }
+  .sala-titulo h2 { font-size: 1.5rem; } .asientos { gap: 5px; } .asiento > b { display: none; } .sala-empezar p { display: none; } .sala-empezar .boton { min-height: 52px; font-size: 1.1rem; padding-inline: 16px; }
 }

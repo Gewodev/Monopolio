@@ -1,8 +1,13 @@
 import { Quaternion, Vector3 } from 'three'
 
-/** Medio lado del dado y radio de sus cantos (como `dado.glb`). */
-const H = 0.22, R = 0.085, N = H - R
-const G = 15, PASO = 1 / 300, REBOTE = 0.38, ROCE = 0.34
+/** En la mesa el dado se dibuja más grande que el modelo (`dado.glb` mide 0.44) para leerse a tres metros. */
+export const ESCALA_DADO = 1.3
+/** Medio lado del dado y radio de sus cantos. */
+export const MEDIO_DADO = 0.22 * ESCALA_DADO
+const H = MEDIO_DADO, R = 0.085 * ESCALA_DADO, N = H - R
+/** Hasta dónde ruedan hacia el fondo: ahí empiezan los mazos. */
+const FONDO = 1.9
+const G = 16, PASO = 1 / 300, REBOTE = 0.38, ROCE = 0.34
 /** Inercia de un cubo macizo de masa 1. */
 const INERCIA = (2 / 3) * H * H
 const UP = new Vector3(0, 1, 0)
@@ -64,7 +69,7 @@ function chocar(a: Cuerpo, ra: Vector3, n: Vector3, b?: Cuerpo, rb?: Vector3): n
 
 /** Esquinas redondas de `a` contra la caja redondeada de `b`. */
 function entreDados(a: Cuerpo, b: Cuerpo): number {
-  if (a.p.distanceToSquared(b.p) > 0.62) return 0
+  if (a.p.distanceToSquared(b.p) > 0.62 * ESCALA_DADO ** 2) return 0
   let fuerte = 0
   const inv = b.q.clone().invert()
   for (const e of ESQUINAS) {
@@ -90,12 +95,19 @@ function entreDados(a: Cuerpo, b: Cuerpo): number {
   return fuerte
 }
 
-function simular(suelo: number, limite: number): Tirada | null {
+/** De qué lado de la mesa salen los dados y cómo: fuerza de 0 a 1; ángulo en grados, positivo a la derecha. */
+export interface Lanzamiento { lado: -1 | 0 | 1; fuerza: number; angulo: number }
+
+function simular(suelo: number, limite: number, l: Lanzamiento): Tirada | null {
   const al = (a: number, b: number) => a + Math.random() * (b - a)
-  const lado = Math.random() < 0.5 ? -1 : 1
+  // Salen de la esquina de quien lanza hacia el centro del mapa, desviados según cómo soltó
+  const x0 = l.lado * 3.4, z0 = 5.1
+  const rumbo = Math.atan2(-x0, z0 + 0.4) + (l.angulo * Math.PI) / 180 * 0.7
+  const rapidez = 5.2 + 3.2 * l.fuerza
+  const ax = Math.cos(rumbo), az = Math.sin(rumbo)
   const cuerpos = [0, 1].map((k): Cuerpo => ({
-    p: new Vector3((k - 0.5) * 0.9 + al(-0.15, 0.15) + lado * 0.6, suelo + al(1.5, 2.1), 4.6 + k * 0.35),
-    v: new Vector3(al(-0.6, 0.6) - lado * 0.5 - (k - 0.5) * 1.5, al(0.4, 1.6), al(-8.2, -6.6)),
+    p: new Vector3(x0 + ax * (k - 0.5) * 1.1 + al(-0.1, 0.1), suelo + al(1.7, 2.2), z0 + az * (k - 0.5) * 1.1 + k * 0.3),
+    v: new Vector3(Math.sin(rumbo) * rapidez + al(-0.5, 0.5), al(0.5, 1.5) + l.fuerza * 0.6, -Math.cos(rumbo) * rapidez * al(0.94, 1.06)),
     q: new Quaternion(al(-1, 1), al(-1, 1), al(-1, 1), al(-1, 1)).normalize(),
     w: new Vector3(al(-24, -12), al(-9, 9), al(-12, 12)),
   })) as [Cuerpo, Cuerpo]
@@ -114,10 +126,10 @@ function simular(suelo: number, limite: number): Tirada | null {
           c.p.y += hondo * 0.6
           choque = Math.max(choque, chocar(c, r.clone().addScaledVector(UP, -R), UP))
         }
-        // Topes invisibles: los dados no salen del mapa
+        // Topes invisibles: los dados no salen del mapa ni tocan los mazos del fondo
         for (const [eje, s] of [['x', 1], ['x', -1], ['z', -1], ['z', 1]] as const) {
-          if (s === 1 && eje === 'z' && c.v.z < 0) continue
-          const fuera = s * (c.p[eje] + r[eje]) + R - limite
+          if (s * c.v[eje] < 0) continue
+          const fuera = s * (c.p[eje] + r[eje]) + R - (eje === 'z' && s < 0 ? FONDO : limite)
           if (fuera > 0) {
             c.p[eje] -= s * fuera
             chocar(c, r.clone(), new Vector3().setComponent(eje === 'x' ? 0 : 2, -s))
@@ -134,7 +146,7 @@ function simular(suelo: number, limite: number): Tirada | null {
   }
   // Vale si los dos quedaron planos, dentro y separados
   const planos = cuerpos.every(c => EJES.some(e => e.clone().applyQuaternion(c.q).y > 0.9985) && Math.abs(c.p.y - suelo - H) < 0.02)
-  if (!planos || cuerpos[0].p.distanceTo(cuerpos[1].p) < 0.62) return null
+  if (!planos || cuerpos[0].p.distanceTo(cuerpos[1].p) < 0.8) return null
   return { pistas, golpes, segundos: pistas[0].length / 60 }
 }
 
@@ -142,9 +154,9 @@ function simular(suelo: number, limite: number): Tirada | null {
  * Tirada con física real que termina en los valores pedidos: primero se simula y luego se elige
  * qué cara lleva cada lado del dado, así el recorrido no se fuerza ni se corrige al final.
  */
-export function tirarDados(valores: [number, number], suelo: number, limite = 3.1): Tirada {
+export function tirarDados(valores: [number, number], suelo: number, l: Lanzamiento = { lado: 0, fuerza: 0.5, angulo: 0 }, limite = 3.1): Tirada {
   let tirada: Tirada | null = null
-  for (let i = 0; i < 40 && !tirada; i++) tirada = simular(suelo, limite)
+  for (let i = 0; i < 40 && !tirada; i++) tirada = simular(suelo, limite, l)
   if (!tirada) {
     // Reserva que casi nunca se usa: caen rectos
     const recto = (v: number, x: number): Cuadro[] => Array.from({ length: 40 }, (_, k) => ({ p: new Vector3(x, suelo + H + 2.4 * (1 - k / 39) ** 2, 0), q: orientacionDado(v, (1 - k / 39) * 5) }))
