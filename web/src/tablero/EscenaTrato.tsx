@@ -77,7 +77,8 @@ export function TratoAparte({ trato, asientos, texto }: { trato: Trato; asientos
   return de && para ? <div class="trato-aparte" role="status"><span><Disco asiento={de} /><FlechasCambio de={colorDe(de.color).hex} para={colorDe(para.color).hex} /><Disco asiento={para} /></span><p>{texto ?? `${de.nombre} y ${para.nombre} negocian`}</p></div> : null
 }
 
-const T_ALTO = 1700, T_FRASE = 2100, T_CRUCE = 2300, T_ETIQUETA = 5000
+// El turno siguiente espera a que esto acabe: entero dura menos de 11 segundos, aunque haya contraofertas
+const T_ALTO = 1800, T_CRUCE = 2900, T_ETIQUETA = 5000, frase = (cuantas: number) => (cuantas > 2 ? 2000 : 2700)
 
 /** «¡Alto!»: al terminar un turno, cuenta el cambio que otros dos cerraron mientras tanto. Si alguien lanza, se aparta y queda en una etiqueta. */
 export function Suceso({ trato, estado, asientos, apartado, alTerminar }: { trato: Trato; estado: Estado; asientos: Asiento[]; apartado: boolean; alTerminar: () => void }) {
@@ -90,7 +91,7 @@ export function Suceso({ trato, estado, asientos, apartado, alTerminar }: { trat
   useTension(!etiqueta && paso >= 0 && paso < ultimo)
   useEffect(() => { if (!etiqueta && (paso < 0 || paso === ultimo)) sonar(paso < 0 ? 'tension' : 'trato') }, [paso])
   useEffect(() => {
-    const t = setTimeout(() => (etiqueta || paso === ultimo ? alTerminar() : setPaso(paso + 1)), etiqueta ? T_ETIQUETA : paso < 0 ? T_ALTO : paso === ultimo ? T_CRUCE : T_FRASE)
+    const t = setTimeout(() => (etiqueta || paso === ultimo ? alTerminar() : setPaso(paso + 1)), etiqueta ? T_ETIQUETA : paso < 0 ? T_ALTO : paso === ultimo ? T_CRUCE : frase(ultimo))
     return () => clearTimeout(t)
   }, [paso, etiqueta])
   if (etiqueta) return <TratoAparte trato={trato} asientos={asientos} texto={`${nombre(trato.de)} cambió ${decirLote(trato.doy)} por ${decirLote(trato.recibo)} de ${nombre(trato.para)}`} />
@@ -99,6 +100,6 @@ export function Suceso({ trato, estado, asientos, apartado, alTerminar }: { trat
   // Mientras se cuenta una oferta anterior, en la mesa está esa oferta
   const ofertas = [...(trato.previas ?? []), trato]
   const visible = frases.length === ofertas.length + 1 ? ofertas[Math.min(paso, ofertas.length - 1)]! : paso === 0 ? ofertas[0]! : trato
-  return <Intercambio trato={visible} estado={estado} asientos={asientos} izquierda={ofertas[0]!.de} papeles={['Ofrece', 'Entregaría']}
-    titulo={<span key={paso} class="tq-frase">{frases[paso]}</span>} cruza={paso === ultimo} />
+  return <Intercambio trato={visible} estado={estado} asientos={asientos} izquierda={ofertas[0]!.de} papeles={['Ofrece', 'Responde']}
+    titulo={<span key={paso} class="tq-frase tq-cuento">{frases[paso]}</span>} cruza={paso === ultimo} />
 }
