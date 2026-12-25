@@ -70,6 +70,9 @@ android/   app Kotlin con WebView y servidor Ktor (pendiente)
 - **Fases con pila.** `tirar`, `decidirCompra`, `subasta`, `deuda`, `administrar`, `trato`, `fin`. Subasta, deuda y trato interrumpen, se resuelven y devuelven el turno a donde estaba.
 - **Las animaciones no deciden.** El motor calcula la jugada y emite eventos; el tablero los anima en fila. Los celulares muestran el nuevo saldo cuando el tablero avisa que terminó, con un máximo de espera para no bloquearse.
 - **Nadie se entera antes.** Mientras el tablero anima unos dados, los celulares (también el que recién vuelve a entrar) ven la jugada anterior; las siguientes les llegan en orden.
+- **Un trato no detiene el turno.** Si dos negocian y el turno es de otra persona, esa persona sigue jugando (`faseDe`). El trato se anula si se abre una subasta o una deuda, y se da por rechazado a los 90 s. Con los dados en el aire no se propone. Una contraoferta a medias se cierra si su trato ya no existe.
+- **Seguir sin esperar los adornos.** El tablero libera los celulares cuando ya se vio el resultado (`alLlegar`); los billetes y cartas terminan de animarse mientras tanto.
+- **Entrar rápido.** El celular recuerda su última mesa por un día y el nombre, la ficha y el color de su dueño (`comun/memoria.ts`). Si la partida ya empezó, muestra directo la vuelta con PIN.
 - **Cortes que no avisan.** Tablero y celulares mandan un `pulso` al relevo si pasan 4 s sin mensajes; si no contesta, reconectan en segundos.
 - **Freno a intrusos.** El relevo corta tras 5 códigos fallidos, limita fallos y conexiones por aparato, el tamaño de los mensajes del celular (16 KB) y las conexiones sin presentarse. La página lleva una política de contenido que solo permite lo propio.
 - **Partidas separadas.** Cada partida tiene código propio; un mensaje de otra partida se descarta.
@@ -92,7 +95,7 @@ Valores en `datos/tablero.json`.
 - **Hipoteca.** Da la mitad del precio, sin construcciones en el grupo. Se levanta pagando 10 % más. Quien recibe una hipotecada paga el 10 % en el momento y decide si la levanta.
 - **Comisaría.** Se sale con dobles, S/ 50 o salvoconducto. Al tercer intento fallido se paga y se avanza. Desde ahí se cobra alquiler, se negocia y se construye.
 - **Mirador.** Descanso, sin efecto. Variante opcional: pozo con multas e impuestos.
-- **Tratos.** Dinero, propiedades y salvoconductos entre dos jugadores, en cualquier momento salvo en subasta o deuda ajena. Quien recibe puede aceptar, rechazar o contraofertar. Antes de aplicarlo se revalida que ambos aún tengan lo ofrecido. Un predio con construcciones en su grupo no se negocia.
+- **Tratos.** Dinero, propiedades y salvoconductos entre dos jugadores, en cualquier momento salvo en subasta, deuda ajena o con otro trato pendiente. Quien recibe puede aceptar, rechazar o contraofertar. Antes de aplicarlo se revalida que ambos aún tengan lo ofrecido. Un predio con construcciones en su grupo no se negocia.
 - **Deuda.** Si no alcanza, se abre la fase de deuda: vender, hipotecar o negociar hasta cubrirla, o declararse en bancarrota.
 - **Bancarrota.** Contra un jugador: recibe todo lo que queda. Contra el banco: las propiedades se subastan. Gana el último en pie.
 

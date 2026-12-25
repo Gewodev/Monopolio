@@ -3,6 +3,7 @@ import { Anfitrion } from '../comun/Anfitrion.tsx'
 import { Creditos } from '../comun/Creditos.tsx'
 import { FICHAS, retrato } from '../comun/catalogo.ts'
 import { Logo } from '../comun/Logo.tsx'
+import { ultimaMesa } from '../comun/memoria.ts'
 import { LEMA } from '../comun/marca.ts'
 import './sala.css'
 
@@ -17,18 +18,26 @@ const PASOS = [
 export default function Inicio() {
   const [codigo, setCodigo] = useState('')
   const [abierto, setAbierto] = useState<'unirse' | 'como' | 'creditos' | null>(null)
-  const entrar = (e: Event) => {
-    e.preventDefault()
-    if (codigo.length === 4) location.assign(`/jugar?s=${codigo}`)
-  }
+  const [anterior] = useState(ultimaMesa)
+  // En un celular casi siempre se viene a jugar, no a poner el tablero.
+  const [celular] = useState(() => matchMedia('(pointer: coarse) and (max-width: 560px), (pointer: coarse) and (max-height: 480px)').matches)
+  const ir = (c: string) => { if (c.length === 4) location.assign(`/jugar?s=${c}`) }
+  const poner = (v: string) => { const c = v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4); setCodigo(c); ir(c) }
+  const entrar = (e: Event) => { e.preventDefault(); ir(codigo) }
   return (
     <main class="inicio">
       <section class="portada">
         <h1><Logo /></h1>
         <p class="lema">{LEMA}. De 2 a 8 personas, una tablet de tablero y tu celular de billetera.</p>
         <div class="acciones">
-          <a class="boton sol grande" href="/tablero">Abrir el tablero</a>
-          <button class="boton" onClick={() => setAbierto('unirse')}>Tengo un código</button>
+          {anterior && <a class="boton sol grande" href={`/jugar?s=${anterior}`}>Volver a la mesa {anterior}</a>}
+          {celular ? <>
+            <button class={`boton${anterior ? '' : ' sol grande'}`} onClick={() => setAbierto('unirse')}>Entrar con un código</button>
+            <a class="boton" href="/tablero">Usar este celular de tablero</a>
+          </> : <>
+            <a class={`boton${anterior ? '' : ' sol grande'}`} href="/tablero">Abrir el tablero</a>
+            <button class="boton" onClick={() => setAbierto('unirse')}>Tengo un código</button>
+          </>}
           <div class="acciones-enlaces">
             <button class="enlace" onClick={() => setAbierto('como')}>Cómo se juega</button>
             <button class="enlace" onClick={() => setAbierto('creditos')}>Créditos</button>
@@ -45,7 +54,7 @@ export default function Inicio() {
                 <h2>Código de la mesa</h2>
                 <p>Son las cuatro letras o números que se ven en el tablero, debajo del QR.</p>
                 <input class="codigo-entrada" value={codigo} autofocus maxLength={4} autocomplete="off" autocapitalize="characters" spellcheck={false} aria-label="Código de cuatro letras"
-                  onInput={e => setCodigo(e.currentTarget.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} />
+                  onInput={e => poner(e.currentTarget.value)} />
                 <button class="boton rojo" disabled={codigo.length !== 4}>Entrar</button>
               </form>
             ) : abierto === 'creditos' ? <Creditos /> : (

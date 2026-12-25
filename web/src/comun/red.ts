@@ -1,6 +1,7 @@
 import { signal } from '@preact/signals'
 import type { Accion, Evento, Opcion, Vista } from '@soles/motor'
 import type { AlCelular, DelCelular, EstadoConexion, Gesto, InfoSala, MesaCelular, Perfil } from './contrato.ts'
+import { olvidarMesa, recordarMesa } from './memoria.ts'
 import { alCambiarDeRed, crearPulso } from './pulso.ts'
 
 /** Transporte mínimo, igual que en el tablero. Los eventos llegan después de que `abrir` devuelve el socket. */
@@ -176,6 +177,8 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
     switch (m.t) {
       case 'sala':
         info.value = m.info
+        // Al reconectar en plena partida, el tablero saluda antes de reconocer la clave: lo que se veía sigue en pantalla.
+        if (sesion && vista.value && m.info.etapa !== 'sala') return
         vista.value = null
         opciones.value = []
         esperando.value = []
@@ -431,8 +434,8 @@ function almacenDeSala(sala: string): Almacen {
   const clave = `soles.sala.${sala}`
   return {
     leer: () => { try { return localStorage.getItem(clave) } catch { return null } },
-    escribir: t => { localStorage.setItem(clave, t) },
-    borrar: () => { localStorage.removeItem(clave) },
+    escribir: t => { recordarMesa(sala); localStorage.setItem(clave, t) },
+    borrar: () => { olvidarMesa(sala); localStorage.removeItem(clave) },
   }
 }
 

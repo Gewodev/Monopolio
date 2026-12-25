@@ -176,6 +176,17 @@ describe('conexión del celular', () => {
     }
   })
 
+  it('al reconectar en plena partida no parpadea la sala de espera; una partida nueva sí vuelve a la sala', () => {
+    const c = celular({}, almacenFalso(JSON.stringify({ clave: CLAVE, pin: '1234', yo: 'a1' })))
+    conectado(c)
+    c.enlace().entrega({ t: 'estado', vista: { partida: 'P1', version: 8 } as never, opciones: [], esperando: [], quedan: null, eventos: [] })
+    const sala = (etapa: string): void => c.enlace().entrega({ t: 'sala', info: { sala: 'ABCD', partida: null, etapa, asientos: [], config: {}, pausada: false } as never })
+    sala('jugando')
+    expect(c.mesa.vista.value).not.toBeNull()
+    sala('sala')
+    expect(c.mesa.vista.value).toBeNull()
+  })
+
   it('cerrar corta la conexión y ya no reconecta', () => {
     const c = celular()
     conectado(c)
