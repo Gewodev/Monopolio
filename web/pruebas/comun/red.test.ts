@@ -288,6 +288,19 @@ describe('entrar y perfil', () => {
     const r = await p
     expect(r.ok).toBe(false)
   })
+
+  it('un aviso de la mesa no da por bueno un cambio de perfil que el tablero rechaza', async () => {
+    const c = celular({}, almacenFalso(JSON.stringify({ clave: CLAVE, pin: '1234', yo: 'a1' })))
+    conectado(c)
+    const mesa = (nombre: string) => ({ t: 'mesa', info: { sala: 'ABCD', partida: 'P1', etapa: 'jugando', asientos: [{ ...PERFIL, id: 'a1', nombre, conectado: true }], config: {}, pausada: false } }) as never
+    const mal = c.mesa.perfil({ nombre: 'Beto' })
+    c.enlace().entrega(mesa('Ana'))
+    c.enlace().entrega({ t: 'noEntra', motivo: 'Ese nombre ya lo usa alguien en la mesa.', campo: 'nombre' })
+    expect((await mal).ok).toBe(false)
+    const bien = c.mesa.perfil({ nombre: '  Ana  María ' })
+    c.enlace().entrega(mesa('Ana María'))
+    expect(await bien).toEqual({ ok: true })
+  })
 })
 
 describe('jugadas', () => {

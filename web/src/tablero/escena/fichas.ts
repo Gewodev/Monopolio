@@ -1,6 +1,6 @@
 import { Group, LatheGeometry, Mesh, MeshStandardMaterial, Vector2, Vector3 } from 'three'
 import type { Acabado } from '../../comun/contrato.ts'
-import { cargarModelo, vestirFicha } from '../../comun/modelos.ts'
+import { cargarModelo, liberarClonados, vestirFicha } from '../../comun/modelos.ts'
 import { enCasilla, mira } from './mundo.ts'
 
 /** Una sola ficha llena el ancho de la casilla (la base del modelo mide 0.8 de diámetro y el cuerpo, 1 de alto). */
@@ -22,6 +22,7 @@ export class Ficha {
 
   /** Solo la figura proyecta sombra: las piezas pequeñas (aros, base) no, para no duplicar dibujos. */
   ponerVisual(obj: Group): void {
+    liberarClonados(this.cuerpo)
     this.cuerpo.clear()
     this.cuerpo.add(obj)
     obj.traverse(o => {
@@ -101,6 +102,7 @@ export class Fichas {
   quitar(id: string): void {
     const f = this.mapa.get(id)
     if (!f) return
+    liberarClonados(f.cuerpo)
     this.padre.remove(f.pivote)
     this.mapa.delete(id)
   }

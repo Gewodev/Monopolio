@@ -283,6 +283,7 @@ describe('partida', () => {
   it('otraPartida vuelve a la sala con la misma gente', async () => {
     const b = await partidaCon(2)
     b.mesa.otraPartida()
+    expect(b.mesa.mostrado.value).toBeNull()
     expect(b.mesa.info.value.etapa).toBe('sala')
     expect(b.mesa.info.value.asientos).toHaveLength(2)
   })

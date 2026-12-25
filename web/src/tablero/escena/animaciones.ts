@@ -681,7 +681,6 @@ export async function animarEventos(m: Mundo, eventos: Evento[], despues: Estado
   ponerEstado(m, despues, asientos)
 }
 
-let ultimoLider: string | null = null
 /** Los dados que se acaban de ver: siguen en pantalla mientras avanza la ficha. */
 let sumaVista: { dados: [number, number]; doble: boolean } | null = null
 /** Eventos ya mostrados dentro de otro anterior. */
@@ -874,7 +873,7 @@ async function manejar(m: Mundo, ev: Evento, asientos: Asiento[], despues: Estad
     }
     case 'construccion': return construccion(m, ev.casilla, ev.nivel, ev.antes)
     case 'subastaAbre': {
-      ultimoLider = null
+      m.lider = null
       const casilla = ev.objeto.clase === 'propiedad' ? ev.objeto.casilla : null
       m.anillo.visible = false
       m.dados.forEach(d => (d.visible = false))
@@ -901,8 +900,8 @@ async function manejar(m: Mundo, ev: Evento, asientos: Asiento[], despues: Estad
       tomaRemate(m)
       const f = cima(despues)
       const orden = f.tipo === 'subasta' ? postores(despues, f) : [ev.jugador]
-      await embestir(m, ev.jugador, ultimoLider, orden, ev.monto, asientos)
-      ultimoLider = ev.jugador
+      await embestir(m, ev.jugador, m.lider, orden, ev.monto, asientos)
+      m.lider = ev.jugador
       return
     }
     case 'seRetira': {
@@ -935,7 +934,7 @@ async function manejar(m: Mundo, ev: Evento, asientos: Asiento[], despues: Estad
       // Cada quien vuelve a su casilla
       await Promise.all([...m.fichas.mapa].filter(([, f]) => f.visible && f.pivote.position.distanceTo(enCasilla(f.casilla, 0, 0)) > 1.2).map(([id, f], i) => m.tiempo.espera(i * 60).then(() => saltarA(m, id, f.casilla, 560, 1.3))))
       m.tarima.visible = false
-      ultimoLider = null
+      m.lider = null
       if (!siguen.some(x => x.tipo === 'propiedad')) await exponer(m, null)
       return
     }

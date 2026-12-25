@@ -45,6 +45,7 @@ export function ponerEstado(m: Mundo, e: Estado, asientos: Asiento[]): void {
     ficha.cuerpo.scale.setScalar(escalaRemate(enRemate.length))
   })
   m.tarima.visible = f.tipo === 'subasta'
+  m.lider = f.tipo === 'subasta' ? f.lider : null
 
   // Comisaría: la reja está donde hay alguien detenido
   m.rejas.visible = e.jugadores.some(j => j.activo && j.comisaria !== null)

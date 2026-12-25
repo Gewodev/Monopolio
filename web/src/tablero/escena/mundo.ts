@@ -276,6 +276,8 @@ export interface Mundo {
   podio: Podio
   /** Tarima del remate: ahí se para quien va ganando. */
   tarima: Group
+  /** Quien está en la tarima. Vive aquí para que un tablero recargado a mitad del remate lo sepa. */
+  lider: string | null
   fichas: Fichas
   toma: Toma
   /** Carta que se queda a la vista mientras alguien decide (compra o remate). */
@@ -646,6 +648,7 @@ export async function construirMundo(renderer: WebGLRenderer, tiempo: Tiempo, so
     sobre,
     podio,
     tarima,
+    lider: null,
     fichas: new Fichas(raiz),
     toma: { punto: new Vector3(), zoom: 1, theta: null, phi: 0, dx: 0, dy: 0, rapidez: 260, luz: 1, orbita: 0, sigue: null, niebla: 0, corte: false },
     sirena: 0,
