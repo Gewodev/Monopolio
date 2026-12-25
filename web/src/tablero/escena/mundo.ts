@@ -14,6 +14,7 @@ import { ESCALA_DADO, type Lanzamiento } from './dados.ts'
 import { Fichas } from './fichas.ts'
 import type { Sonido } from './sonido.ts'
 import type { Tiempo } from './tiempo.ts'
+import { Faro } from './faro.ts'
 import { cargarFuentes, Texturas, texturaNumero } from './recursos.ts'
 
 /** Radio del anillo de casillas (centro de las de lado y de las esquinas). */
@@ -247,7 +248,9 @@ export interface Mundo {
   tinte(casilla: number, base: number): void
   resaltarCasillas(lista: number[], amplitud: number): void
   /** Resalte propio por casilla: la estela que deja una ficha al avanzar. */
-  estela(marcas: Map<number, number>): void
+  estela(marcas: Map<number, number>, tono?: Color): void
+  /** Luz sobre la casilla donde va a caer la ficha. */
+  faro: Faro
   /** Levanta y gira una casilla sobre sí misma; la original queda oculta durante el giro. */
   volteo(casilla: number, dur: number, paso: (k: number, casilla: Mesh<BufferGeometry, MeshStandardMaterial>) => void): Promise<void>
   mazos: Record<NombreMazo, Group>
@@ -298,8 +301,6 @@ export interface Mundo {
   lanzamiento: (jugador: string) => Lanzamiento
   /** Lado de la pantalla donde está la placa del jugador: -1 izquierda, 1 derecha. */
   lado: (jugador: string) => -1 | 0 | 1
-  /** Número de casillas que faltan, para llevarlo sobre la ficha. */
-  contador(n: number): { objeto: Sprite; soltar: () => void }
   /** Si la pantalla es más alta que ancha. */
   parada: () => boolean
   /** Pantalla de tablet 4:3 acostada: la carta va arriba y la casilla abajo. */
@@ -441,12 +442,13 @@ export async function construirMundo(renderer: WebGLRenderer, tiempo: Tiempo, so
   const original = new Float32Array(posicion.array)
   const tintes: number[] = casillas.map(() => 1)
   const resalte = new Map<number, number>()
+  const CALIDO = new Color(1.1, 0.95, 0.45), brillo = CALIDO.clone()
   function escribirColores(): void {
     const col = placas.geometry.attributes.color!
     for (const [id, t] of tramo) {
       const b = tintes[id] ?? 1
       const r = resalte.get(id) ?? 0
-      for (let v = t.ini; v < t.ini + t.n; v++) col.setXYZ(v, b * (1 + r * 1.1), b * (1 + r * 0.95), b * (1 + r * 0.45))
+      for (let v = t.ini; v < t.ini + t.n; v++) col.setXYZ(v, b * (1 + r * brillo.r), b * (1 + r * brillo.g), b * (1 + r * brillo.b))
     }
     col.needsUpdate = true
   }
@@ -455,6 +457,9 @@ export async function construirMundo(renderer: WebGLRenderer, tiempo: Tiempo, so
     for (let v = t.ini; v < t.ini + t.n; v++) posicion.setXYZ(v, original[v * 3]!, oculta ? -60 : original[v * 3 + 1]!, original[v * 3 + 2]!)
     posicion.needsUpdate = true
   }
+
+  const faro = new Faro([placaLado, placaEsquina].map(g => { g.computeBoundingBox(); const c = g.boundingBox!; return [c.max.x - c.min.x, c.max.z - c.min.z] }))
+  raiz.add(faro.raiz)
 
   // Mazos: pilas de cartas horizontales, algo desordenadas, en sus recuadros del mapa
   const mazos = {} as Record<NombreMazo, Group>
@@ -590,7 +595,6 @@ export async function construirMundo(renderer: WebGLRenderer, tiempo: Tiempo, so
   tarima.visible = false
   raiz.add(tarima)
 
-  const numeros = new Map<number, Sprite>()
   const mtx = new Matrix4()
   const q = new Quaternion()
   const mundo: Mundo = {
@@ -604,11 +608,14 @@ export async function construirMundo(renderer: WebGLRenderer, tiempo: Tiempo, so
     },
     resaltarCasillas(lista, amplitud) {
       resalte.clear()
+      brillo.copy(CALIDO)
       for (const c of lista) resalte.set(c, amplitud)
       escribirColores()
     },
-    estela(marcas) {
+    estela(marcas, tono) {
       resalte.clear()
+      if (tono) brillo.setRGB(tono.r * 2.1 - 0.7, tono.g * 2.1 - 0.7, tono.b * 2.1 - 0.7)
+      else brillo.copy(CALIDO)
       for (const [c, v] of marcas) resalte.set(c, v)
       escribirColores()
     },
@@ -629,6 +636,7 @@ export async function construirMundo(renderer: WebGLRenderer, tiempo: Tiempo, so
       mat.dispose()
       ocultarCasilla(casilla, false)
     },
+    faro,
     mazos,
     marcas,
     marcasEstado: new Map(),
@@ -659,12 +667,6 @@ export async function construirMundo(renderer: WebGLRenderer, tiempo: Tiempo, so
     pagado: () => undefined,
     relatar: () => undefined,
     lado: () => 0,
-    contador(n) {
-      const s = numeros.get(n) ?? etiquetaSprite(texturaNumero(String(n), '#ffffff', tex), 0.62, 0.5)
-      numeros.set(n, s)
-      raiz.add(s)
-      return { objeto: s, soltar: () => { raiz.remove(s) } }
-    },
     lanzamiento: () => ({ lado: 0, fuerza: 0.5, angulo: 0 }),
     presentar: () => ({ p: new Vector3(0, 3, 0), q: new Quaternion(), s: 3 }),
     parada: () => false,

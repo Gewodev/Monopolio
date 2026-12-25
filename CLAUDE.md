@@ -59,6 +59,7 @@ Hitos 1 a 6 hechos, con el rediseño de diciembre de 2026: tablero con mapa y 29
 - Palabras iguales en las dos pantallas: «Subasta», «Salir libre», «Plaza de Armas». Nada de remate, salvoconducto ni Salida en lo que lee el jugador.
 - Una imagen o pieza que no carga se reemplaza sola (`primeraQueCargue`); solo `tablero.glb` es indispensable y, si falta, el tablero lo dice.
 - El dueño de cada terreno se pinta en `escena/duenos.ts` (color y ficha en la banda de solares). `mira(casilla)` dice desde dónde se lee cada casilla: la fila del fondo va derecha; no usar `ubicar().theta` para orientar textos, cartas ni cámara.
+- Destino de los dados: `destinoDe` (`escena/anuncios.ts`) dice si la casilla favorece (verde), está libre (amarillo) o cuesta (rojo); `escena/faro.ts` la ilumina. El QR de la esquina (`Entrada.tsx`) lleva solo la dirección de la sala, nunca PIN ni claves.
 - Las franjas de jugadores leen `mesa.mostrado` (hasta donde llegó la animación), no `mesa.estado`.
 - En el celular, lo que cubre toda la pantalla usa `.velo-cel` y `createPortal`: `.contenido` recorta lo que tiene dentro.
 Falta: el hito 7 (app Android sin laptop) y probar con aparatos reales: iPhone sin internet, rendimiento en la tablet y sonido.

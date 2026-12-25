@@ -7,6 +7,7 @@ import type { Escena } from './escena/index.ts'
 import { Icono } from '../comun/Icono.tsx'
 import { sonar } from '../comun/sonido.ts'
 import { Avisos } from './Avisos.tsx'
+import { Entrada } from './Entrada.tsx'
 import { Final } from './Final.tsx'
 import { aplicarGusto, gusto, Menu } from './Menu.tsx'
 import { Placas } from './Placas.tsx'
@@ -119,6 +120,7 @@ export default function Tablero() {
           <Placas mesa={alDia} estado={estado} />
           <Avisos mesa={m} estado={estado} />
           {escena && <Relato escena={escena} asientos={asientos} activo={m.animando.value} />}
+          {etapa === 'jugando' && <Entrada mesa={m} />}
           <button class="boton-menu" onClick={() => setMenu(true)} aria-label="Abrir el menú de la mesa">
             <Icono nombre="ajustes" tam={28} />
           </button>

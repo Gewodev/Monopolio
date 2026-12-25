@@ -5,15 +5,16 @@ const TINTA = '#161320'
 
 /**
  * Código QR limpio: módulos de punta redonda, ojos de esquina suaves y el rombo del logo al centro.
+ * `sencillo` es para tamaños chicos: sin rombo y con módulos más grandes.
  * Usa corrección alta (30 %), margen claro completo y contraste máximo para que cualquier cámara lo lea al vuelo.
  */
-export function Qr({ texto, titulo }: { texto: string; titulo: string }) {
-  const qr = qrcode(0, 'H')
+export function Qr({ texto, titulo, sencillo = false }: { texto: string; titulo: string; sencillo?: boolean }) {
+  const qr = qrcode(0, sencillo ? 'L' : 'H')
   qr.addData(texto)
   qr.make()
   const n = qr.getModuleCount()
   const m = n / 2
-  const hueco = Math.max(3.4, n * 0.112)
+  const hueco = sencillo ? 0 : Math.max(3.4, n * 0.112)
   const enOjo = (f: number, c: number) => (f < 7 && c < 7) || (f < 7 && c >= n - 7) || (f >= n - 7 && c < 7)
   const lleno = (f: number, c: number) => f >= 0 && c >= 0 && f < n && c < n && !enOjo(f, c) && Math.max(Math.abs(f + 0.5 - m), Math.abs(c + 0.5 - m)) > hueco && qr.isDark(f, c)
   let d = ''
@@ -36,7 +37,7 @@ export function Qr({ texto, titulo }: { texto: string; titulo: string }) {
       <rect x="-4" y="-4" width={n + 8} height={n + 8} rx="3" fill="#fff" />
       <path d={d} fill={TINTA} />
       {ojo(0, 0)}{ojo(n - 7, 0)}{ojo(0, n - 7)}
-      <g transform={`translate(${m - lado / 2} ${m - lado / 2}) scale(${lado / 100})`}><path d="M50 0L100 50 50 100 0 50z" fill="#ffd21f" /><path d="M50 24L76 50 50 76 24 50z" fill={TINTA} /><path d="M50 38L62 50 50 62 38 50z" fill="#d81464" /></g>
+      {!sencillo && <g transform={`translate(${m - lado / 2} ${m - lado / 2}) scale(${lado / 100})`}><path d="M50 0L100 50 50 100 0 50z" fill="#ffd21f" /><path d="M50 24L76 50 50 76 24 50z" fill={TINTA} /><path d="M50 38L62 50 50 62 38 50z" fill="#d81464" /></g>}
     </svg>
   )
 }

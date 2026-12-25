@@ -46,3 +46,8 @@
 @media (orientation: landscape) { .trato-aparte { top: max(20px, env(safe-area-inset-top)); left: var(--seguro); translate: none; flex-wrap: wrap; gap: 6px 10px; max-width: 17.6vw; padding: 9px 12px; } }
 @media (orientation: landscape) and (max-aspect-ratio: 3/2) { .trato-aparte { top: 50%; max-width: 10.5rem; } }
 @media (orientation: landscape) and (max-height: 520px) { .trato-aparte { top: 8px; padding: 5px 8px; } .trato-aparte .disco { --disco: 28px; } .trato-aparte p { display: none; } }
+/* El código para volver a entrar comparte la esquina: con un cambio abierto sube o se achica; al tocarlo sigue mostrando el QR */
+@media (max-aspect-ratio: 3/2) { .mesa:has(.trueque) .entrada { top: max(14px, env(safe-area-inset-top)); bottom: auto; } }
+@media (orientation: landscape) and (max-aspect-ratio: 3/2) { .mesa:has(.trueque) .entrada { padding: 8px 14px; } .mesa:has(.trueque) .entrada .qr { display: none; } }
+@media (orientation: portrait) { .mesa:has(.trato-aparte) .entrada { padding: 8px 14px; } .mesa:has(.trato-aparte) .entrada .qr { display: none; } .mesa:has(.trato-aparte) .entrada span { display: flex; align-items: baseline; gap: 8px; } }
+@media (orientation: portrait) and (min-width: 700px) { .trato-aparte { top: max(14px, env(safe-area-inset-top)); left: auto; right: 80px; translate: none; padding-block: 4px; } }

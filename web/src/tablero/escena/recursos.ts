@@ -121,7 +121,7 @@ export function texturaEtiqueta(texto: string, fondo: string, letra: string, tex
   return tex.de(l)
 }
 
-/** Número grande con contorno: los pasos que faltan y la suma de los dados. */
+/** Número grande con contorno: los puestos del podio. */
 export function texturaNumero(texto: string, color: string, tex: Texturas): CanvasTexture {
   const l = lienzo(320, 256)
   const g = l.g

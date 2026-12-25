@@ -54,11 +54,17 @@
 .rotulo-turno p { display: grid; } .rotulo-turno small { font-size: clamp(1.05rem, 1.7vw, 1.7rem); font-weight: 700; color: var(--claro-2); }
 .rotulo-turno b { font: 900 clamp(2.4rem, 6vw, 5.6rem)/1 var(--titulo); font-stretch: 112%; letter-spacing: -0.03em; text-shadow: 0 4px 24px rgb(0 0 0 / 0.6); }
 @keyframes entra-rotulo { from { transform: translateX(-60px); opacity: 0; } }
-.rotulo-suma { left: 50%; bottom: 13dvh; translate: -50% 0; display: grid; justify-items: center; gap: 6px; }
-.rotulo-suma > b { font: 900 clamp(6rem, 27dvh, 17rem)/0.82 var(--titulo); font-stretch: 112%; letter-spacing: -0.05em; text-shadow: 0 10px 50px rgb(0 0 0 / 0.65); animation: golpe 340ms var(--rebote); }
-.rotulo-suma p { display: flex; align-items: center; gap: 10px; margin-top: 12px; } .rotulo-suma.doble > b { color: var(--dinero); }
-.rotulo-suma span { margin-left: 6px; font: 900 clamp(1.4rem, 2.6vw, 2.6rem)/1 var(--titulo); color: var(--dinero); animation: golpe 320ms 260ms var(--rebote) backwards; }
-.dado { width: clamp(30px, 6dvh, 3.6rem); } .dado rect { fill: var(--papel); } .dado circle { fill: var(--accion); }
+.rotulo-suma { left: 50%; bottom: 5dvh; translate: -50% 0; display: flex; align-items: stretch; width: max-content; max-width: 94vw; border-radius: var(--r-l); overflow: hidden; background: var(--papel); color: var(--tinta); box-shadow: 0 24px 50px -16px rgb(0 0 0 / 0.85); transform-origin: 50% 100%; transition: transform 420ms var(--salir); animation: golpe 320ms var(--salir); }
+.rotulo-suma.en-camino { transform: scale(0.84); }
+.suma-dados { display: flex; align-items: center; gap: clamp(8px, 0.8vw, 14px); padding: clamp(10px, 1.6dvh, 20px) clamp(16px, 1.7vw, 30px); }
+.suma-dados b { min-width: 1.1em; text-align: center; font: 900 clamp(3rem, 10.5dvh, 7rem)/0.95 var(--titulo); font-stretch: 108%; letter-spacing: -0.04em; }
+.suma-dados span { font: 900 clamp(1.1rem, 1.9vw, 2rem)/1 var(--titulo); color: var(--accion); animation: golpe 320ms 260ms var(--rebote) backwards; }
+/* Dónde cae y cómo le va: verde le favorece, amarillo se puede comprar, rojo le cuesta */
+.suma-destino { --s: var(--info); display: grid; align-content: center; min-width: 0; padding: 10px clamp(18px, 2vw, 36px); background: var(--s); color: var(--tinta); animation: abre-destino 380ms 180ms var(--salir) backwards; }
+.suma-destino.bien { --s: var(--bien); } .suma-destino.libre { --s: var(--dinero); } .suma-destino.mal { --s: var(--mal); }
+.suma-destino strong { padding: 0; background: none; color: inherit; font: 900 clamp(1.35rem, 2.7vw, 2.9rem)/1.1 var(--titulo); font-stretch: 108%; } .suma-destino span { font-size: clamp(1.05rem, 1.65vw, 1.75rem); font-weight: 750; line-height: 1.3; }
+@keyframes abre-destino { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+.dado { flex: none; width: clamp(30px, 6dvh, 3.6rem); } .dado rect { fill: var(--accion); } .dado circle { fill: #fff; }
 @keyframes golpe { from { transform: scale(1.7); opacity: 0; } }
 .rotulo-cobro { right: var(--seguro); top: 50%; translate: 0 -50%; width: min(27vw, 30rem); padding: clamp(18px, 2vw, 2rem); border-radius: var(--r-l); background: var(--c); color: var(--t); box-shadow: 0 30px 60px -20px rgb(0 0 0 / 0.8); animation: entra-final 420ms var(--salir); }
 .cobro-lugar { font: 800 clamp(1.3rem, 2.3vw, 2.4rem)/1.1 var(--titulo); font-stretch: 108%; text-wrap: balance; } .cobro-detalle { margin-top: 4px; font-size: clamp(1rem, 1.4vw, 1.4rem); font-weight: 700; }
@@ -88,6 +94,12 @@
 .aviso.subasta .cuenta { position: absolute; top: clamp(14px, 1.5vw, 1.5rem); right: clamp(14px, 1.5vw, 1.5rem); }
 
 .reloj-mesa { position: absolute; z-index: 3; top: max(14px, env(safe-area-inset-top)); left: 50%; translate: -50% 0; padding: 6px 18px; border-radius: 99px; background: var(--noche-2); color: var(--dinero); font-weight: 800; font-size: 1.15rem; }
+/* Para volver a entrar sin detener la partida: código y QR en la esquina; al tocarlo se agranda */
+.entrada { position: absolute; z-index: 3; left: max(14px, env(safe-area-inset-left)); bottom: max(14px, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 10px; padding: 6px 14px 6px 6px; border: 0; border-radius: var(--r-s); background: var(--noche-2); color: var(--claro); text-align: left; transition: transform var(--rapido) var(--salir), background-color 260ms, color 260ms; }
+.entrada:active { transform: scale(0.96); } .entrada .qr { display: block; width: clamp(76px, 10.5dvh, 8.5rem); height: auto; border-radius: 6px; }
+.entrada small { display: block; font-size: clamp(0.82rem, 0.95vw, 1.15rem); font-weight: 650; line-height: 1.25; color: var(--claro-2); } .entrada b { font: 900 clamp(1.2rem, 1.7vw, 2.1rem)/1.15 var(--titulo); letter-spacing: 0.05em; color: var(--dinero); }
+.entrada.falta { background: var(--dinero); color: var(--tinta); } .entrada.falta small, .entrada.falta b { color: inherit; }
+.papel.volver { width: min(92vw, 27rem); text-align: center; justify-items: center; } .volver .qr { width: min(100%, 48dvh); height: auto; margin-inline: auto; display: block; } .volver > b { font: 900 clamp(2.6rem, 9dvh, 4.6rem)/1 var(--titulo); letter-spacing: 0.05em; }
 .boton-menu { position: absolute; z-index: 4; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); display: grid; place-items: center; width: 52px; height: 52px; border: 0; border-radius: var(--r-m); background: var(--noche-2); color: var(--claro); transition: transform var(--rapido) var(--salir); }
 .boton-menu:active { transform: scale(0.94); }
 .ausente { position: absolute; z-index: 6; top: 50%; left: 50%; translate: -50% -50%; width: min(500px, 88vw); padding: var(--e6); border-radius: var(--r-l); background: var(--papel); color: var(--tinta); text-align: center; font-size: 1.2rem; font-weight: 600; box-shadow: 0 26px 60px rgb(0 0 0 / 0.65); }
@@ -130,11 +142,15 @@
   .placa, .placa.breve { height: var(--alta); } .placa.turno { transform: scale(1.02); }
   .mesa.cerca .placas.izq, .mesa.cerca .placas.der { transform: translateY(260%); }
   .aviso, .relato { bottom: calc(clamp(84px, 9.4dvh, 8rem) * 2 + 56px); } .mesa.cerca .aviso, .mesa.cerca .relato { bottom: max(24px, env(safe-area-inset-bottom)); }
-  .rotulo-turno { bottom: 30dvh; } .rotulo-suma { bottom: auto; top: 9dvh; } .rotulo-suma > b { font-size: clamp(6rem, 18dvh, 15rem); }
+  .rotulo-turno { bottom: 30dvh; } .rotulo-suma { bottom: calc(clamp(84px, 9.4dvh, 8rem) * 2 + 48px); } .entrada { top: max(14px, env(safe-area-inset-top)); bottom: auto; } .suma-dados b { font-size: clamp(2.6rem, 6.5dvh, 6rem); } .suma-destino strong { font-size: clamp(1.25rem, 3.6vw, 2.6rem); }
   .rotulo-cobro { right: 50%; translate: 50% 0; top: auto; bottom: 5dvh; width: min(84vw, 34rem); } .rotulo-cobro > b { font-size: clamp(3rem, 12vw, 6rem); }
   .aviso.subasta { left: 50%; right: auto; top: auto; bottom: max(24px, env(safe-area-inset-bottom)); translate: -50% 0; width: min(92vw, 40rem); font-size: clamp(1.1rem, 2.6vw, 1.7rem); animation-name: sube-aviso; } .remate ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } .remate output { font-size: clamp(2.6rem, 9vw, 5rem); }
   .final { right: 50%; translate: 50% 0; top: auto; bottom: 20px; width: min(40rem, calc(100vw - 32px)); max-height: 58dvh; }
 }
+/* Cuatro marcadores por lado: el QR cabe justo debajo */
+@media (orientation: landscape) and (min-height: 521px) { .mesa:has(.placas.n4) .entrada .qr { width: 8.2dvh; } }
+/* Tablet vertical: el tablero llega casi al borde de arriba; el QR sale solo si falta alguien */
+@media (orientation: portrait) and (min-aspect-ratio: 13/20) { .entrada:not(.falta) { padding: 8px 14px; } .entrada:not(.falta) .qr { display: none; } .entrada:not(.falta) span { display: flex; align-items: baseline; gap: 8px; } }
 /* Vertical y angosto, o mesa llena en vertical: la ficha va arriba y los datos debajo */
 @media (orientation: portrait) and (max-width: 860px) {
   .placas { gap: 8px; } .placas.n4 .placa { grid-template: 'f' 42% 'd' 1fr / 1fr; } .placas.n4 .placa-bienes, .placas.n4 .placa-frase { display: none; }
@@ -157,6 +173,7 @@
   .placa, .placa.breve { height: 86px; } .placa-bienes { display: none; } .placa { grid-template: 'f d' 1fr / 28% minmax(0, 1fr); } .placas .placa.turno { transform: none; }
   .rotulo-cobro { right: auto; left: var(--seguro); top: auto; bottom: 11dvh; translate: none; width: 35vw; padding: 16px 20px; }
   .mesa.cerca .placas.izq { transform: translateY(-140%); } .mesa.cerca .placas.der { transform: translateY(140%); }
+  .rotulo-suma { bottom: 112px; } .entrada { bottom: 112px; flex-direction: column; align-items: flex-start; gap: 5px; padding: 6px 8px; max-width: 8.6rem; }
   .aviso, .relato { bottom: 116px; } .mesa.cerca .aviso:not(.subasta), .mesa.cerca .relato { bottom: 24px; } .aviso.subasta { bottom: auto; }
 }
 /* Celular echado haciendo de tablero */
@@ -164,5 +181,6 @@
   .placas { width: 158px; gap: 8px; } .placa, .placa.breve { height: min(70px, calc(80dvh / var(--n, 4))); grid-template: 'f d' 1fr / 28% minmax(0, 1fr); } .placa-saldo { font-size: 1.12rem; } .placa-nombre { font-size: 0.82rem; } .placa-bienes, .placa-frase { display: none; } .placa-datos { padding: 2px 6px 2px 9px; }
   .aviso { padding: 7px 16px 7px 10px; font-size: 0.95rem; } .aviso .disco { --disco: 36px; } .aviso-chuto { display: none; }
   .aviso.subasta { padding: 12px 14px; } .remate output { font-size: 2.3rem; } .remate ul { margin-top: 6px; gap: 0; } .remate li { padding-block: 1px; }
+  .entrada { padding: 5px 10px; left: var(--seguro); bottom: 8px; } .entrada .qr { display: none; } .entrada span { display: flex; align-items: baseline; gap: 6px; } .entrada small { font-size: 0.72rem; } .entrada b { font-size: 0.95rem; }
   .boton-menu { width: 44px; height: 44px; } .final { gap: 8px; } .final header { grid-template-columns: 64px 1fr; } .final li { padding-block: 2px; font-size: 0.95rem; } .final li .retrato { width: 32px; }
 }
