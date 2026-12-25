@@ -6,7 +6,7 @@ import {
 } from '@soles/motor'
 import { z } from 'zod'
 import { ACABADOS, COLORES, FICHAS } from '../comun/catalogo.ts'
-import type { AlCelular, Animador, Asiento, EstadoConexion, InfoSala, MesaTablero, Perfil } from '../comun/contrato.ts'
+import type { AlCelular, Animador, Asiento, EstadoConexion, Gesto, InfoSala, MesaTablero, Perfil } from '../comun/contrato.ts'
 import { leerDelCelular, revisarNombre } from './logica/mensajes.ts'
 
 /** Transporte mínimo: lo justo para probar sin navegador. */
@@ -461,7 +461,7 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
   }
 
   /** Una jugada: la valida el motor (con su identificador y versión) y responde a ese mismo id. */
-  function jugadaDe(conn: string, s: Omit<Solicitud, 'jugador'>): void {
+  function jugadaDe(conn: string, s: Omit<Solicitud, 'jugador'>, gesto?: Gesto): void {
     const responder = (ok: boolean, error?: string): void => {
       aCelular(conn, error === undefined ? { t: 'respuesta', id: s.id, ok } : { t: 'respuesta', id: s.id, ok, error })
     }
@@ -472,6 +472,7 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
     const r = recibir(e, { ...s, jugador: seat }, azar)
     if (!r.ok) return responder(false, r.error)
     if ('repetida' in r && r.repetida) return responder(true)
+    if (gesto && s.accion.tipo === 'tirar') seguro(() => animador.gesto?.(seat, gesto))
     alCambiar(r.estado, r.eventos)
     responder(true)
   }
@@ -523,7 +524,7 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
       case 'perfil': return perfil(conn, m)
       case 'retomar': return retomar(conn, m.asiento, m.pin)
       case 'salir': return salir(conn)
-      case 'jugada': return jugadaDe(conn, m.s)
+      case 'jugada': return jugadaDe(conn, m.s, m.gesto)
     }
   }
 

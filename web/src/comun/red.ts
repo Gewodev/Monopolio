@@ -1,6 +1,6 @@
 import { signal } from '@preact/signals'
 import type { Accion, Evento, Opcion, Vista } from '@soles/motor'
-import type { AlCelular, DelCelular, EstadoConexion, InfoSala, MesaCelular, Perfil } from './contrato.ts'
+import type { AlCelular, DelCelular, EstadoConexion, Gesto, InfoSala, MesaCelular, Perfil } from './contrato.ts'
 
 /** Transporte mínimo, igual que en el tablero. Los eventos llegan después de que `abrir` devuelve el socket. */
 export interface Socket { enviar(texto: string): void; cerrar(): void }
@@ -328,7 +328,7 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
       return esperarSala('retomar', { t: 'retomar', asiento, pin: codigoPin } satisfies DelCelular)
     },
 
-    jugar(a: Accion): Promise<{ ok: boolean; error?: string }> {
+    jugar(a: Accion, gesto?: Gesto): Promise<{ ok: boolean; error?: string }> {
       if (enJuego) return Promise.resolve({ ok: false, error: 'Ya hay una jugada en camino.' })
       const v = vista.value
       if (!v || !yo.value) return Promise.resolve({ ok: false, error: 'Todavía no estás en la partida.' })
@@ -336,7 +336,7 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
       return new Promise(resolver => {
         enJuego = {
           id,
-          mensaje: { t: 'jugada', s: { partida: v.partida, id, version: v.version, accion: a } } satisfies DelCelular,
+          mensaje: { t: 'jugada', s: { partida: v.partida, id, version: v.version, accion: a }, ...(gesto ? { gesto } : {}) } satisfies DelCelular,
           resolver,
           cancelar: () => undefined,
           reenvios: 0,

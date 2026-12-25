@@ -104,6 +104,22 @@ const jugar = (b: Banco, conn: string, id: string, accion: { tipo: string; [k: s
   dice(b, conn, { t: 'jugada', s: { partida: e.partida, id, version: e.version, accion } })
 }
 
+describe('gesto de los dados', () => {
+  it('llega al animador con quien lanzó, sin cambiar el resultado; fuera de rango se descarta', async () => {
+    const vistos: unknown[] = []
+    const animador: Animador = { poner: () => undefined, animar: async () => undefined, gesto: (j, g) => { vistos.push([j, g]) } }
+    const con = await partidaCon(2, { animador }), sin = await partidaCon(2)
+    const conn = turnoConn(con), quien = asientoDe(con, conn), e = estadoDe(con)
+    const s = { partida: e.partida, id: 'g1', version: e.version, accion: { tipo: 'tirar' } }
+    dice(con, conn, { t: 'jugada', s, gesto: { fuerza: 7, angulo: 0 } })
+    expect(estadoDe(con).version).toBe(e.version)
+    dice(con, conn, { t: 'jugada', s, gesto: { fuerza: 0.8, angulo: -12 } })
+    expect(vistos).toEqual([[quien, { fuerza: 0.8, angulo: -12 }]])
+    jugar(sin, turnoConn(sin), 'g1', { tipo: 'tirar' })
+    expect(estadoDe(con).dados).toEqual(estadoDe(sin).dados)
+  })
+})
+
 describe('sala', () => {
   it('abre la sala y arma un enlace por cada IP con el puerto', () => {
     const b = abrirMesa()
