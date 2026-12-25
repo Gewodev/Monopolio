@@ -219,8 +219,10 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
   const visto = (jugador?.efectivo ?? 0) - pasos.reduce((s, p) => s + (p.tipo === 'cobras' && p.id !== movido ? p.monto : 0), 0)
   const quien = esperando.find(id => id !== yo) ?? vista.jugadores[vista.turno]?.id ?? yo
   const miTurno = esperando.includes(yo)
-  const estado = f.tipo === 'fin' ? 'Partida terminada' : !jugador?.activo ? 'Fuera de la partida' : miTurno ? 'Es tu turno' : jugador.comisaria !== null ? 'En la Comisaría' : 'Esperas tu turno'
+  const estado = f.tipo === 'fin' ? 'Partida terminada' : !jugador?.activo ? 'Fuera de la partida' : miTurno ? (vista.jugadores[vista.turno]?.id === yo ? 'Es tu turno' : 'Te toca responder') : jugador.comisaria !== null ? 'En la Comisaría' : 'Esperas tu turno'
   const avisoVisto = paso || (escenaAbierta && aviso?.deFondo) ? null : aviso
+  // Quien quebró ya no tiene cartas ni con qué negociar
+  const fuera = !jugador?.activo && (pestana === 'cartas' || pestana === 'cambiar')
   const tapado = escenaAbierta || !!paso || !!carta || !!obra || tratando || capa !== null
 
   return (
@@ -228,9 +230,10 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
       <div class="panel" inert={tapado && (!ancho || !!paso)}>
         <Cabecera asiento={asiento} nombre={jugador?.nombre ?? ''} estado={estado} efectivo={visto} cuenta={cuenta} delta={paso ? null : delta} onAjustes={() => setCapa('ajustes')} onBilletera={() => setCapa('billetera')} />
         <div class={`contenido en-${pestana}`} role="region" aria-label={PESTANAS.find(p => p.id === pestana)?.texto}>
-          {pestana === 'cartas' && <Archivador vista={vista} opciones={opciones} yo={yo} asientos={info.asientos} nuevas={nuevas} abrir={abrir} construir={setObra}
+          {fuera && <div class="aparte"><Anfitrion pose="saluda" quien="pareja" /><h2>Quedaste fuera</h2><p>Entregaste tu dinero y tus cartas. {f.tipo === 'fin' ? 'La partida ya terminó.' : 'Mira cómo sigue la partida en Tablero y en Jugadores.'}</p></div>}
+          {!fuera && pestana === 'cartas' && <Archivador vista={vista} opciones={opciones} yo={yo} asientos={info.asientos} nuevas={nuevas} abrir={abrir} construir={setObra}
             pedir={(a, casilla) => { setBorrador({ ...BORRADOR, con: a, abierto: true, recibo: { dinero: 0, casillas: [casilla], salvoconductos: 0 } }); setPestana('cambiar') }} />}
-          {pestana === 'cambiar' && <Cambiar vista={vista} opciones={opciones} yo={yo} asientos={info.asientos} borrador={borrador} setBorrador={setBorrador} />}
+          {!fuera && pestana === 'cambiar' && <Cambiar vista={vista} opciones={opciones} yo={yo} asientos={info.asientos} borrador={borrador} setBorrador={setBorrador} />}
           {pestana === 'tablero' && <Mapa vista={vista} yo={yo} asientos={info.asientos} recientes={recientes} abrir={abrir} />}
           {pestana === 'jugadores' && <Gente vista={vista} yo={yo} asientos={info.asientos} esperando={esperando} opciones={opciones} abrir={abrir} cambiarCon={id => { setBorrador({ ...BORRADOR, con: id, abierto: true }); setPestana('cambiar') }} />}
         </div>

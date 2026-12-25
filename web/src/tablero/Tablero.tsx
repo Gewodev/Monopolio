@@ -48,7 +48,7 @@ export default function Tablero() {
         setEscena(hecha)
         const e = m.estado.value
         if (e) hecha.poner(e, m.info.value.asientos)
-      }).catch(() => { /* Sin WebGL el juego sigue: quedan los avisos y los celulares. */ })
+      }).catch(() => { if (viva) setFalla(true) /* El juego sigue: quedan los avisos y los celulares. */ })
     }, 350)
     return () => { viva = false; clearTimeout(t); hecha?.destruir() }
   }, [])
