@@ -23,7 +23,7 @@ import { Gente } from './Gente.tsx'
 import { Icono, type NombreIcono } from './iconos.tsx'
 import { Mapa } from './Mapa.tsx'
 import { pasosDe, VerPaso, type Paso } from './Paso.tsx'
-import { Disco, Reloj, tono } from './piezas.tsx'
+import { Disco, Reloj, tono, useEchado } from './piezas.tsx'
 import { claveEscena, contar, haciendo, nombreDe, opcion, turnosHasta, type Pestana } from './util.ts'
 import { Vuelos, type Vuelo } from './Vuelos.tsx'
 import './jugador.css'
@@ -128,7 +128,7 @@ function useAncho(): boolean {
 
 /** Todo lo que pasa en la partida: panel, pestañas y, encima, la pantalla de lo que toca decidir. */
 function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo: string; info: InfoSala }) {
-  const [pestana, setPestana] = useState<Pestana>('cartas')
+  const [elegida, setPestana] = useState<Pestana>('cartas')
   const [cerrada, setCerrada] = useState<string | null>(null)
   const [carta, setCarta] = useState<{ id: number; entre: number[] } | null>(null)
   const [obra, setObra] = useState<string | null>(null)
@@ -143,7 +143,9 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
   const [movido, setMovido] = useState(0)
   const reloj = useRef<ReturnType<typeof setTimeout>>(undefined)
 
-  const ancho = useAncho()
+  const ancho = useAncho(), echado = useEchado()
+  // En una tablet el tablero ya está a la vista, al lado.
+  const pestana = ancho && elegida === 'tablero' ? 'cartas' : elegida
 
   const enCola = useRef<Vuelo[]>([])
   const volar = (v: Vuelo) => {
@@ -242,8 +244,9 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
         </div>
         <div class="pie">
           <Accionar />
+          {echado && recientes.length > 0 && <ul class="lo-ultimo" aria-hidden="true">{recientes.slice(-2).reverse().map(r => <li key={r.id} class={r.tono}>{r.texto}</li>)}</ul>}
           <nav class="pestanas" aria-label="Secciones">
-            {PESTANAS.map(p => (
+            {PESTANAS.filter(p => !ancho || p.id !== 'tablero').map(p => (
               <button key={p.id} type="button" class={pestana === p.id ? 'activa' : ''} aria-current={pestana === p.id ? 'page' : undefined} onClick={() => setPestana(p.id)}>
                 <Icono nombre={p.icono} /><span>{p.texto}</span>
               </button>
