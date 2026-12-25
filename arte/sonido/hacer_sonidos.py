@@ -371,6 +371,21 @@ def tic(i):
     return pan(I.modos(np.array([1650, 2900, 4300]) * [1, 0.8][i], [0.014, 0.009, 0.004], [1, 0.7, 0.3], 0.08, 0.0004))
 
 
+COMPAS_TRATO = 4.8  # segundos entre una vuelta y la siguiente: lo repite `musica` en comun/sonido.ts
+
+
+@sonido(-27, "m", 2)
+def negocia(i):
+    """Dos regatean: bombo como latido, cuerdas graves que insisten y una quena que pregunta y no resuelve. 100 por minuto."""
+    t = 0.6
+    bajo = [("A2", "A2", "C3", "A2", "D3", "C3", "A2", "E3"), ("A2", "A2", "C3", "A2", "F3", "E3", "D3", "E3")][i]
+    pregunta = [[(0, "E4", 1.1, 0.5), (2.4, "F4", 1.6, 0.55)], [(0, "A4", 0.5, 0.45), (0.6, "G4", 0.5, 0.45), (1.2, "E4", 0.9, 0.5), (3.0, "B4", 1.2, 0.5)]][i]
+    return sala(mezclar(*[(b * t, I.bombo(v), v) for b, v in ((0, 0.9), (0.5, 0.5), (4, 0.9), (4.5, 0.5))],
+                        *[(k * t, cuerdas([(0, x, 0.55, 0.7), (t / 2, x, 0.4, 0.45)], brillo=0.35), 0.6) for k, x in enumerate(bajo)],
+                        *[(b * t, pan(I.madera(1.5, 0.06), 0.35), 0.18) for b in range(1, 8, 2)],
+                        (0, flauta(pregunta, ataque=0.12, p=-0.25), 0.3), (6 * t, I.chajchas(2 * t, 60, lambda k: k ** 1.6), 0.2)), 0.9, 0.16)
+
+
 # ───────────── Empaque
 
 _crudos = {}

@@ -71,9 +71,9 @@ export function costoDe(v: Vista, id: number): string {
   return costo === null ? 'Llegó en un cambio' : costo === 0 ? 'De una quiebra' : `Costó ${soles(costo)}`
 }
 
-/** Los billetes más grandes que caben en una suma, hasta tres: para dibujarla, no para contarla. */
-export function billetesDe(n: number): number[] {
+/** Los billetes más grandes que caben en una suma, hasta `tope`: para dibujarla, no para contarla. */
+export function billetesDe(n: number, tope = 3): number[] {
   const lista: number[] = []
-  for (const b of [200, 100, 50, 20, 10]) for (; n >= b && lista.length < 3; n -= b) lista.push(b)
+  for (const b of [200, 100, 50, 20, 10]) for (; n >= b && lista.length < tope; n -= b) lista.push(b)
   return lista.length ? lista : [10]
 }
