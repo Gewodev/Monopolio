@@ -289,6 +289,32 @@ describe('partida', () => {
 })
 
 describe('animaciones', () => {
+  it('los celulares siguen en cuanto la escena avisa que se vio el resultado, sin esperar el resto', async () => {
+    let llego: (() => void) | undefined
+    let acabar: () => void = () => undefined
+    let retener = false
+    const animador: Animador = {
+      poner: () => undefined,
+      animar: (_e, _d, _a, alLlegar) => (retener ? new Promise<void>(ok => { llego = alLlegar; acabar = ok }) : Promise.resolve()),
+    }
+    const b = await partidaCon(2, { animador })
+    retener = true
+    const conn = turnoConn(b)
+    const estados = (): number => paraCelular(b, conn).filter(m => m.t === 'estado').length
+    const antes = estados()
+    jugar(b, conn, 'x1', { tipo: 'tirar' })
+    await esperar()
+    expect(estados()).toBe(antes)
+    llego!()
+    llego!()
+    expect(estados()).toBe(antes + 1)
+    expect(b.mesa.animando.value).toBe(true)
+    acabar()
+    await esperar()
+    expect(estados()).toBe(antes + 1)
+    expect(b.mesa.animando.value).toBe(false)
+  })
+
   it('manda «animando» al instante y el estado cuando el animador termina', async () => {
     const ctl = animadorControlado()
     const b = await partidaCon(2, { animador: ctl.animador })

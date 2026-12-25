@@ -303,12 +303,12 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
 
   // ───────────── Animaciones: en fila, con tope, sin poder detener el juego
 
-  function animarConTope(eventos: Evento[], foto: Estado, asientos: Asiento[]): Promise<void> {
+  function animarConTope(eventos: Evento[], foto: Estado, asientos: Asiento[], alLlegar?: () => void): Promise<void> {
     return new Promise<void>(resolver => {
       let cancelarTope: () => void = () => undefined
       const fin = (): void => { cancelarTope(); resolver() }
       cancelarTope = reloj.tras(tope, fin)
-      ;(async () => animador.animar(eventos, foto, asientos))().catch(() => undefined).then(fin)
+      ;(async () => animador.animar(eventos, foto, asientos, alLlegar))().catch(() => undefined).then(fin)
     })
   }
 
@@ -336,16 +336,24 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
     animacionesEnCurso++
     animando.value = true
     fila = fila.then(async () => {
-      if (espera && !conAnimacion) { enSuspenso.shift(); mostrarEnCelulares(e, eventos) }
+      let contada = !espera
+      const contar = (): void => {
+        if (contada) return
+        contada = true
+        enSuspenso.shift()
+        mostrarEnCelulares(e, eventos)
+        if (enSuspenso.length) aTodos({ t: 'animando', jugador: enSuspenso[0]! })
+      }
+      if (!conAnimacion) contar()
       try {
-        await animarConTope(eventos, e, asientos)
+        // La escena avisa en cuanto se vio el resultado; los billetes y cartas que faltan ya no detienen a nadie
+        await animarConTope(eventos, e, asientos, contar)
       } finally {
         animacionesEnCurso--
         if (estadoActual()?.partida === e.partida) mostrado.value = animacionesEnCurso ? e : estadoActual()
         animando.value = animacionesEnCurso > 0
       }
-      if (conAnimacion) { enSuspenso.shift(); mostrarEnCelulares(e, eventos) }
-      if (espera && enSuspenso.length) aTodos({ t: 'animando', jugador: enSuspenso[0]! })
+      contar()
     })
   }
 
