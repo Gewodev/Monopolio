@@ -12,7 +12,7 @@ import { Ajustes } from './Ajustes.tsx'
 import { Archivador } from './Archivador.tsx'
 import { avisoDe, type Aviso } from './avisos.ts'
 import { Cabecera } from './Cabecera.tsx'
-import { BORRADOR, Cambiar, type Borrador } from './Cambiar.tsx'
+import { armando, ArmarTrato, BORRADOR, Cambiar, type Borrador } from './Cambiar.tsx'
 import { CartaAbierta } from './CartaAbierta.tsx'
 import { Billetera } from './Dinero.tsx'
 import { Entrada, CodigoSala } from './Entrada.tsx'
@@ -210,13 +210,14 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
   const vigente = clave !== null && (animando === null || f.tipo === 'subasta' || (f.tipo === 'tirar' && animando === yo))
   // Una carta recién comprada cae en el archivador antes de que se abra lo siguiente.
   const escenaAbierta = vigente && (nuevas.length === 0 || f.tipo === 'subasta') && cerrada !== clave && borrador.contra === null
+  const tratando = pestana === 'cambiar' && !escenaAbierta && armando(borrador, opciones)
   const paso = pasos[0]
   // El dinero de un cobro que todavía no se vio entra en la cuenta cuando se toca «Cobrar».
   const visto = (jugador?.efectivo ?? 0) - pasos.reduce((s, p) => s + (p.tipo === 'cobras' ? p.monto : 0), 0)
   const quien = esperando.find(id => id !== yo) ?? vista.jugadores[vista.turno]?.id ?? yo
   const miTurno = esperando.includes(yo)
   const estado = !jugador?.activo ? 'Fuera de la partida' : miTurno ? 'Es tu turno' : jugador.comisaria !== null ? 'En la Comisaría' : 'Esperas tu turno'
-  const tapado = escenaAbierta || !!paso || !!carta || !!obra || capa !== null
+  const tapado = escenaAbierta || !!paso || !!carta || !!obra || tratando || capa !== null
 
   return (
     <main class={`juego${ancho ? ' ancho' : ''}`} style={tono(asiento)}>
@@ -224,13 +225,13 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
         <Cabecera asiento={asiento} nombre={jugador?.nombre ?? ''} estado={estado} efectivo={visto} cuenta={cuenta} delta={paso ? null : delta} onAjustes={() => setCapa('ajustes')} onBilletera={() => setCapa('billetera')} />
         <div class={`contenido en-${pestana}`} role="region" aria-label={PESTANAS.find(p => p.id === pestana)?.texto}>
           {pestana === 'cartas' && <Archivador vista={vista} opciones={opciones} yo={yo} asientos={info.asientos} nuevas={nuevas} abrir={abrir} construir={setObra}
-            pedir={(a, casilla) => { setBorrador({ ...BORRADOR, con: a, recibo: { dinero: 0, casillas: [casilla], salvoconductos: 0 } }); setPestana('cambiar') }} />}
-          {pestana === 'cambiar' && <Cambiar mesa={mesa} vista={vista} opciones={opciones} yo={yo} asientos={info.asientos} borrador={borrador} setBorrador={setBorrador} jugar={jugar} />}
+            pedir={(a, casilla) => { setBorrador({ ...BORRADOR, con: a, abierto: true, recibo: { dinero: 0, casillas: [casilla], salvoconductos: 0 } }); setPestana('cambiar') }} />}
+          {pestana === 'cambiar' && <Cambiar vista={vista} opciones={opciones} yo={yo} asientos={info.asientos} borrador={borrador} setBorrador={setBorrador} />}
           {pestana === 'tablero' && <Mapa vista={vista} yo={yo} asientos={info.asientos} recientes={recientes} abrir={abrir} />}
-          {pestana === 'jugadores' && <Gente vista={vista} yo={yo} asientos={info.asientos} esperando={esperando} opciones={opciones} abrir={abrir} cambiarCon={id => { setBorrador({ ...BORRADOR, con: id }); setPestana('cambiar') }} />}
+          {pestana === 'jugadores' && <Gente vista={vista} yo={yo} asientos={info.asientos} esperando={esperando} opciones={opciones} abrir={abrir} cambiarCon={id => { setBorrador({ ...BORRADOR, con: id, abierto: true }); setPestana('cambiar') }} />}
         </div>
         <div class="pie">
-          {!(pestana === 'cambiar' && borrador.con) && <Accionar />}
+          <Accionar />
           <nav class="pestanas" aria-label="Secciones">
             {PESTANAS.map(p => (
               <button key={p.id} type="button" class={pestana === p.id ? 'activa' : ''} aria-current={pestana === p.id ? 'page' : undefined} onClick={() => setPestana(p.id)}>
@@ -245,9 +246,10 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
       {escenaAbierta && <EscenaDe key={clave} mesa={mesa} vista={vista} opciones={opciones} yo={yo} asientos={info.asientos} jugar={jugar} abrir={abrir} alVolver={() => setCerrada(clave)}
         contraofertar={id => {
           if (f.tipo !== 'trato') return
-          setBorrador({ con: f.de, doy: f.recibo, recibo: f.doy, contra: id })
+          setBorrador({ con: f.de, doy: f.recibo, recibo: f.doy, contra: id, abierto: true })
           setPestana('cambiar')
         }} />}
+      {tratando && <ArmarTrato key={borrador.con} mesa={mesa} vista={vista} opciones={opciones} yo={yo} asientos={info.asientos} borrador={borrador} setBorrador={setBorrador} jugar={jugar} />}
       {obra && <Construir clave={obra} mesa={mesa} vista={vista} opciones={opciones} yo={yo} jugar={jugar} alVolver={() => setObra(null)} />}
       {capa === 'billetera' && <Billetera efectivo={visto} alCerrar={() => setCapa(null)} />}
       {capa === 'ajustes' && <Ajustes mesa={mesa} asiento={asiento} pin={mesa.pin.value} asientos={info.asientos} onCerrar={() => setCapa(null)} />}

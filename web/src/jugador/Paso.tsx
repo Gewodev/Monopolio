@@ -29,7 +29,7 @@ export function pasosDe(eventos: Evento[], vista: Vista, yo: string): Paso[] {
   })
 }
 
-export const Pieza = ({ v }: { v: number }) => (v >= 10 ? <Billete valor={v} /> : <Moneda valor={v} />)
+export const Pieza = ({ v }: { v: number }) => (v >= 10 ? <Billete valor={v} chico /> : <Moneda valor={v} />)
 
 /** Cobro, pago o carta sacada, a pantalla completa. Sigue solo si nadie toca. */
 export function VerPaso({ paso, asientos, efectivo, alSeguir }: { paso: Paso; asientos: Asiento[]; efectivo: number; alSeguir: () => void }) {

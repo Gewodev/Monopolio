@@ -74,7 +74,7 @@ export function Cabecera({ asiento, nombre, estado, efectivo, cuenta, delta, onA
       </div>
       <button type="button" class="cabecera-dinero" aria-label={`Tu dinero: ${soles(efectivo)}. Abrir la billetera`} onClick={onBilletera}>
         <span class="cifra"><small>Tu dinero</small><b><Contador valor={efectivo} /></b></span>
-        <span class="asoman" aria-hidden="true">{asomados(efectivo).map((v, i) => <span key={v * 10 + i} style={{ '--i': i }}><Billete valor={v} /></span>)}</span>
+        <span class="asoman" aria-hidden="true">{asomados(efectivo).map((v, i) => <span key={v * 10 + i} style={{ '--i': i }}><Billete valor={v} chico /></span>)}</span>
         {delta && <span key={delta.id} class={`delta ${delta.monto > 0 ? 'sube' : 'baja'}`} aria-hidden="true">{delta.monto > 0 ? '+' : '−'} {soles(Math.abs(delta.monto))}</span>}
       </button>
       <dl class="contadores">
