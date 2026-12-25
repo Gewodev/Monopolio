@@ -48,6 +48,8 @@ const TICK = 250
 const MINIMO_TRAS_PUJA = 10_000
 /** Lo que espera un trato entre otros dos antes de darse por rechazado: mientras tanto nadie más puede negociar. */
 const TOPE_TRATO_APARTE = 90_000
+/** Si el tablero se recargó hace menos de esto y sus celulares siguen ahí, la partida continúa sin preguntar. */
+const RECIEN = 15 * 60_000
 const VERSION_GUARDADO = 1
 const CLAVE_GUARDADO = 'soles.partida.tablero'
 const ANIMADOS = new Set<Evento['tipo']>(['dados', 'mover', 'tarjeta', 'entraComisaria'])
@@ -85,8 +87,9 @@ const esquemaGuardado = z.strictObject({
   pausada: z.boolean(),
   decisionMs: z.number().nullable(),
   partidaMs: z.number().nullable(),
+  cuando: z.number().optional(), // no estaba en las partidas guardadas antes
 })
-type Guardado = { v: typeof VERSION_GUARDADO; sala: { codigo: string; clave: string } | null; siguiente: number; config: Config; plazas: Plaza[]; partida: Estado | null; pausada: boolean; decisionMs: number | null; partidaMs: number | null }
+type Guardado = { v: typeof VERSION_GUARDADO; sala: { codigo: string; clave: string } | null; siguiente: number; config: Config; plazas: Plaza[]; partida: Estado | null; pausada: boolean; decisionMs: number | null; partidaMs: number | null; cuando?: number | undefined }
 
 /** Azar de verdad para los dados; las claves y PIN usan `crypto` directamente. */
 const azarReal: Azar = () => crypto.getRandomValues(new Uint32Array(1))[0]! / 4294967296
@@ -266,7 +269,7 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
   function guardar(): void {
     if (pendiente) return // Hay una partida guardada sin retomar: no se pisa hasta que el anfitrión decida.
     const datos: Guardado = {
-      v: VERSION_GUARDADO, sala, siguiente, config, plazas, partida: estadoActual(), pausada, decisionMs, partidaMs,
+      v: VERSION_GUARDADO, sala, siguiente, config, plazas, partida: estadoActual(), pausada, decisionMs, partidaMs, cuando: reloj.ahora(),
     }
     seguro(() => almacen.escribir(JSON.stringify(datos)))
   }
@@ -497,12 +500,46 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
     aCelular(conn, campo ? { t: 'noEntra', motivo, campo } : { t: 'noEntra', motivo })
   }
 
+  function retomarGuardada(): void {
+    const g = pendiente
+    if (!g) return
+    sala = g.sala
+    siguiente = g.siguiente
+    config = g.config
+    plazas = g.plazas
+    pausada = g.pausada
+    decisionMs = g.decisionMs
+    partidaMs = g.partidaMs
+    estadoSig.value = g.partida
+    enCelulares = g.partida
+    mostrado.value = g.partida
+    etapa = g.partida ? (cima(vistaDe(g.partida)).tipo === 'fin' ? 'fin' : 'jugando') : 'sala'
+    pendiente = null
+    guardada.value = null
+    if (g.partida) seguro(() => animador.poner(g.partida as Estado, info.value.asientos))
+    for (const [conn, clave] of enEspera) {
+      const plaza = plazas.find(p => p.clave === clave)
+      if (plaza) {
+        vincular(conn, plaza)
+        aCelular(conn, { t: 'bienvenido', asiento: plaza.id, clave: plaza.clave, pin: plaza.pin })
+      } else aCelular(conn, { t: 'sinAsiento' })
+    }
+    enEspera.clear()
+    relojAnunciado = false
+    guardar()
+    publicarInfo()
+    for (const conn of llegadas) ponerAlDia(conn)
+  }
+
   function hola(conn: string, clave: string | undefined): void {
     const plaza = clave ? plazas.find(p => p.clave === clave) : undefined
     if (!plaza) {
       // Con una partida guardada por retomar, su clave puede volver a valer: no se le dice que la olvide.
-      if (clave && pendiente) enEspera.set(conn, clave)
-      else if (clave) aCelular(conn, { t: 'sinAsiento' })
+      if (clave && pendiente) {
+        enEspera.set(conn, clave)
+        const reciente = pendiente.cuando !== undefined && reloj.ahora() - pendiente.cuando < RECIEN
+        if (reciente && guardada.value?.etapa !== 'fin' && pendiente.plazas.some(p => p.clave === clave)) return retomarGuardada()
+      } else if (clave) aCelular(conn, { t: 'sinAsiento', motivo: 'Tu lugar de antes ya no está en esta mesa: empezaron otra partida o entraste desde otro celular.' })
       return ponerAlDia(conn)
     }
     const nuevo = conectados.get(conn) !== plaza.id
@@ -871,36 +908,7 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
       conexion.value = 'caida'
     },
 
-    retomarGuardada() {
-      const g = pendiente
-      if (!g) return
-      sala = g.sala
-      siguiente = g.siguiente
-      config = g.config
-      plazas = g.plazas
-      pausada = g.pausada
-      decisionMs = g.decisionMs
-      partidaMs = g.partidaMs
-      estadoSig.value = g.partida
-      enCelulares = g.partida
-      mostrado.value = g.partida
-      etapa = g.partida ? (cima(vistaDe(g.partida)).tipo === 'fin' ? 'fin' : 'jugando') : 'sala'
-      pendiente = null
-      guardada.value = null
-      if (g.partida) seguro(() => animador.poner(g.partida as Estado, info.value.asientos))
-      for (const [conn, clave] of enEspera) {
-        const plaza = plazas.find(p => p.clave === clave)
-        if (plaza) {
-          vincular(conn, plaza)
-          aCelular(conn, { t: 'bienvenido', asiento: plaza.id, clave: plaza.clave, pin: plaza.pin })
-        } else aCelular(conn, { t: 'sinAsiento' })
-      }
-      enEspera.clear()
-      relojAnunciado = false
-      guardar()
-      publicarInfo()
-      for (const conn of llegadas) ponerAlDia(conn)
-    },
+    retomarGuardada,
 
     descartarGuardada() {
       pendiente = null
@@ -913,7 +921,7 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
       decisionMs = null
       partidaMs = null
       seguro(() => almacen.borrar())
-      for (const conn of enEspera.keys()) aCelular(conn, { t: 'sinAsiento' })
+      for (const conn of enEspera.keys()) aCelular(conn, { t: 'sinAsiento', motivo: 'En la pantalla grande empezaron otra partida.' })
       enEspera.clear()
       difundir()
     },
