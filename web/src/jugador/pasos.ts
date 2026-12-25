@@ -1,4 +1,4 @@
-import { alquiler, BANCO, casillas, economia, esPropiedad, mazoDe, POZO, propiedad, titulo, type Evento, type NombreMazo, type Vista } from '@soles/motor'
+import { alquiler, BANCO, casillas, cima, economia, esperandoA, esPropiedad, mazoDe, POZO, propiedad, titulo, type Evento, type NombreMazo, type Vista } from '@soles/motor'
 import { soles } from '../comun/catalogo.ts'
 import { cobraHoy, filaAlquiler, motivoAlquiler } from './util.ts'
 
@@ -38,6 +38,22 @@ export function pasosDe(eventos: Evento[], vista: Vista, yo: string): Paso[] {
     if (llega) pasos.push({ tipo: 'llega', id: ++secuencia, casilla: donde(yo), ...llega })
   }
   return pasos
+}
+
+/** Qué me toca después de esto, para no quedarse mirando la pantalla sin saber si falta algo. */
+export function queSigue(vista: Vista, yo: string): string {
+  const f = cima(vista), espera = esperandoA(vista)
+  if (f.tipo === 'fin') return 'La partida terminó'
+  if (espera.includes(yo)) {
+    switch (f.tipo) {
+      case 'tirar': return vista.dobles > 0 ? 'Sacaste dobles: lanzas otra vez' : 'Te toca lanzar los dados'
+      case 'administrar': return 'Después, termina tu turno'
+      case 'deuda': return 'Después, junta lo que falta'
+      default: return 'Después te toca decidir'
+    }
+  }
+  const quien = vista.jugadores.find(j => j.id === (espera[0] ?? vista.jugadores[vista.turno]?.id))
+  return quien && quien.id !== yo ? `No te toca nada más: juega ${quien.nombre}` : 'No te toca nada más'
 }
 
 function dePago(tipo: 'cobras' | 'pagas' | 'debes', id: number, otro: string, casilla: number, monto: number, vista: Vista): Paso[] {
