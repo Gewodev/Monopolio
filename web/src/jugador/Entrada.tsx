@@ -11,7 +11,13 @@ import { Icono } from './iconos.tsx'
 import { Disco, tono } from './piezas.tsx'
 import { Retrato } from './retrato.tsx'
 
-const FichaVisor = diferido(() => import('./FichaVisor.tsx').then(m => m.FichaVisor), <div class="ficha-visor" />)
+/** Primero se ve y se puede escribir; el visor 3D se monta cuando el celular queda libre. Mientras, está el retrato. */
+const desocupado = (): Promise<void> => new Promise(r => {
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(() => r(), { timeout: 1200 })
+  else setTimeout(r, 400) // Safari
+})
+const FichaVisor = diferido(() => import('./FichaVisor.tsx').then(async m => { await desocupado(); return m.FichaVisor }),
+  p => <div class="ficha-visor"><Retrato ficha={p.ficha} acabado={p.acabado} color={p.color} /></div>)
 
 /** Si la página se abrió con el enlace de regreso, el asiento y el PIN que traía. */
 const pedido = tomarRegreso()

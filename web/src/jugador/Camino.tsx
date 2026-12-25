@@ -35,7 +35,7 @@ export function Camino({ vista, desde, asientos, yo, abrir }: { vista: Vista; de
         {Array.from({ length: 11 }, (_, i) => i + 2).map(n => {
           const c = casillas[(desde + n) % casillas.length]!
           const a = asientos.find(x => x.id === vista.titulos[c.id]?.dueno)
-          const cuerpo = <><FotoLugar id={c.id} /><i>{n}</i>{a && <Disco a={a} tam={26} />}<b>{c.nombre}</b><small>{efecto(vista, c.id, yo)}</small></>
+          const cuerpo = <><FotoLugar id={c.id} chica /><i>{n}</i>{a && <Disco a={a} tam={26} />}<b>{c.nombre}</b><small>{efecto(vista, c.id, yo)}</small></>
           const props = { class: `parada${a ? ' con-dueno' : ''}`, style: a ? tono(a) : undefined }
           return <li key={n}>{abrir && esPropiedad(c) ? <button type="button" {...props} onClick={() => abrir(c.id, [c.id])}>{cuerpo}</button> : <span {...props}>{cuerpo}</span>}</li>
         })}
