@@ -107,7 +107,7 @@ describe('conexión del celular', () => {
   it('salir en plena partida guarda el asiento: volver no pide código', () => {
     const c = celular({}, almacenFalso(JSON.stringify({ clave: CLAVE, pin: '1234', yo: 'a1' })))
     conectado(c)
-    c.enlace().entrega({ t: 'estado', vista: { partida: 'P1', version: 8 } as never, opciones: [], esperando: [], quedan: null, eventos: [] })
+    c.enlace().entrega({ t: 'estado', vista: { partida: 'P1', version: 8, fases: [{ tipo: 'tirar' }] } as never, opciones: [], esperando: [], quedan: null, eventos: [] })
     c.mesa.salir()
     expect(c.enlace().enviados.at(-1)).toEqual({ t: 'salir' })
     expect(c.mesa.conexion.value).toBe('fuera')
@@ -123,7 +123,7 @@ describe('conexión del celular', () => {
   it('reintentar cambia la conexión sin perder la jugada en camino', () => {
     const c = celular({ tiempoRespuesta: 60_000 }, almacenFalso(JSON.stringify({ clave: CLAVE, pin: '1234', yo: 'a1' })))
     conectado(c)
-    c.enlace().entrega({ t: 'estado', vista: { partida: 'P1', version: 8 } as never, opciones: [], esperando: [], quedan: null, eventos: [] })
+    c.enlace().entrega({ t: 'estado', vista: { partida: 'P1', version: 8, fases: [{ tipo: 'tirar' }] } as never, opciones: [], esperando: [], quedan: null, eventos: [] })
     void c.mesa.jugar({ tipo: 'tirar' })
     c.mesa.reintentar()
     expect(c.rel.enlaces[0]!.cerrado).toBe(true)
@@ -173,9 +173,30 @@ describe('conexión del celular', () => {
     expect(c.mesa.conexion.value).toBe('sinTablero')
     c.reloj.avanzar(1_000)
     expect(c.rel.enlaces).toHaveLength(2)
-    c.reloj.avanzar(3 * 60_000)
+    // Aunque tarde mucho, no se le pide el código: cuando el tablero vuelve, entra solo a su asiento
+    c.reloj.avanzar(30 * 60_000)
+    c.enlace().eventos.abierto()
     c.enlace().entrega({ t: 'salaNoExiste' })
-    expect(c.mesa.conexion.value).toBe('salaNoExiste')
+    expect(c.mesa.conexion.value).toBe('sinTablero')
+    expect(c.mesa.espera.value).toBe('cerrado')
+    const antes = c.rel.enlaces.length
+    c.reloj.avanzar(21_000)
+    expect(c.rel.enlaces.length).toBe(antes + 1)
+    conectado(c)
+    expect(c.enlace().enviados.at(-1)).toEqual({ t: 'hola', clave: CLAVE })
+    expect(c.mesa.conexion.value).toBe('lista')
+    expect(c.mesa.espera.value).toBeNull()
+  })
+
+  it('si la partida ya había terminado, lo recuerda aunque se recargue la página', () => {
+    const almacen = almacenFalso(JSON.stringify({ clave: CLAVE, pin: '1234', yo: 'a1' }))
+    const c = celular({}, almacen)
+    conectado(c)
+    c.enlace().entrega({ t: 'estado', vista: { partida: 'P1', version: 8, fases: [{ tipo: 'fin' }] } as never, opciones: [], esperando: [], quedan: null, eventos: [] })
+    const otra = celular({}, almacen)
+    otra.enlace().eventos.abierto()
+    otra.enlace().entrega({ t: 'salaNoExiste' })
+    expect(otra.mesa.espera.value).toBe('terminada')
   })
 
   it('sin asiento, dice enseguida que la sala no existe', () => {
@@ -183,6 +204,7 @@ describe('conexión del celular', () => {
     c.enlace().eventos.abierto()
     c.enlace().entrega({ t: 'salaNoExiste' })
     expect(c.mesa.conexion.value).toBe('salaNoExiste')
+    expect(c.mesa.espera.value).toBe('codigo')
   })
 
   it('con la pantalla apagada no insiste; al encenderla vuelve al instante', () => {
@@ -208,7 +230,7 @@ describe('conexión del celular', () => {
   it('al reconectar en plena partida no parpadea la sala de espera; una partida nueva sí vuelve a la sala', () => {
     const c = celular({}, almacenFalso(JSON.stringify({ clave: CLAVE, pin: '1234', yo: 'a1' })))
     conectado(c)
-    c.enlace().entrega({ t: 'estado', vista: { partida: 'P1', version: 8 } as never, opciones: [], esperando: [], quedan: null, eventos: [] })
+    c.enlace().entrega({ t: 'estado', vista: { partida: 'P1', version: 8, fases: [{ tipo: 'tirar' }] } as never, opciones: [], esperando: [], quedan: null, eventos: [] })
     const sala = (etapa: string, conmigo = true): void => c.enlace().entrega({ t: 'sala', info: { sala: 'ABCD', partida: null, etapa, asientos: conmigo ? [{ id: 'a1' }] : [], config: {}, pausada: false } as never })
     sala('jugando')
     expect(c.mesa.vista.value).not.toBeNull()
@@ -275,7 +297,7 @@ describe('jugadas', () => {
     conectado(c)
     c.enlace().entrega({
       t: 'estado',
-      vista: { partida: 'P1', version: 7, jugadores: [], turno: 0 } as never,
+      vista: { partida: 'P1', version: 7, jugadores: [], turno: 0, fases: [{ tipo: 'tirar' }] } as never,
       opciones: [{ tipo: 'tirar' }],
       esperando: ['a1'],
       quedan: null,
@@ -370,7 +392,7 @@ describe('jugadas', () => {
     const c = enPartida()
     const vistos: unknown[] = []
     c.mesa.alPasar((ev, v) => { vistos.push(ev, v.version) })
-    c.enlace().entrega({ t: 'estado', vista: { partida: 'P1', version: 8 } as never, opciones: [], esperando: [], quedan: 4000, eventos: [{ tipo: 'dinero' }] as never })
+    c.enlace().entrega({ t: 'estado', vista: { partida: 'P1', version: 8, fases: [{ tipo: 'tirar' }] } as never, opciones: [], esperando: [], quedan: 4000, eventos: [{ tipo: 'dinero' }] as never })
     expect(vistos).toEqual([[{ tipo: 'dinero' }], 8])
     expect(c.mesa.vence.value).not.toBeNull()
   })

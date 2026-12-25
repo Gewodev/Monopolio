@@ -396,7 +396,10 @@ async function repartir(m: Mundo, pagos: Pago[]): Promise<void> {
 async function pagarCompra(m: Mundo, de: string, a: string, monto: number): Promise<void> {
   m.pagado(de, -monto)
   const { billetes } = desglose(monto, 7), n = billetes.length, lado = m.lado(de) || -1
-  const alto = m.parada() ? 0.085 : 0.15, paso = Math.min(alto * 1.3, 1 / Math.max(1, n - 1)) / (m.parada() ? 0.62 : 1.7)
+  // Cada billete deja ver su número, y la fila va por encima de la línea de relato
+  const alto = m.parada() ? 0.085 : 0.14, y = m.parada() ? -0.62 : -0.56
+  const largo = (alto * 2 * LARGO_BILLETE) / ALTO_BILLETE / (m.parada() ? 0.75 : m.cuadrada() ? 1.33 : 1.78) / 2
+  const paso = Math.min(largo * 1.25, (1.5 - largo * 2) / Math.max(1, n - 1))
   const frente = (x: number, y: number, i: number): Pose => {
     const p = m.presentar(alto, x, y, LARGO_BILLETE / ALTO_BILLETE, true)
     p.p.add(new Vector3(0, 0, 0.35 + i * 0.012).applyQuaternion(p.q))
@@ -408,7 +411,7 @@ async function pagarCompra(m: Mundo, de: string, a: string, monto: number): Prom
     await m.tiempo.espera(i * 30)
     const t = tomarPieza(m.billetes.get(v)!, null)
     if (!t) return
-    const x = (i - (n - 1) / 2) * paso, y = -0.62
+    const x = (i - (n - 1) / 2) * paso
     await m.tiempo.anima(260, k => { const p = frente(lerp(lado * 1.4, x, ease.salida(k)), y, i); t.poner(p.p, p.q, p.s) })
     await m.tiempo.anima(480 - i * 15, () => { const p = frente(x, y, i); t.poner(p.p, p.q, p.s) })
     await m.tiempo.anima(360, k => {
@@ -610,7 +613,7 @@ async function cobrarAlquiler(m: Mundo, ev: Pago, casilla: number, e: Estado): P
   m.toma.luz = 0.45
   m.alFrente(true)
   const d = await crearDiptico(m, casilla)
-  const pose = (): Pose => (m.parada() ? m.presentar(0.34, 0, 0.6, DIPTICO) : m.cuadrada() ? m.presentar(0.48, 0, 0.72, DIPTICO) : m.presentar(0.6, -0.9, 0.06, DIPTICO))
+  const pose = (): Pose => (m.parada() ? m.presentar(0.34, 0, 0.48, DIPTICO) : m.cuadrada() ? m.presentar(0.48, 0, 0.72, DIPTICO) : m.presentar(0.6, -0.9, 0.06, DIPTICO))
   await levantar(m, d, casilla, pose)
   m.anunciar(anuncio)
   m.sonido.reproducir(grande ? 'tension' : 'sello')

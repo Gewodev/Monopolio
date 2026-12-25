@@ -68,7 +68,7 @@
 @keyframes golpe { from { transform: scale(1.7); opacity: 0; } }
 .rotulo-cobro { right: var(--seguro); top: 50%; translate: 0 -50%; width: min(27vw, 30rem); padding: clamp(18px, 2vw, 2rem); border-radius: var(--r-l); background: var(--c); color: var(--t); box-shadow: 0 30px 60px -20px rgb(0 0 0 / 0.8); animation: entra-final 420ms var(--salir); }
 .cobro-lugar { font: 800 clamp(1.3rem, 2.3vw, 2.4rem)/1.1 var(--titulo); font-stretch: 108%; text-wrap: balance; } .cobro-detalle { margin-top: 4px; font-size: clamp(1rem, 1.4vw, 1.4rem); font-weight: 700; }
-.rotulo-cobro > b { display: block; margin: 0.16em 0 0.24em; font: 900 clamp(3rem, 6.4vw, 6.2rem)/1 var(--titulo); letter-spacing: -0.04em; white-space: nowrap; animation: golpe 360ms 160ms var(--rebote) backwards; }
+.rotulo-cobro > b { display: block; margin: 0.16em 0 0.24em; font: 900 clamp(2.4rem, 5.6vw, 6.2rem)/1 var(--titulo); letter-spacing: -0.04em; white-space: nowrap; animation: golpe 360ms 160ms var(--rebote) backwards; }
 .rotulo-cobro > div { display: grid; grid-template-columns: auto 1fr auto auto 1fr; align-items: center; gap: 10px; padding-top: 14px; border-top: 2px solid color-mix(in srgb, currentColor 30%, transparent); font-size: clamp(0.95rem, 1.2vw, 1.2rem); font-weight: 800; line-height: 1.2; }
 .rotulo-cobro > div span { min-width: 0; overflow: hidden; text-overflow: ellipsis; } .rotulo-cobro small { display: block; font-size: 0.82em; font-weight: 600; }
 .rotulo-cobro .retrato { width: clamp(38px, 3.6vw, 3.6rem); aspect-ratio: 1; } .rotulo-cobro .retrato::before { box-shadow: 0 0 0 2px var(--papel); }
@@ -132,8 +132,12 @@
   .placa, .placa.breve { height: var(--alta); } .placa.turno { transform: scale(1.02); }
   .mesa.cerca .placas.izq, .mesa.cerca .placas.der { transform: translateY(260%); }
   .aviso, .relato { bottom: calc(clamp(84px, 9.4dvh, 8rem) * 2 + 56px); } .mesa.cerca .aviso, .mesa.cerca .relato { bottom: max(24px, env(safe-area-inset-bottom)); }
-  .rotulo-turno { bottom: 30dvh; } .rotulo-suma { bottom: calc(clamp(84px, 9.4dvh, 8rem) * 2 + 48px); } .entrada { top: max(14px, env(safe-area-inset-top)); bottom: auto; } .suma-dados b { font-size: clamp(2.6rem, 6.5dvh, 6rem); } .suma-destino strong { font-size: clamp(1.25rem, 3.6vw, 2.6rem); }
-  .rotulo-cobro { right: 50%; translate: 50% 0; top: auto; bottom: 5dvh; width: min(84vw, 34rem); } .rotulo-cobro > b { font-size: clamp(3rem, 12vw, 6rem); }
+  /* El cartel de turno va bajo la ficha, sobre su propio fondo: encima de las casillas no se leía */
+  .rotulo-turno { bottom: calc(clamp(84px, 9.4dvh, 8rem) * 2 + 48px); padding: 10px 28px 10px 12px; border-radius: var(--r-l); background: rgb(22 19 32 / 0.94); } .rotulo-turno .disco { --disco: clamp(56px, 7.4dvh, 7rem); } .rotulo-turno b { font-size: clamp(1.8rem, 5.4vw, 4rem); }
+  .placa-datos { padding-block: 2px 1px; } .placa-bienes { padding-block: 3px 4px; } .placa-nombre { line-height: 1.25; }
+  /* El cartel de cobro ya dice quién paga y a quién */
+  .rotulo-cobro ~ .relato { display: none; } .rotulo-suma { bottom: calc(clamp(84px, 9.4dvh, 8rem) * 2 + 48px); } .entrada { top: max(14px, env(safe-area-inset-top)); bottom: auto; } .suma-dados b { font-size: clamp(2.6rem, 6.5dvh, 6rem); } .suma-destino strong { font-size: clamp(1.25rem, 3.6vw, 2.6rem); }
+  .rotulo-cobro { right: 50%; translate: 50% 0; top: auto; bottom: 4dvh; width: min(84vw, 34rem); padding: 16px 22px; } .rotulo-cobro > b { font-size: clamp(2.8rem, 9vw, 5.4rem); margin-block: 0.08em 0.14em; }
   .aviso.subasta { left: 50%; right: auto; top: auto; bottom: max(24px, env(safe-area-inset-bottom)); translate: -50% 0; width: min(92vw, 40rem); font-size: clamp(1.1rem, 2.6vw, 1.7rem); animation-name: sube-aviso; } .remate ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } .remate output { font-size: clamp(2.6rem, 9vw, 5rem); }
 }
 /* Vertical y angosto, o mesa llena en vertical: la ficha va arriba y los datos debajo */
@@ -154,7 +158,7 @@
 /* Tablet 4:3: no hay ancho a los lados, los marcadores van arriba y abajo */
 @media (orientation: landscape) and (max-aspect-ratio: 3/2) {
   .placas { translate: none; left: var(--seguro) !important; right: var(--seguro) !important; width: auto; grid-auto-flow: column; grid-auto-columns: minmax(0, 18rem); justify-content: center; gap: 14px; }
-  .placas.izq { top: max(12px, env(safe-area-inset-top)); right: calc(var(--seguro) + 62px) !important; } .placas.der { top: auto; bottom: max(12px, env(safe-area-inset-bottom)); }
+  .placas.izq { top: max(12px, env(safe-area-inset-top)); left: calc(var(--seguro) + 62px) !important; right: calc(var(--seguro) + 62px) !important; } .placas.der { top: auto; bottom: max(12px, env(safe-area-inset-bottom)); }
   .placa, .placa.breve { height: 86px; } .placa-bienes { display: none; } .placa { grid-template: 'f d' 1fr / 28% minmax(0, 1fr); } .placas .placa.turno { transform: none; }
   .rotulo-cobro { right: auto; left: var(--seguro); top: auto; bottom: 11dvh; translate: none; width: 35vw; padding: 16px 20px; }
   .mesa.cerca .placas.izq { transform: translateY(-140%); } .mesa.cerca .placas.der { transform: translateY(140%); }

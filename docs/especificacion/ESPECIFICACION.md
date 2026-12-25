@@ -17,7 +17,7 @@ Léela antes de tocar interfaz, tablero, cartas o imágenes. **Casillas, precios
 ## 1. Idea
 Una mesa de noche. El fondo es oscuro y quieto; el color vive en los objetos: cartas de papel, billetes, dados, casas y el color de cada jugador. La interfaz casi desaparece y los objetos se mueven con peso.
 
-**Rasgo propio:** el rombo de las fajas tejidas del centro del país. Aparece en la O del logo, el borde de los billetes, el lomo de las cartas de mazo y las transiciones. En ningún otro sitio: repetirlo en todo lo vuelve adorno.
+**Rasgo propio:** el rombo de las fajas tejidas del centro del país. Aparece en la faja del logo, el borde de los billetes, el lomo de las cartas de mazo y las transiciones. En ningún otro sitio: repetirlo en todo lo vuelve adorno.
 
 **Reglas de sobriedad**
 - Una acción principal por pantalla.

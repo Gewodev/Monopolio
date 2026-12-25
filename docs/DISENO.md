@@ -37,7 +37,8 @@ El QR lleva la IP, no un nombre `.local`, que en Android no siempre resuelve.
 - **Cuánto aguanta gratis.** El plan gratuito da 100 000 pedidos y 13 000 GB-s al día. Un solo objeto encendido 24 horas gasta unos 10 800 GB-s, y los pulsos de una mesa de seis, cerca de 300 pedidos por hora: unas 300 horas de mesa al día (cálculo, no medición). Repartir las salas en varios objetos gastaría más.
 - **Quien se va sin avisar.** Un celular callado 45 s se da por ido y un tablero callado 100 s deja la sala en espera; la sala se guarda 6 horas y el tablero vuelve con su clave.
 - **Pantalla apagada o cambio de red.** El celular no insiste con la pantalla apagada; al encenderla o al pasar de Wi-Fi a datos comprueba la conexión y vuelve al instante.
-- **Al publicar una versión nueva** se cortan todas las conexiones. El tablero reabre su sala con el mismo código; los celulares con asiento esperan hasta 2 minutos.
+- **Al publicar una versión nueva** se cortan todas las conexiones. El tablero reabre su sala con el mismo código; los celulares con asiento lo esperan y entran solos.
+- **Si el celular no encuentra la mesa,** `mesa.espera` dice por qué: código equivocado, pantalla cerrada, falta «Continuar» o partida terminada. Con asiento guardado nunca pide el código otra vez: sigue buscando. `/jugar` sin código abre la última mesa (`?otra` pide uno nuevo). Si el tablero se recargó hace menos de 15 minutos y vuelve un celular de la partida, continúa sin preguntar.
 - **Freno al abuso.** 20 salas y 100 conexiones por origen (una casa con IPv6 cuenta como un solo origen); quien pasa el límite de mensajes 3 segundos seguidos queda cortado.
 
 ## 3. Arquitectura
@@ -125,7 +126,8 @@ Un juego original con aspecto de juego de mesa impreso: cartulina blanca, tintas
 - **Cartas.** Horizontales. Título: foto y nombre a la izquierda, alquileres a la derecha; el reverso es la hipoteca. Chasqui (turquesa) y Feria (fucsia): el Chuto a la izquierda, lo que pasó en blanco y la orden en amarillo.
 - **Dinero.** Billetes de 10, 20, 50, 100 y 200 del «Banco del Tunante», con diseño propio; no imitan billetes reales ni de otros juegos.
 - **Color.** Azul noche `#101b33`, blanco y amarillo sol `#ffc42e`. Los colores vivos son de los barrios y de los jugadores.
-- **Letra.** Archivo variable: ancha y pesada en el logotipo, condensada en las casillas, cifras de ancho fijo.
+- **Letra.** Archivo variable: ancha y pesada en los títulos, condensada en las casillas, cifras de ancho fijo.
+- **Isologo.** Letras propias: el hueco de P y R es una casa y el pie lleva una faja de rombos. Encima camina una llama con una casa al lomo, que sola es el ícono. Colores planos, sin degradados.
 - **Cámara.** General para esperar; se acerca a quien tiene el turno, sigue la ficha casilla por casilla y gira para que cada lado se lea derecho. Al comprar: carta a la izquierda, ficha a la derecha, decisión abajo. En el remate, quien puja embiste a quien va ganando y ocupa la tarima. Tocar una casilla la acerca y muestra su título; arrastrar gira la mesa un momento.
 - **Dados.** Se simulan con física (`escena/dados.ts`) y se elige qué cara lleva cada lado para que termine en el valor del motor. En el celular se arrastran y se lanzan hacia arriba.
 

@@ -4,7 +4,6 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { logoHtml } from '../../web/src/arte/logo.ts'
 
 export const AQUI = dirname(fileURLToPath(import.meta.url))
 export const RAIZ = resolve(AQUI, '../..')
@@ -62,8 +61,8 @@ export function imprimir(nombre, html, w, h) {
 
 // ───────────────────────── Marca, iconos y fotos
 
-/** Logotipo de `web/src/arte/logo.ts` al alto de letra pedido, con un canto oscuro para que se lea sobre el mapa. */
-export const logo = (px, sombra = true) => `<div style="display:inline-flex;align-items:center;font:900 ${px}px/1 'Archivo Variable';font-stretch:125%;letter-spacing:-.035em;color:#fffbf0;white-space:nowrap;${sombra ? `filter:drop-shadow(0 ${px * 0.05}px 0 ${TINTA}) drop-shadow(0 ${px * 0.02}px ${px * 0.06}px #0008)` : ''}"><style>.logo-rombo{width:.86em;height:.86em;margin:0 .005em 0 .02em}</style>${logoHtml()}</div>`
+/** Isologo en una línea, con el ancho pedido. */
+export const logo = ancho => `<img src="${url(join(RAIZ, 'web/src/arte/logo-lado.svg'))}" style="display:block;width:${ancho}px">`
 
 /** Icono de `web/src/arte/trazos.ts` de cada terminal y servicio. */
 export const TERMINAL = { 5: 'barco', 14: 'tren', 23: 'bus', 32: 'avion' }

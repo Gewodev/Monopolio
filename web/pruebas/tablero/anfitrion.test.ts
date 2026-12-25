@@ -630,7 +630,8 @@ describe('asientos y reconexión', () => {
   it('si los celulares vuelven antes de que se retome la partida guardada, recuperan su asiento al continuar', async () => {
     const b = await partidaCon(2)
     const clave = String(ultimoPara(b, 'c1', 'bienvenido')!.clave)
-    const c = abrirMesa({ almacen: b.almacen })
+    const { cuando: _, ...vieja } = JSON.parse(String(b.almacen.valor)) as Record<string, unknown> // de otro día: se pregunta
+    const c = abrirMesa({ almacen: almacenFalso(JSON.stringify(vieja)) })
     llega(c, 'x1')
     dice(c, 'x1', { t: 'hola', clave })
     expect(ultimoPara(c, 'x1', 'sinAsiento')).toBeUndefined()
@@ -639,6 +640,21 @@ describe('asientos y reconexión', () => {
     c.mesa.retomarGuardada()
     expect(ultimoPara(c, 'x1', 'bienvenido')).toMatchObject({ asiento: asientoDe(b, 'c1') })
     expect(ultimoPara(c, 'x1', 'estado')).toBeDefined()
+  })
+
+  it('si el tablero se acaba de recargar y vuelve un celular de la mesa, la partida sigue sola', async () => {
+    const b = await partidaCon(2)
+    const clave = String(ultimoPara(b, 'c1', 'bienvenido')!.clave)
+    const c = abrirMesa({ almacen: b.almacen })
+    llega(c, 'x0')
+    dice(c, 'x0', { t: 'hola', clave: 'z'.repeat(32) }) // la clave de otra mesa no decide nada
+    expect(c.mesa.guardada.value).not.toBeNull()
+    llega(c, 'x1')
+    dice(c, 'x1', { t: 'hola', clave })
+    expect(c.mesa.guardada.value).toBeNull()
+    expect(ultimoPara(c, 'x1', 'bienvenido')).toMatchObject({ asiento: asientoDe(b, 'c1') })
+    expect(estadoDe(c).partida).toBe(estadoDe(b).partida)
+    expect(ultimoPara(c, 'x0', 'sinAsiento')).toBeDefined()
   })
 
   it('a quien juega sin que su saludo haya llegado le pide identificarse en vez de rechazarlo', async () => {

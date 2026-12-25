@@ -20,7 +20,7 @@ const pedido = tomarRegreso()
 export function CodigoSala({ error }: { error?: string }) {
   const [codigo, setCodigo] = useState('')
   const campo = useRef<HTMLInputElement>(null)
-  const [anterior] = useState(() => (error ? null : ultimaMesa()))
+  const [anterior] = useState(ultimaMesa)
   // Con una mesa a la que volver, el teclado no debe taparla
   useEffect(() => { if (!anterior) campo.current?.focus() }, [])
   const poner = (v: string) => {
@@ -72,7 +72,7 @@ export function Entrada({ mesa, info }: { mesa: MesaCelular; info: InfoSala }) {
   useEffect(() => { if (tomado && !ocupado) setColor(libre(COLORES, 'color')) }, [tomado?.id, ocupado])
 
   // Con la partida en marcha ya no se reparten asientos: solo se vuelve al propio.
-  if (info.etapa !== 'sala' || (pedido && info.asientos.length > 0)) return <Retomar mesa={mesa} info={info} alVolver={() => location.assign('/jugar')} />
+  if (info.etapa !== 'sala' || (pedido && info.asientos.length > 0)) return <Retomar mesa={mesa} info={info} alVolver={() => location.assign('/jugar?otra')} />
 
   async function entrar(): Promise<void> {
     setError(null)
@@ -87,7 +87,7 @@ export function Entrada({ mesa, info }: { mesa: MesaCelular; info: InfoSala }) {
   return (
     <form class="pantalla entrada" style={{ '--c': c.hex, '--t': c.tinta }} onSubmit={e => { e.preventDefault(); if (!falta && !ocupado) void entrar() }}>
       <section class="vitrina">
-        <header><Logo /><span>Mesa <b>{info.sala}</b></span></header>
+        <header><Logo forma="lado" /><span>Mesa <b>{info.sala}</b></span></header>
         <FichaVisor ficha={ficha} color={color} acabado={acabado} />
         <div class="vitrina-pie">
           <p><b>{fichaDe(ficha).nombre}</b>{fichaDe(ficha).lema}</p>
@@ -117,7 +117,7 @@ export function Entrada({ mesa, info }: { mesa: MesaCelular; info: InfoSala }) {
       <label class="campo"><span>Tu nombre</span>
         <input value={nombre} maxLength={14} autoComplete="given-name" autoCapitalize="words" enterkeyhint="go" placeholder="Como te dicen en la mesa" onInput={e => setNombre(e.currentTarget.value)} />
       </label>
-      {error && <p class="error" role="alert">{error}</p>}
+      {(error ?? mesa.motivoFuera.value) && <p class="error" role="alert">{error ?? mesa.motivoFuera.value}</p>}
       <footer>
         <button class="boton accion principal" type="submit" disabled={!!falta || ocupado}>{ocupado ? 'Entrando' : falta ?? 'Sentarme a jugar'}</button>
         <BotonGuia config={info.config} clase="boton oscuro bajo" />
@@ -150,7 +150,7 @@ function Retomar({ mesa, info, alVolver }: { mesa: MesaCelular; info: InfoSala; 
       <label class="campo"><span>Tu PIN, está en los ajustes o en la pantalla grande</span>
         <input class="pin" inputMode="numeric" autoComplete="one-time-code" maxLength={4} value={pin} onInput={e => setPin(e.currentTarget.value.replace(/\D/g, ''))} />
       </label>
-      {error && <p class="error" role="alert">{error}</p>}
+      {(error ?? mesa.motivoFuera.value) && <p class="error" role="alert">{error ?? mesa.motivoFuera.value}</p>}
       <footer><button class="boton accion principal" type="submit" disabled={!asiento || pin.length !== 4 || ocupado}>{!asiento ? 'Elige tu nombre' : 'Volver a jugar'}</button></footer>
     </form>
   )

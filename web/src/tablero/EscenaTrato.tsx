@@ -27,9 +27,9 @@ function Abanico({ monto }: { monto: number }) {
   return <span class="tq-abanico" style={{ '--n': billetes.length }}>{billetes.map((b, i) => <i key={i} style={{ '--i': i }}><Billete valor={b} /></i>)}</span>
 }
 
-/** Lo que pone uno sobre la mesa. Al cerrarse ya cambió de dueño: su costo anterior no se muestra. */
-function Cosas({ de, lote, estado, cruza }: { de: string; lote: Lote; estado: Estado; cruza: boolean }) {
-  const costo = (c: number) => (cruza ? '' : costoDe(estado, c))
+/** Lo que pone uno sobre la mesa. Si el cambio ya se cerró, la carta tiene otro dueño y lo que le costó al anterior no se sabe: no se muestra. */
+function Cosas({ de, lote, estado, cerrado }: { de: string; lote: Lote; estado: Estado; cerrado: boolean }) {
+  const costo = (c: number) => (cerrado ? '' : costoDe(estado, c))
   const filas = lote.casillas.length + Number(lote.dinero > 0) + Number(lote.salvoconductos > 0)
   const salir = `Salir libre${lote.salvoconductos > 1 ? ` × ${lote.salvoconductos}` : ''}`, fianza = economia.fianza * lote.salvoconductos
   if (filas === 0) return <p class="tq-nada">No entrega nada</p>
@@ -54,7 +54,7 @@ function Cosas({ de, lote, estado, cruza }: { de: string; lote: Lote; estado: Es
   )
 }
 
-function Lado({ quien, papel, lote, trae, estado, lado, cruza }: { quien: Asiento; papel: string; lote: Lote; trae: Lote; estado: Estado; lado: 'izq' | 'der'; cruza: boolean }) {
+function Lado({ quien, papel, lote, trae, estado, lado, cruza, cerrado }: { quien: Asiento; papel: string; lote: Lote; trae: Lote; estado: Estado; lado: 'izq' | 'der'; cruza: boolean; cerrado: boolean }) {
   const logra = gruposQueCierra(estado, trae.casillas, quien.id, lote.casillas)
   return (
     <section class={`tq-lado ${lado}`} style={tinte(quien)}>
@@ -62,7 +62,7 @@ function Lado({ quien, papel, lote, trae, estado, lado, cruza }: { quien: Asient
         <span class="tq-ficha"><Retrato ficha={quien.ficha} acabado={quien.acabado} color={quien.color} nombre={quien.nombre} /></span>
         <p><small>{cruza ? 'Recibe' : papel}</small><b>{quien.nombre}</b><strong>{soles(valorLote(estado, cruza ? trae : lote))}</strong></p>
       </header>
-      <Cosas de={quien.id} lote={lote} estado={estado} cruza={cruza} />
+      <Cosas de={quien.id} lote={lote} estado={estado} cerrado={cerrado} />
       {logra.length > 0 && <p class="tq-logra">{logra.map(s => <i key={s.clave} style={{ '--g': s.color }} />)}Completa {unir(logra.map(s => s.nombre))}</p>}
     </section>
   )
@@ -70,8 +70,8 @@ function Lado({ quien, papel, lote, trae, estado, lado, cruza }: { quien: Asient
 
 /** La mesa de cambio: cada persona con su ficha y lo que entrega, y las flechas en medio. Al cerrar, las cosas cruzan de lado.
  *  `papeles`: qué hace quien ofrece y qué hace quien responde. Cada quien conserva su lado aunque haya contraofertas. */
-export function Intercambio({ trato, izquierda = trato.previas?.[0]?.de ?? trato.de, estado, asientos, titulo, pie, papeles = ['', ''], cruza = false }: {
-  trato: Trato; izquierda?: string; estado: Estado; asientos: Asiento[]; titulo: ComponentChildren; pie?: ComponentChildren; papeles?: [string, string]; cruza?: boolean
+export function Intercambio({ trato, izquierda = trato.previas?.[0]?.de ?? trato.de, estado, asientos, titulo, pie, papeles = ['', ''], cruza = false, cerrado = cruza }: {
+  trato: Trato; izquierda?: string; estado: Estado; asientos: Asiento[]; titulo: ComponentChildren; pie?: ComponentChildren; papeles?: [string, string]; cruza?: boolean; /** Se cuenta algo que ya pasó. */ cerrado?: boolean
 }) {
   const caja = useRef<HTMLDivElement>(null)
   // Cuánto viaja cada lado: se mide, porque en vertical cruzan de arriba abajo
@@ -88,9 +88,9 @@ export function Intercambio({ trato, izquierda = trato.previas?.[0]?.de ?? trato
   return (
     <div class={`tq${cruza ? ' cruza' : ''}`} ref={caja} role="status">
       <h2 class="tq-titulo">{titulo}</h2>
-      <Lado quien={a} papel={izq.papel} lote={izq.lote} trae={der.lote} estado={estado} lado="izq" cruza={cruza} />
+      <Lado quien={a} papel={izq.papel} lote={izq.lote} trae={der.lote} estado={estado} lado="izq" cruza={cruza} cerrado={cerrado} />
       <FlechasCambio de={colorDe(a.color).hex} para={colorDe(b.color).hex} />
-      <Lado quien={b} papel={der.papel} lote={der.lote} trae={izq.lote} estado={estado} lado="der" cruza={cruza} />
+      <Lado quien={b} papel={der.papel} lote={der.lote} trae={izq.lote} estado={estado} lado="der" cruza={cruza} cerrado={cerrado} />
       <div class="tq-pie">{pie}</div>
     </div>
   )
@@ -153,5 +153,5 @@ export function Suceso({ trato, estado, asientos, apartado, alTerminar }: { trat
   const ofertas = [...(trato.previas ?? []), trato]
   const visible = frases.length === ofertas.length + 1 ? ofertas[Math.min(paso, ofertas.length - 1)]! : paso === 0 ? ofertas[0]! : trato
   return <Intercambio trato={visible} estado={estado} asientos={asientos} izquierda={ofertas[0]!.de} papeles={['Ofrece', 'Entregaría']}
-    titulo={<span key={paso} class="tq-frase">{frases[paso]}</span>} cruza={paso === ultimo} />
+    titulo={<span key={paso} class="tq-frase">{frases[paso]}</span>} cruza={paso === ultimo} cerrado />
 }
