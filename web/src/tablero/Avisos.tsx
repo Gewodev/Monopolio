@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'preact/hooks'
-import { casillas, cima, economia, propiedad, type Estado, type Lote } from '@soles/motor'
+import { casillas, cima, economia, grupos, propiedad, type Estado, type Lote } from '@soles/motor'
 import { colorDe, soles } from '../comun/catalogo.ts'
 import { Anfitrion } from '../comun/Anfitrion.tsx'
 import type { MesaTablero } from '../comun/contrato.ts'
+import { Icono } from '../comun/Icono.tsx'
 import { Retrato } from '../comun/Retrato.tsx'
+import { Disco } from './Placas.tsx'
 
 function useAhora(activo: boolean) {
   const [t, setT] = useState(Date.now())
@@ -34,48 +36,49 @@ export function Avisos({ mesa, estado }: { mesa: MesaTablero; estado: Estado }) 
   const quien = (id: string) => asientos.find(a => a.id === id)
   const Nombre = ({ id }: { id: string }) => <strong style={{ '--c': colorDe(quien(id)?.color ?? '').hex, '--t': colorDe(quien(id)?.color ?? '').tinta }}>{quien(id)?.nombre ?? 'El banco'}</strong>
   const turno = estado.jugadores[estado.turno]!
-  const lote = (l: Lote) => [...l.casillas.map(c => casillas[c]!.nombre), ...(l.dinero ? [soles(l.dinero)] : []), ...(l.salvoconductos ? [`${l.salvoconductos} salvoconducto${l.salvoconductos > 1 ? 's' : ''}`] : [])].join(', ')
-
-  const Cara = ({ id }: { id: string }) => { const a = quien(id); return a ? <Retrato ficha={a.ficha} acabado={a.acabado} color={a.color} nombre={a.nombre} /> : null }
+  const Lista = ({ l }: { l: Lote }) => (
+    <ul class="lote">
+      {l.dinero > 0 && <li class="plata">{soles(l.dinero)}</li>}
+      {l.casillas.map(c => { const p = propiedad(c), g = p.tipo === 'predio' ? grupos[p.grupo] : null; return <li key={c} style={g ? { '--g': g.color, '--gt': '#fff' } : undefined}>{p.nombre}</li> })}
+      {l.salvoconductos > 0 && <li>{l.salvoconductos} salvoconducto{l.salvoconductos > 1 ? 's' : ''}</li>}
+      {!l.dinero && !l.casillas.length && !l.salvoconductos && <li>Nada</li>}
+    </ul>
+  )
+  const Cara = ({ id }: { id: string }) => { const a = quien(id); return a ? <Disco asiento={a} /> : null }
 
   let aviso = null
   if (!animando) switch (f.tipo) {
-    case 'tirar': aviso = <><Cara id={turno.id} /><p><Nombre id={turno.id} /> {turno.comisaria !== null ? 'busca salir de la Comisaría' : estado.dobles ? 'sacó dobles y tira otra vez' : 'lanza los dados desde su celular'}</p></>; break
+    case 'tirar': aviso = <><Cara id={turno.id} /><p><Nombre id={turno.id} /> {turno.comisaria !== null ? 'busca salir de la Comisaría' : estado.dobles ? 'sacó dobles y lanza otra vez' : 'lanza los dados desde su celular'}</p></>; break
     case 'administrar': aviso = <><Cara id={turno.id} /><p><Nombre id={turno.id} /> puede construir, negociar o terminar</p></>; break
     case 'decidirCompra': {
       const { precio } = propiedad(f.casilla)
       const alcanza = turno.efectivo >= precio
       aviso = (
         <>
-          <Anfitrion pose={alcanza ? 'piensa' : 'pobre'} clase="aviso-chuto" />
-          <div class="compra">
-            <p><Nombre id={turno.id} /> {alcanza ? 'está decidiendo…' : `tiene ${soles(turno.efectivo)}: no le alcanza`}</p>
-            <ul>
-              <li class={`si${alcanza ? '' : ' no-puede'}`}><b>Comprar</b><span>{soles(precio)}{alcanza ? `, le quedan ${soles(turno.efectivo - precio)}` : ''}</span></li>
-              <li><b>{estado.config.subastas ? 'Que se remate' : 'Dejarla libre'}</b><span>{estado.config.subastas ? 'pujan todos' : 'nadie la compra'}</span></li>
-            </ul>
-          </div>
           <Cara id={turno.id} />
+          <p><Nombre id={turno.id} /> decide</p>
+          <ul class="opciones-mesa">
+            <li class={alcanza ? 'si' : 'no-puede'}><b>Comprar por {soles(precio)}</b><span>{alcanza ? `Le quedan ${soles(turno.efectivo - precio)}` : `Solo tiene ${soles(turno.efectivo)}`}</span></li>
+            <li><b>{estado.config.subastas ? 'Rematar' : 'Dejarla libre'}</b><span>{estado.config.subastas ? 'Pujan todos' : 'Nadie la compra'}</span></li>
+          </ul>
         </>
       )
       break
     }
     case 'subasta': aviso = (
-      <>
-        <Anfitrion pose="remate" clase="aviso-chuto" />
-        <div class="remate">
-          <span>{f.objeto.clase === 'propiedad' ? casillas[f.objeto.casilla]!.nombre : f.objeto.clase === 'casa' ? 'La última casa' : 'El último hotel'}</span>
-          <output key={f.puja}>{f.lider ? soles(f.puja) : `Desde ${soles(economia.subastaMinima)}`}</output>
-          <ul>{f.enPie.map(id => <li key={id} class={id === f.lider ? 'gana' : ''}><Cara id={id} /><b>{quien(id)?.nombre}</b><small>{soles(estado.jugadores.find(j => j.id === id)?.efectivo ?? 0)}</small></li>)}</ul>
-        </div>
-      </>
+      <div class="remate">
+        <small>Remate</small>
+        <h2>{f.objeto.clase === 'propiedad' ? casillas[f.objeto.casilla]!.nombre : f.objeto.clase === 'casa' ? 'La última casa' : 'El último hotel'}</h2>
+        <output key={f.puja} class={f.lider ? '' : 'desde'}>{f.lider ? soles(f.puja) : `Desde ${soles(economia.subastaMinima)}`}</output>
+        <ul>{f.enPie.map(id => { const a = quien(id); return a && <li key={id} class={id === f.lider ? 'gana' : ''}><Retrato ficha={a.ficha} acabado={a.acabado} color={a.color} nombre={a.nombre} /><span>{a.nombre}</span><small>{id === f.lider ? 'Va ganando' : soles(estado.jugadores.find(j => j.id === id)?.efectivo ?? 0)}</small></li> })}</ul>
+      </div>
     ); break
-    case 'deuda': aviso = <><Anfitrion pose="pobre" clase="aviso-chuto" /><p><Nombre id={f.deudor} /> debe <b>{soles(f.partes.reduce((s, p) => s + p.monto, 0))}</b> {f.partes.length === 1 && quien(f.partes[0]!.a) ? <>a <Nombre id={f.partes[0]!.a} /></> : f.partes.length > 1 ? 'a los demás' : 'al banco'} y está reuniendo el dinero</p></>; break
+    case 'deuda': aviso = <><Anfitrion pose="pobre" clase="aviso-chuto" /><p><Nombre id={f.deudor} /> debe {soles(f.partes.reduce((s, p) => s + p.monto, 0))} {f.partes.length === 1 && quien(f.partes[0]!.a) ? <>a <Nombre id={f.partes[0]!.a} /></> : f.partes.length > 1 ? 'a los demás' : 'al banco'} y está reuniendo el dinero</p></>; break
     case 'trato': aviso = (
       <div class="oferta">
-        <div><Cara id={f.de} /><p><Nombre id={f.de} /> da</p><b>{lote(f.doy) || 'Nada'}</b></div>
-        <svg viewBox="0 0 48 48" width="48" height="48" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 17h34l-9-9M42 31H8l9 9" /></svg>
-        <div><Cara id={f.para} /><p><Nombre id={f.para} /> da</p><b>{lote(f.recibo) || 'Nada'}</b></div>
+        <div><Cara id={f.de} /><p><Nombre id={f.de} /> da</p><Lista l={f.doy} /></div>
+        <Icono nombre="tratos" tam={40} />
+        <div><Cara id={f.para} /><p><Nombre id={f.para} /> da</p><Lista l={f.recibo} /></div>
       </div>
     ); break
     case 'colocar': aviso = <><Anfitrion pose="obra" clase="aviso-chuto" /><p><Nombre id={f.jugador} /> elige dónde poner su {f.clase}</p></>; break
@@ -91,7 +94,7 @@ export function Avisos({ mesa, estado }: { mesa: MesaTablero; estado: Estado }) 
         <section class="ausente" role="alertdialog" aria-label="Jugador sin conexión">
           <p>Esperamos a <Nombre id={ausente} />, que perdió la conexión. Al abrir su celular vuelve solo.</p>
           <div>
-            <button class="boton sol" onClick={() => mesa.jugarPor(ausente)}>Jugar por su turno</button>
+            <button class="boton accion" onClick={() => mesa.jugarPor(ausente)}>Jugar por su turno</button>
             <Retirar mesa={mesa} id={ausente} />
           </div>
         </section>

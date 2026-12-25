@@ -3,6 +3,7 @@ import { casillas } from '@soles/motor'
 import { colorDe, soles } from '../comun/catalogo.ts'
 import type { Asiento } from '../comun/contrato.ts'
 import { Retrato } from '../comun/Retrato.tsx'
+import { Disco } from './Placas.tsx'
 import type { Escena } from './escena/index.ts'
 import type { Anuncio, Trozo } from './escena/anuncios.ts'
 
@@ -24,7 +25,7 @@ export function Relato({ escena, asientos, activo }: { escena: Escena; asientos:
   return (
     <>
       <div class={`bandas${activo ? ' si' : ''}`} aria-hidden="true" />
-      {anuncio?.tipo === 'turno' && <div class="rotulo-turno" style={tinte(anuncio.jugador)}><Cara id={anuncio.jugador} /><p><small>Es el turno de</small><b>{de(anuncio.jugador)?.nombre}</b></p></div>}
+      {anuncio?.tipo === 'turno' && <div class="rotulo-turno" >{de(anuncio.jugador) && <Disco asiento={de(anuncio.jugador)!} />}<p><small>Es el turno de</small><b>{de(anuncio.jugador)?.nombre}</b></p></div>}
       {anuncio?.tipo === 'suma' && (
         <div class={`rotulo-suma${anuncio.doble ? ' doble' : ''}`}>
           <b>{anuncio.dados[0] + anuncio.dados[1]}</b>

@@ -40,8 +40,8 @@ export interface Escena extends Animador {
   alMostrarCarta(fn: (si: boolean) => void): void
   /** Antes de empezar: el tablero gira despacio con las fichas de quienes ya entraron. `null` termina el paseo. */
   exhibir(asientos: Asiento[] | null): void
-  /** Cuánto de la pantalla puede ocupar el tablero en la vista general (0 a 1). */
-  reservar(alto: number, ancho: number): void
+  /** Cuánto de la pantalla puede ocupar el tablero en la vista general (0 a 1), y cuánto se corre hacia arriba. */
+  reservar(alto: number, ancho: number, subir?: number): void
   /** Escucha lo que la escena quiere decir en grande y la línea de relato. */
   alAnunciar(anuncio: (a: Anuncio | null) => void, relato: (t: Trozo[]) => void): void
   proyectar(casilla: number): { x: number; y: number; visible: boolean }
@@ -161,7 +161,7 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
   }
 
   /** Parte de la pantalla libre para el tablero: el resto es de los jugadores. */
-  let margen = { alto: 0.97, ancho: 0.98 }
+  let margen = { alto: 0.97, ancho: 0.98, subir: 0 }
   /** Distancia mínima en la que el tablero entero cabe en su parte de la pantalla. */
   function distanciaAjuste(th: number): number {
     sonda.aspect = camara.aspect
@@ -260,7 +260,7 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
     camara.up.set(-Math.sin(fi), 0, -Math.cos(fi))
     camara.lookAt(mirar)
     const lejos = Math.min(1, Math.max(0, (zoom - 0.6) / 0.4))
-    camara.setViewOffset(tamano.w, tamano.h, -dx * tamano.w, (-centroY * tamano.h * lejos) / 2 - dy * tamano.h, tamano.w, tamano.h)
+    camara.setViewOffset(tamano.w, tamano.h, -dx * tamano.w, ((-centroY + margen.subir * 2) * tamano.h * lejos) / 2 - dy * tamano.h, tamano.w, tamano.h)
     camara.updateMatrixWorld()
     mirarMovido = antes.distanceToSquared(camara.position) > 1e-6
     if (m.expuesta && !tiempo.activas) {
@@ -465,8 +465,8 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
       if (mundo) mostrarExhibidos(mundo, estaba)
       sucio = true
     },
-    reservar(alto, ancho) {
-      margen = { alto, ancho }
+    reservar(alto, ancho, subir = 0) {
+      margen = { alto, ancho, subir }
       claveEncuadre = ''
       sucio = true
     },
