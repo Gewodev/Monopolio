@@ -1,3 +1,4 @@
+import { Duenos, type Marca } from './duenos.ts'
 import {
   BoxGeometry, BufferGeometry, Color, CylinderGeometry, DoubleSide, Euler, Float32BufferAttribute, Group, InstancedMesh,
   Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, MirroredRepeatWrapping, Object3D, PlaneGeometry, Quaternion, RingGeometry,
@@ -54,6 +55,12 @@ export function ubicar(i: number): Ubic {
   const [x, z] = j === 0 ? ESQUINAS[s]! : lado.p(j)
   return { x, z, theta: lado.th, nx: lado.nx, nz: lado.nz, lx: lado.nz, lz: -lado.nx, esquina: j === 0 }
 }
+
+/**
+ * Desde dónde se lee la casilla. La fila del fondo va derecha para quien está al frente, así la cámara nunca da la vuelta entera
+ * y en la vista general solo quedan de costado las dos columnas.
+ */
+export const mira = (i: number): number => (Math.floor(i / 9) === 2 ? 0 : ubicar(i).theta)
 
 /** Punto sobre la casilla, con desplazamientos en su sistema (hacia afuera y a lo largo). */
 export function enCasilla(i: number, afuera: number, a: number, y = Y_SUPERFICIE): Vector3 {
@@ -245,7 +252,8 @@ export interface Mundo {
   volteo(casilla: number, dur: number, paso: (k: number, casilla: Mesh<BufferGeometry, MeshStandardMaterial>) => void): Promise<void>
   mazos: Record<NombreMazo, Group>
   marcas: InstancedMesh
-  marcasEstado: Map<number, { color: Color; esc: number }>
+  marcasEstado: Map<number, Marca>
+  duenos: Duenos
   dados: [Object3D, Object3D]
   monedas: InstancedMesh
   billetes: Map<number, InstancedMesh>
@@ -274,6 +282,8 @@ export interface Mundo {
   sirena: number
   /** Filete del borde de la mesa: toma el color de quien juega. */
   filete: MeshStandardMaterial
+  /** Algo llegó tarde (una imagen) y hay que volver a dibujar. */
+  alRepintar: () => void
   /** Avisa si hay una carta al frente, para que la interfaz despeje la pantalla. */
   alFrente: (si: boolean) => void
   /** Lo que la interfaz debe decir en grande; `null` lo retira. */
@@ -400,12 +410,13 @@ export async function construirMundo(renderer: WebGLRenderer, tiempo: Tiempo, so
   let cuenta = 0
   const placaDe = (id: number): BufferGeometry => {
     const g = (id % 9 === 0 ? placaEsquina : placaLado).clone()
-    const r = rectangulo(id)
+    const r = rectangulo(id), alReves = mira(id) !== ubicar(id).theta
     const uv = g.attributes.uv!
     const nuevo = new Float32Array(uv.count * 2)
     for (let k = 0; k < uv.count; k++) {
-      nuevo[k * 2] = r.u0 + uv.getX(k) * (r.u1 - r.u0)
-      nuevo[k * 2 + 1] = r.v0 + (1 - uv.getY(k)) * (r.v1 - r.v0)
+      const x = alReves ? 1 - uv.getX(k) : uv.getX(k), y = alReves ? 1 - uv.getY(k) : uv.getY(k)
+      nuevo[k * 2] = r.u0 + x * (r.u1 - r.u0)
+      nuevo[k * 2 + 1] = r.v0 + (1 - y) * (r.v1 - r.v0)
     }
     g.setAttribute('uv', new Float32BufferAttribute(nuevo, 2))
     for (const a of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(a)) g.deleteAttribute(a)
@@ -476,6 +487,9 @@ export async function construirMundo(renderer: WebGLRenderer, tiempo: Tiempo, so
   marcas.castShadow = true
   marcas.frustumCulled = false
   raiz.add(marcas)
+
+  const duenos = new Duenos(tex, () => mundo.alRepintar())
+  raiz.add(duenos.malla)
 
   const unDado = (): Object3D => {
     const d = dado.clone(true)
@@ -618,6 +632,7 @@ export async function construirMundo(renderer: WebGLRenderer, tiempo: Tiempo, so
     mazos,
     marcas,
     marcasEstado: new Map(),
+    duenos,
     dados,
     monedas,
     billetes,
@@ -638,6 +653,7 @@ export async function construirMundo(renderer: WebGLRenderer, tiempo: Tiempo, so
     filete,
     expuesta: null,
     alFrente: () => undefined,
+    alRepintar: () => undefined,
     anunciar: () => undefined,
     acercar: () => undefined,
     pagado: () => undefined,
@@ -669,6 +685,7 @@ export async function construirMundo(renderer: WebGLRenderer, tiempo: Tiempo, so
       marcas.count = i
       marcas.instanceMatrix.needsUpdate = true
       if (marcas.instanceColor) marcas.instanceColor.needsUpdate = true
+      duenos.escribir(mundo.marcasEstado, new Set(mundo.construcciones.map(c => c.casilla)))
     },
     escribirConstrucciones() {
       const items: Item[] = []
@@ -676,7 +693,7 @@ export async function construirMundo(renderer: WebGLRenderer, tiempo: Tiempo, so
       for (const c of mundo.construcciones) {
         const base = enCasilla(c.casilla, SOLAR, c.kind === 'casa' ? (c.idx - 1.5) * 0.228 : 0, Y_SUPERFICIE + 0.004 + c.dy)
         const e = c.esc * (c.kind === 'casa' ? 1.06 : 1.28)
-        const m = new Matrix4().compose(base, new Quaternion().setFromEuler(new Euler(0, ubicar(c.casilla).theta, 0)), new Vector3(e, e, e))
+        const m = new Matrix4().compose(base, new Quaternion().setFromEuler(new Euler(0, mira(c.casilla), 0)), new Vector3(e, e, e))
         ;(c.kind === 'casa' ? items : hot).push({ m, color: BLANCO })
       }
       casas.set(items)
