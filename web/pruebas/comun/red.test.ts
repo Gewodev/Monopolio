@@ -285,6 +285,25 @@ describe('jugadas', () => {
     expect(new Set(ids).size).toBe(1)
   })
 
+  it('si su saludo se pierde, se identifica de nuevo y su jugada llega igual', async () => {
+    const c = enPartida({ tiempoRespuesta: 60_000 })
+    const sala = { t: 'sala', info: { sala: 'ABCD', partida: 'P1', etapa: 'jugando', asientos: [], config: {}, pausada: false } as never }
+    const saludos = (): number => c.enlace().enviados.filter(m => m.t === 'hola').length
+    c.enlace().entrega(sala) // la que llega junto con el primer saludo: no hace falta repetirlo
+    expect(saludos()).toBe(1)
+    c.reloj.avanzar(1500)
+    const p = c.mesa.jugar({ tipo: 'tirar' })
+    c.enlace().entrega(sala)
+    expect(saludos()).toBe(2)
+    expect(c.mesa.vista.value).not.toBeNull()
+    c.enlace().entrega({ t: 'bienvenido', asiento: 'a1', clave: CLAVE, pin: '1234' })
+    const ids = c.enlace().enviados.filter(m => m.t === 'jugada').map(m => (m.s as { id: string }).id)
+    expect(ids).toHaveLength(2)
+    expect(new Set(ids).size).toBe(1)
+    c.enlace().entrega({ t: 'respuesta', id: ids[0], ok: true })
+    await expect(p).resolves.toEqual({ ok: true })
+  })
+
   it('si se corta antes de la respuesta, la reenvía con el mismo id al volver', async () => {
     const c = enPartida({ tiempoRespuesta: 60_000 })
     const p = c.mesa.jugar({ tipo: 'tirar' })

@@ -28,6 +28,8 @@ type Estado = EstadoConexion | 'sinTablero' | 'salaNoExiste' | 'lleno' | 'fuera'
 
 const TOPE_SALA = 10_000
 const TOPE_VIGILANCIA = 2_500
+/** Lo que se espera antes de repetir un saludo que el tablero no contestó. */
+const REPETIR_SALUDO = 1_000
 const ESPERA_MAX = 4_000
 const BASE_RECONEXION = 500
 /** Más despacio si la mesa no existe: ocho celulares insistiendo parecerían alguien probando códigos. */
@@ -73,6 +75,7 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
   let sinMesaDesde: number | null = null
   let cancelarReconexion: (() => void) | null = null
   let ultimoMensaje = 0
+  let saludadoEn = 0
   let cancelarVigilancia: (() => void) | null = null
   const pulso = crearPulso({ reloj, enviar: () => enviarRelevo({ t: 'pulso' }), alMorir: () => darPorMuerta() })
   /** Mensajes de sala (entrar, perfil, retomar) que esperan a que el tablero esté conectado. */
@@ -112,6 +115,12 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
 
   function enviarRelevo(m: object): void {
     socket?.enviar(JSON.stringify(m))
+  }
+
+  /** Dice al tablero de quién es este celular. */
+  function saludar(): void {
+    saludadoEn = reloj.ahora()
+    enviarRelevo({ t: 'hola', clave: sesion?.clave })
   }
 
   /** Manda al tablero, o lo deja en cola hasta que vuelva. */
@@ -177,8 +186,12 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
     switch (m.t) {
       case 'sala':
         info.value = m.info
-        // Al reconectar en plena partida, el tablero saluda antes de reconocer la clave: lo que se veía sigue en pantalla.
-        if (sesion && vista.value && m.info.etapa !== 'sala') return
+        if (sesion && m.info.etapa !== 'sala') {
+          // Tengo asiento y el tablero no me reconoce: el saludo no le llegó. Sin insistir, mi turno quedaría trabado.
+          if (reloj.ahora() - saludadoEn >= REPETIR_SALUDO) saludar()
+          // Al reconectar en plena partida, el tablero avisa antes de reconocer la clave: lo que se veía sigue en pantalla.
+          if (vista.value) return
+        }
         vista.value = null
         opciones.value = []
         esperando.value = []
@@ -202,6 +215,7 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
         expulsado = false
         conexion.value = 'lista'
         cerrarEsperaSala({ ok: true })
+        enviarJugada() // la que se pidió antes de ser reconocido; si ya llegó, el tablero sabe que es la misma
         return
       case 'noEntra':
         cerrarEsperaSala(m.campo ? { ok: false, motivo: m.motivo, campo: m.campo } : { ok: false, motivo: m.motivo })
@@ -246,7 +260,7 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
         sinMesaDesde = null
         conexion.value = 'lista'
         reintento = 0
-        enviarRelevo({ t: 'hola', clave: sesion?.clave })
+        saludar()
         for (const m2 of enCola.splice(0)) enviarRelevo(m2)
         enviarJugada()
         return
@@ -329,7 +343,7 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
     }
     if (!listo()) return // ya se está reconectando: el «conectado» traerá el saludo
     const enviadoEn = reloj.ahora()
-    enviarRelevo({ t: 'hola', clave: sesion?.clave })
+    saludar()
     cancelarVigilancia?.()
     cancelarVigilancia = reloj.tras(TOPE_VIGILANCIA, () => {
       cancelarVigilancia = null
