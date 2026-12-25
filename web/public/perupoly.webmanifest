@@ -1,0 +1,14 @@
+{
+  "name": "PERUPOLY",
+  "short_name": "PERUPOLY",
+  "lang": "es-PE",
+  "start_url": "/jugar",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#161320",
+  "theme_color": "#161320",
+  "icons": [
+    { "src": "/icono.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" },
+    { "src": "/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
