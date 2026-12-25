@@ -535,34 +535,8 @@ async function marcarDueno(m: Mundo, casilla: number, id: string, color: Color, 
   })
 }
 
-/** Los títulos de un trato se ponen frente a frente, cada grupo del lado de quien lo da, y cruzan hacia su nuevo dueño. */
-async function cruzarTitulos(m: Mundo, trato: Trato): Promise<void> {
-  // Si los dos marcadores están del mismo lado, quien propone va a la izquierda
-  const s = m.lado(trato.de) > m.lado(trato.para) ? 1 : -1
-  const grupos = [{ lado: s, a: trato.para, casillas: trato.doy.casillas }, { lado: -s, a: trato.de, casillas: trato.recibo.casillas }]
-  const cartas = await Promise.all(grupos.flatMap(g => g.casillas.map(async (casilla, i) => ({ ...g, casilla, i, n: g.casillas.length, c: await crearCarta(m, `titulo-${casilla}`, 'dorso-titulo') }))))
-  const parada = m.parada(), alto = parada ? 0.28 : 0.56, centro = parada ? 0.5 : 0.42
-  // Con varias cartas se abren en abanico, cada una un poco delante de la anterior
-  const pose = (x: (typeof cartas)[number], lado: number) => (): Pose => {
-    const paso = Math.min(parada ? 0.2 : 0.14, (parada ? 0.4 : 0.42) / Math.max(1, x.n - 1)), k = x.i - (x.n - 1) / 2
-    const p = m.presentar(alto, lado * centro + k * paso, parada ? 0.3 : 0.06, 50 / 80)
-    p.p.add(new Vector3(0, 0, 0.012 * x.i).applyQuaternion(p.q))
-    p.q.multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), -k * 0.07))
-    return p
-  }
-  const enMesa = (casilla: number) => (): Pose => ({ p: enCasilla(casilla, 0, 0, 0.3), q: tendida(true, mira(casilla)), s: 0.6 })
-  await Promise.all(cartas.map((x, n) => m.tiempo.espera(n * 110).then(async () => {
-    m.sonido.reproducir('carta')
-    await mover(m, x.c.grupo, enMesa(x.casilla), pose(x, x.lado), 620, 0.5)
-    await sostener(m, x.c.grupo, pose(x, x.lado), 900 + (cartas.length - 1 - n) * 110)
-  })))
-  m.sonido.reproducir('aire')
-  await Promise.all(cartas.map(x => mover(m, x.c.grupo, pose(x, x.lado), pose(x, -x.lado), 700, x.lado * s > 0 ? 0.35 : -0.2)))
-  m.sonido.reproducir('trato')
-  await Promise.all(cartas.map(x => sostener(m, x.c.grupo, pose(x, -x.lado), 450)))
-  await Promise.all(cartas.map(x => alCelular(m, x.c.grupo, pose(x, -x.lado), x.a, 0.3, 50 / 80)))
-  cartas.forEach(x => x.c.soltar())
-}
+/** ¿Negocian dos que no tienen el turno? */
+const tratoAjeno = (t: Trato, e: Estado): boolean => { const id = e.jugadores[e.turno]?.id; return t.de !== id && t.para !== id }
 
 /** Sobre que viaja entre dos fichas (propuesta o respuesta de un trato). */
 async function volarSobre(m: Mundo, de: string, para: string): Promise<void> {
@@ -847,6 +821,8 @@ async function manejar(m: Mundo, ev: Evento, asientos: Asiento[], despues: Estad
         void pagarCompra(m, ev.de, ev.a, ev.monto)
         return
       }
+      // Lo del trato ya se vio cruzar: solo se mueven los saldos
+      if (ev.motivo === 'trato') return void pagar(m, ev.de, ev.a, ev.monto, false)
       const donde = ficha(m, ev.de)?.casilla
       if (ev.motivo === 'alquiler' && donde !== undefined && despues.titulos[donde]?.dueno === ev.a) return cobrarAlquiler(m, ev, donde, despues)
       return pagar(m, ev.de, ev.a, ev.monto)
@@ -957,12 +933,15 @@ async function manejar(m: Mundo, ev: Evento, asientos: Asiento[], despues: Estad
       if (!siguen.some(x => x.tipo === 'propiedad')) await exponer(m, null)
       return
     }
+    // Entre otros dos, el turno sigue: ni cámara ni espera. Lo que cierren se cuenta después
     case 'tratoPropuesto': {
+      if (tratoAjeno(ev.trato, despues)) return
       m.sonido.reproducir('propuesta')
       return volarSobre(m, ev.trato.de, ev.trato.para)
     }
     case 'tratoCerrado': {
-      if (ev.como === 'anulado') return
+      // Una contraoferta cierra la anterior y abre otra: no es un rechazo
+      if (ev.como === 'anulado' || tratoAjeno(ev.trato, despues) || siguen.some(x => x.tipo === 'tratoPropuesto')) return
       if (ev.como !== 'aceptado') {
         await volarSobre(m, ev.trato.para, ev.trato.de)
         m.sonido.reproducir('sintrato')
@@ -971,14 +950,13 @@ async function manejar(m: Mundo, ev: Evento, asientos: Asiento[], despues: Estad
         return
       }
       tomaGeneral(m)
-      if (ev.trato.doy.casillas.length + ev.trato.recibo.casillas.length > 0) {
-        m.toma.luz = 0.5
-        m.alFrente(true)
-        await cruzarTitulos(m, ev.trato)
-        m.alFrente(false)
-        m.toma.luz = 1
-      } else m.sonido.reproducir('trato')
-      await flotar(m, '¡Trato hecho!', new Vector3(0, 1.2, 0), SOL, TINTA, 1100, 2)
+      m.anunciar({ tipo: 'trato', trato: ev.trato })
+      await m.tiempo.espera(450)
+      m.sonido.reproducir('aire')
+      await m.tiempo.espera(900)
+      m.sonido.reproducir('trato')
+      await m.tiempo.espera(1300)
+      m.anunciar(null)
       return
     }
     case 'deuda': {

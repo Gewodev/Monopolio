@@ -1,0 +1,4 @@
+/* Las flechas: van y vienen apenas, y un brillo las recorre hacia quien recibe */
+.flechas { display: block; width: calc(15 * var(--u, 1rem)); height: auto; overflow: visible; } .flecha-una { animation: flecha-va 2.6s ease-in-out infinite; } @keyframes flecha-va { 50% { transform: translateX(5px); } }
+.flecha-brillo { fill: rgb(255 251 240 / .32); animation: flecha-luz 2.6s cubic-bezier(.5, 0, .3, 1) infinite; } @keyframes flecha-luz { 0%, 15% { transform: none; } 75%, 100% { transform: translateX(270px); } }
+@media (prefers-reduced-motion: reduce) { .flecha-una, .flecha-brillo { animation: none; } }

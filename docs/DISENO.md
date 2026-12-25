@@ -147,7 +147,7 @@ Vertical, a una mano, con las acciones abajo.
 - **Propiedades:** tarjetas por grupo con el avance del conjunto. Al tocar una se abre su título impreso y se voltea para ver la hipoteca. Desde ahí se construye, vende o hipoteca, viendo antes cuánto queda.
 - **Construcciones:** cada terreno muestra sus cuatro solares con casitas verdes o el hotel rojo.
 - **Tratos:** dos bandejas, "doy" y "recibo", y resumen claro antes de enviar.
-- **Un cambio en la pantalla grande:** si es de quien tiene el turno, el signo va al centro, cada quien con lo que entrega a su lado y una idea para el resto abajo (`EscenaTrato.tsx`). Si es entre otros dos, solo una etiqueta chica fuera del tablero: ni el marco amarillo ni las casillas encendidas compiten con quien lanza.
+- **Un cambio en la pantalla grande:** si negocia quien tiene el turno, cada quien va a un costado con lo que entrega y las flechas al centro (`EscenaTrato.tsx`); se aparta mientras hay una jugada en marcha. Si son otros dos, solo una etiqueta chica. Lo que esos dos cerraron se cuenta al terminar el turno: «¡Alto! Ocurrió algo mientras jugaban», la historia de las ofertas (`comun/narrar.ts`) y el cruce. Nada de eso frena los dados: si se lanzan, el relato se encoge a una etiqueta.
 - **Lo que costó cada terreno:** `Titulo.costo` guarda el precio, la puja o el dinero de una venta simple; en un cambio con más cosas queda en `null`.
 - **Subasta:** puja actual, botones de aumento rápido y retirarse.
 - **Configuración:** nombre, sonido, vibración, movimiento reducido, tamaño de texto, PIN y salir.

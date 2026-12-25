@@ -9,7 +9,7 @@ import type { Acabado, Asiento, Gesto, InfoSala, MesaCelular, Perfil } from '../
  * Mesa de mentira para ver cada situación sin tablero: el motor real corre en memoria.
  * Solo se usa en desarrollo (`/jugar?demo=compra`). Jugador "yo" es quien mira; los demás juegan solos.
  */
-export const ESCENARIOS = ['compra', 'subasta', 'deuda', 'trato', 'comisaria', 'rica', 'sala', 'fin', 'colocar', 'partida', 'cobro', 'pago', 'carta', 'espera', 'cambio', 'ideas', 'propio', 'peaje', 'debes', 'corto', 'puja', 'sinefectivo', 'truque', 'quiebra', 'cierres', 'corte'] as const
+export const ESCENARIOS = ['compra', 'subasta', 'deuda', 'trato', 'comisaria', 'rica', 'sala', 'fin', 'colocar', 'partida', 'cobro', 'pago', 'carta', 'espera', 'cambio', 'ideas', 'propio', 'peaje', 'debes', 'corto', 'puja', 'sinefectivo', 'truque', 'quiebra', 'cierres', 'corte', 'propuesto'] as const
 export type Escenario = (typeof ESCENARIOS)[number]
 
 const COLOR_DE: Record<string, string> = { yo: 'carmin', rosa: 'anil', bruno: 'maiz', tito: 'hoja' }
@@ -60,6 +60,13 @@ function preparar(escenario: Escenario, e: Estado): void {
         doy: { dinero: 0, casillas: [casilla], salvoconductos: 0 },
         recibo: { dinero: 120, casillas: [], salvoconductos: 0 },
       }]
+      break
+    }
+    // Yo propuse y me toca lanzar: el aviso acompaña sin estorbar.
+    case 'propuesto': {
+      e.turno = idx('yo')
+      poseer('rosa', [idCasillas[4]!]); poseer('yo', [idCasillas[5]!])
+      e.fases = [{ tipo: 'tirar' }, { tipo: 'trato', id: 1, de: 'yo', para: 'rosa', doy: { dinero: 120, casillas: [], salvoconductos: 0 }, recibo: { dinero: 0, casillas: [idCasillas[4]!], salvoconductos: 0 } }]
       break
     }
     // Un cambio cargado: hipoteca, dinero y grupos que se completan de los dos lados.
