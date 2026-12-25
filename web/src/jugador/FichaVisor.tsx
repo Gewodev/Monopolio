@@ -7,7 +7,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import type { Acabado } from '../comun/contrato.ts'
 import { Retrato } from '../comun/Retrato.tsx'
 import { colorDe } from '../comun/catalogo.ts'
-import { cargarModelo, vestirFicha } from '../comun/modelos.ts'
+import { cargarModelo, liberarClonados, liberarModelos, vestirFicha } from '../comun/modelos.ts'
 import { ajustes } from '../comun/ajustes.ts'
 
 /**
@@ -105,6 +105,8 @@ export function FichaVisor({ ficha, color, acabado }: { ficha: string; color: st
       host.removeEventListener('pointerup', soltar)
       host.removeEventListener('pointercancel', soltar)
       estado.current = null
+      liberarClonados(pivote)
+      liberarModelos('/modelos/') // durante la partida no se usan y pesan mucho
       entorno.dispose()
       renderer.dispose()
       renderer.forceContextLoss()
@@ -126,9 +128,11 @@ export function FichaVisor({ ficha, color, acabado }: { ficha: string; color: st
       m.scale.setScalar(k)
       m.position.set(-centro.x * k, -centro.y * k, -centro.z * k)
       await actual.preparar(m)
-      if (cancelado || estado.current !== actual) return
+      if (cancelado || estado.current !== actual) { liberarClonados(m); return }
+      liberarClonados(actual.pivote)
       actual.pivote.clear()
       actual.pivote.add(m)
+      liberarModelos('/modelos/', `/modelos/${ficha}.glb`) // recorrer las ocho no debe dejarlas todas en memoria
       actual.girar()
       setLista(true)
     }).catch(() => {
