@@ -4,8 +4,8 @@ import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { cartaHtml, dorsoHtml, dorsoTituloHtml, postalHtml, reversoHtml, tituloHtml } from '../../web/src/arte/cartas.ts'
-import { huancaSvg } from '../../web/src/arte/huancas.ts'
-import { RAIZ, SALIDA, fotoCss, imprimir, navegador, tablero, tarjetas, url } from './estilo.mjs'
+import { ALTO, ANCHO, GRABAR, VALORES, billete } from './billetes.mjs'
+import { RAIZ, SALIDA, imprimir, navegador, tablero, tarjetas, url } from './estilo.mjs'
 
 const que = process.argv.slice(2)
 const quiere = q => que.length === 0 || que.includes(q)
@@ -18,14 +18,14 @@ const comprables = tablero.casillas.filter(c => c.precio)
 const LISA = '<style>.carta-cara{border-radius:0!important;box-shadow:none!important}</style>'
 
 /** Reparte piezas en una lámina y anota dónde cortarlas. Cada pieza sale a sangre: las esquinas las redondea quien la muestra. */
-function lamina(nombre, piezas, cols, w, h) {
+function lamina(nombre, piezas, cols, w, h, extra = '') {
   if (!quiere(nombre)) return
   const html = piezas.map(([clave, c], i) => {
     const x = (i % cols) * (w + M), y = Math.floor(i / cols) * (h + M)
     cortes[clave] = { lamina: nombre, x, y, w, h }
     return `<div class="a" id="${clave}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;overflow:hidden">${c}</div>`
   }).join('')
-  imprimir(nombre, LISA + html, cols * (w + M), Math.ceil(piezas.length / cols) * (h + M))
+  imprimir(nombre, LISA + html + extra, cols * (w + M), Math.ceil(piezas.length / cols) * (h + M))
 }
 const carta = (clase, html) => `<div class="carta ${clase}"><div class="carta-cara">${html}</div></div>`
 
@@ -48,38 +48,7 @@ if (quiere('titulos')) {
   writeFileSync(join(RAIZ, 'web/public/cartas/filas.json'), dom.match(/<pre>(.*?)<\/pre>/)[1])
 }
 
-// ───────────────────────── Billetes: 100 × 50 mm a 14 px por mm
-const BW = 1400, BH = 700, mm = n => n * 14
-const BILLETES = {
-  200: { a: '#f4bd3c', b: '#4d3304', claro: '#ffe7a3', foto: 24, pose: 'fortuna', quien: 'ella', letra: 'Doscientos' },
-  100: { a: '#86b6f2', b: '#122f69', claro: '#d3e5fd', foto: 29, pose: 'saluda', quien: 'el', letra: 'Cien' },
-  50: { a: '#f5a56a', b: '#6a2905', claro: '#ffdcc0', foto: 14, pose: 'senala', quien: 'ella', letra: 'Cincuenta' },
-  20: { a: '#8bd5a0', b: '#0c4827', claro: '#d2f3da', foto: 31, pose: 'baile', quien: 'el', letra: 'Veinte' },
-  10: { a: '#f6a4c0', b: '#6c0e37', claro: '#ffdbe7', foto: 8, pose: 'saluda', quien: 'ella', letra: 'Diez' },
-}
-const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255)
-/** Una sola tinta: lo oscuro toma el color de la tinta y lo claro, el del papel. */
-const unaTinta = (id, b, claro) => `<svg width="0" height="0" style="position:absolute"><filter id="${id}" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values=".32 .56 .12 0 0 .32 .56 .12 0 0 .32 .56 .12 0 0 0 0 0 1 0"/><feComponentTransfer>${['R', 'G', 'B'].map((c, i) => `<feFunc${c} type="table" tableValues="${rgb(b)[i].toFixed(3)} ${((rgb(b)[i] + rgb(claro)[i]) / 2).toFixed(3)} ${rgb(claro)[i].toFixed(3)}"/>`).join('')}</feComponentTransfer></filter></svg>`
-/** Roseta de seguridad: elipses finas giradas. */
-const roseta = (x, y, r, color, n = 30) => `<svg class="a" style="left:0;top:0" width="${BW}" height="${BH}"><g transform="translate(${x} ${y})" fill="none" stroke="${color}" stroke-width="1.6">${Array.from({ length: n }, (_, i) => `<ellipse rx="${r}" ry="${r * 0.62}" transform="rotate(${(i * 180) / n})"/>`).join('')}</g></svg>`
-const ondas = color => `<svg class="a" style="left:0;top:0" width="${BW}" height="${BH}">${Array.from({ length: 30 }, (_, j) => { let d = ''; for (let x = 0; x <= BW; x += 20) d += `${x ? 'L' : 'M'}${x} ${(BH / 2 + (j - 14.5) * 20 * (0.4 + 0.6 * Math.abs(Math.cos(x / 260))) + 16 * Math.sin(x / 90 + j / 9)).toFixed(1)}`; return `<path d="${d}" fill="none" stroke="${color}" stroke-width="1.5" opacity=".34"/>` }).join('')}</svg>`
-const cenefa = (y, b, a) => `<div class="a" style="left:${mm(4)}px;right:${mm(4)}px;top:${y}px;height:${mm(4)}px;background:${b};overflow:hidden"><svg width="${BW}" height="${mm(4)}">${Array.from({ length: 24 }, (_, k) => { const x = k * 56 + 28 - 6, c = mm(2); return `<path d="M${x} ${c - 22}l28 22-28 22-28-22z" fill="${a}"/><path d="M${x} ${c - 11}l14 11-14 11-14-11z" fill="${b}"/>` }).join('')}</svg></div>`
-function billete(v, { a, b, claro, foto, pose, quien, letra }) {
-  const id = `t${v}`
-  const cx = mm(56), cy = mm(25), r = mm(14.6)
-  const num = `font-family:'Archivo Variable';font-weight:900;line-height:.74;letter-spacing:-.04em;color:${b}`
-  return `${unaTinta(id, b, claro)}<div class="a" style="inset:0;background:${claro}"></div><div class="a" style="inset:${mm(2.5)}px;background:${a};overflow:hidden">
-      <div class="a" style="inset:-${mm(2.5)}px">${ondas(b)}</div></div>
-    <div class="a" style="left:${mm(44)}px;top:${mm(8)}px;width:${mm(52)}px;height:${mm(34)}px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 30%)"><div style="position:absolute;inset:0;filter:contrast(1.25) url(#${id})">${fotoCss(foto, 0, 0, mm(52), mm(34), 'billete')}</div>
-      <div class="a" style="inset:0;background:repeating-linear-gradient(-28deg,${claro} 0 1.6px,transparent 1.6px 5.4px);opacity:.42"></div></div>
-    ${roseta(cx, cy, r * 1.17, b)}<div class="a" style="left:${cx - r}px;top:${cy - r}px;width:${2 * r}px;height:${2 * r}px;border-radius:50%;background:${claro};border:7px solid ${b};overflow:hidden"><div style="filter:url(#${id})">${huancaSvg(pose, { quien, vista: '82 56 436 436' }).replace('<svg ', `<svg style="display:block;width:100%;height:auto" `)}</div></div>
-    <div class="a" style="inset:${mm(2.5)}px;border:7px solid ${b}"></div>${cenefa(mm(4), b, a)}${cenefa(BH - mm(8), b, a)}
-    <b class="a" style="left:${mm(5.6)}px;top:${mm(10.4)}px;font-size:${mm(3.3)}px;line-height:1;font-weight:800;font-family:'Figtree Variable';color:${b}">Banco Perupoly</b>
-    <b class="a" data-ajusta="${mm(34)}" style="left:${mm(5)}px;top:${mm(17.4)}px;font-size:${mm(21)}px;font-stretch:${v >= 100 ? 78 : 100}%;${num}">${v}</b>
-    <b class="a" style="left:${mm(5.6)}px;bottom:${mm(9.8)}px;font-size:${mm(3.3)}px;line-height:1.05;font-weight:800;font-family:'Figtree Variable';color:${b}">${letra}<br><span style="font-weight:600">soles de juego</span></b>
-    ${[`top:${mm(9.4)}px`, `bottom:${mm(9.4)}px`].map(p => `<b class="a" style="right:${mm(5.2)}px;${p};padding:${mm(1.3)}px ${mm(1.8)}px ${mm(1.2)}px;border-radius:${mm(1)}px;background:${a};font-size:${mm(6)}px;font-stretch:100%;${num}">${v}</b>`).join('')}`
-}
-lamina('billetes', Object.entries(BILLETES).map(([v, b]) => [`billete-${v}`, billete(+v, b)]), 2, BW, BH)
+lamina('billetes', VALORES.map(v => [`billete-${v}`, billete(v)]), 2, ANCHO, ALTO, GRABAR)
 
 // ───────────────────────── Monedas: borde y centro de distinto metal en las de 5 y 2
 const ORO = ['#fff0b0', '#e6b93f', '#a87716'], PLATA = ['#ffffff', '#c3c9d4', '#838b9b']
