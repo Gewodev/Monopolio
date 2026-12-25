@@ -29,8 +29,8 @@ export function Llegada({ paso, asientos, yo, alSeguir }: { paso: Extract<Paso, 
     <button type="button" class={`cartel-llega${dueno ? ' con-dueno' : ''}`} style={dueno ? tono(dueno) : undefined} onClick={alSeguir}>
       <FotoLugar id={paso.casilla} />
       <span class="cartel-que" role="status">
+        {dueno && <span class="cartel-dueno"><Disco a={dueno} tam={34} />{paso.dueno === yo ? 'Es tuyo' : `Es de ${dueno.nombre}`}</span>}
         <b>{lugar(paso.casilla)}</b>
-        {dueno && <span class="cartel-dueno"><Disco a={dueno} tam={28} />{paso.dueno === yo ? 'Es tuyo' : `Es de ${dueno.nombre}`}</span>}
         <span>{paso.texto}</span>
       </span>
       <MiniTablero casilla={paso.casilla} />
