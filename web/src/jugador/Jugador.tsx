@@ -28,7 +28,7 @@ import { Icono, type NombreIcono } from './iconos.tsx'
 import { Mapa } from './Mapa.tsx'
 import { Llegada } from './Llegada.tsx'
 import { VerPaso } from './Paso.tsx'
-import { conPantalla, pasosDe, type Paso } from './pasos.ts'
+import { conPantalla, pasosDe, queSigue, type Paso } from './pasos.ts'
 import { Disco, Reloj, tono, useEchado } from './piezas.tsx'
 import { claveEscena, contar, haciendo, nombreDe, opcion, turnosHasta, type Pestana } from './util.ts'
 import { Vuelos, type Vuelo } from './Vuelos.tsx'
@@ -265,6 +265,8 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
   const seguirPaso = () => setPasos(prev => prev.slice(1))
   // Lo que solo informa no tapa nada: se sigue jugando debajo.
   const paso = primero?.tipo === 'llega' ? undefined : primero
+  // En cuanto se toca «Pagar» o «Cobrar» ya se puede jugar lo que sigue, aunque la pantalla todavía esté saliendo.
+  const pagando = !!paso && paso.id !== movido
   // El dinero de un cobro que todavía no se vio entra en la cuenta cuando se toca «Cobrar».
   const visto = (jugador?.efectivo ?? 0) - pasos.reduce((s, p) => s + (p.tipo === 'cobras' && p.id !== movido ? p.monto : 0), 0)
   const quien = esperando.find(id => id !== yo) ?? vista.jugadores[vista.turno]?.id ?? yo
@@ -273,11 +275,11 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
   const avisoVisto = primero || (escenaAbierta && aviso?.deFondo) ? null : aviso
   // Quien quebró ya no tiene cartas ni con qué negociar
   const fuera = !jugador?.activo && (pestana === 'cartas' || pestana === 'cambiar')
-  const tapado = escenaAbierta || !!paso || !!carta || !!obra || tratando || capa !== null
+  const tapado = escenaAbierta || pagando || !!carta || !!obra || tratando || capa !== null
 
   return (
     <main class={`juego${ancho ? ' ancho' : ''}`} style={tono(asiento)}>
-      <div class="panel" inert={tapado && (!ancho || !!paso)}>
+      <div class="panel" inert={tapado && (!ancho || pagando)}>
         <Cabecera asiento={asiento} nombre={jugador?.nombre ?? ''} estado={estado} efectivo={visto} cuenta={cuenta} delta={paso ? null : delta} onAjustes={() => setCapa('ajustes')} onBilletera={() => setCapa('billetera')} />
         <div class={`contenido en-${pestana}`} role="region" aria-label={PESTANAS.find(p => p.id === pestana)?.texto}>
           {fuera && <div class="aparte"><Anfitrion pose="saluda" quien="pareja" /><h2>Quedaste fuera</h2><p>Entregaste tu dinero y tus cartas. {f.tipo === 'fin' ? 'La partida ya terminó.' : 'Mira cómo sigue la partida en Tablero y en Jugadores.'}</p></div>}
@@ -312,7 +314,7 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
       {capa === 'billetera' && <Billetera efectivo={visto} alCerrar={() => setCapa(null)} />}
       {capa === 'ajustes' && <Ajustes mesa={mesa} asiento={asiento} pin={mesa.pin.value} asientos={info.asientos} onCerrar={() => setCapa(null)} />}
       {carta && <CartaAbierta {...carta} vista={vista} opciones={opciones} yo={yo} asientos={info.asientos} ocupado={enviando} jugar={jugar} cambiar={id => setCarta({ ...carta, id })} alCerrar={() => setCarta(null)} />}
-      {paso && <VerPaso key={paso.id} paso={paso} asientos={info.asientos} yo={yo} efectivo={visto} alMover={() => setMovido(paso.id)} alSeguir={seguirPaso} />}
+      {paso && <VerPaso key={paso.id} paso={paso} asientos={info.asientos} yo={yo} efectivo={visto} sigue={queSigue(vista, yo)} alMover={() => setMovido(paso.id)} alSeguir={seguirPaso} />}
       {primero?.tipo === 'llega' && <Llegada key={primero.id} paso={primero} asientos={info.asientos} yo={yo} alSeguir={seguirPaso} />}
       {nuevas[0] !== undefined && !paso && <Archivar key={nuevas[0]} id={nuevas[0]} />}
       <Vuelos items={vuelos} />
