@@ -18,10 +18,10 @@ import { Ajustes } from './Ajustes.tsx'
 import { Icono, type NombreIcono } from './iconos.tsx'
 import { Retrato } from './retrato.tsx'
 import { avisoDe, type Aviso } from './avisos.ts'
-import { Chuto } from '../comun/Chuto.tsx'
+import { Anfitrion } from '../comun/Anfitrion.tsx'
 import { cargarModelo } from '../comun/modelos.ts'
-import { JUEGO } from '../comun/marca.ts'
-import type { PoseChuto } from '../arte/chuto.ts'
+import { Logo } from '../comun/Logo.tsx'
+import type { Pose } from '../comun/Anfitrion.tsx'
 import { Vuelos, type Vuelo } from './Vuelos.tsx'
 import { nombreDe, type Pestana } from './util.ts'
 import './jugador.css'
@@ -149,8 +149,8 @@ export default function Jugador() {
   )
 }
 
-function Pantalla({ children, pose = 'saluda' }: { children: preact.ComponentChildren; pose?: PoseChuto }) {
-  return <main class="pantalla centrada"><p class="logo">{JUEGO}</p><Chuto pose={pose} />{children}</main>
+function Pantalla({ children, pose = 'saluda' }: { children: preact.ComponentChildren; pose?: Pose }) {
+  return <main class="pantalla centrada"><Logo /><Anfitrion pose={pose} />{children}</main>
 }
 
 function SalaEspera({ info, pin, yoId }: { info: InfoSala; pin: string | null; yoId: string }) {
@@ -162,12 +162,12 @@ function SalaEspera({ info, pin, yoId }: { info: InfoSala; pin: string | null; y
   }, [])
   return (
     <main class="pantalla sala-espera">
-      <p class="logo">{JUEGO}</p>
+      <Logo />
       {yo && <section class="mi-ficha" style={{ '--c': colorDe(yo.color).hex, '--t': colorDe(yo.color).tinta }}><Retrato ficha={yo.ficha} acabado={yo.acabado} color={yo.color} nombre={yo.nombre} tam={148} /><div><h1>{yo.nombre}</h1><p>Ya estás en la mesa <b>{info.sala}</b></p></div></section>}
       <ul>
         {info.asientos.filter(a => a.id !== yoId).map(a => <li key={a.id} class={a.conectado ? '' : 'lejos'}><Retrato ficha={a.ficha} acabado={a.acabado} color={a.color} nombre={a.nombre} tam={64} /><b>{a.nombre}</b></li>)}
       </ul>
-      {info.asientos.length < 5 && <div class="espera-chuto"><div><Chuto pose={info.asientos.length === 1 ? 'pututu' : 'baile'} /><p>{info.asientos.length === 1 ? 'Eres la primera persona en llegar. ¡Llama a los demás!' : 'Ya casi. Falta que toquen «Empezar» en el tablero.'}</p></div></div>}
+      {info.asientos.length < 5 && <div class="espera-chuto"><div><Anfitrion pose={info.asientos.length === 1 ? 'pututu' : 'baile'} /><p>{info.asientos.length === 1 ? 'Eres la primera persona en llegar. ¡Llama a los demás!' : 'Ya casi. Falta que toquen «Empezar» en el tablero.'}</p></div></div>}
       <footer><p>La partida empieza desde el tablero. Si se te cierra esto, vuelves con tu PIN <b>{pin ?? '----'}</b></p></footer>
     </main>
   )
