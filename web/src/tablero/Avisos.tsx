@@ -40,7 +40,7 @@ export function Avisos({ mesa, estado }: { mesa: MesaTablero; estado: Estado }) 
     <ul class="lote">
       {l.dinero > 0 && <li class="plata">{soles(l.dinero)}</li>}
       {l.casillas.map(c => { const p = propiedad(c), g = p.tipo === 'predio' ? grupos[p.grupo] : null; return <li key={c} style={g ? { '--g': g.color, '--gt': '#fff' } : undefined}>{p.nombre}</li> })}
-      {l.salvoconductos > 0 && <li>{l.salvoconductos} salvoconducto{l.salvoconductos > 1 ? 's' : ''}</li>}
+      {l.salvoconductos > 0 && <li>Salir libre{l.salvoconductos > 1 ? ` × ${l.salvoconductos}` : ''}</li>}
       {!l.dinero && !l.casillas.length && !l.salvoconductos && <li>Nada</li>}
     </ul>
   )
@@ -59,7 +59,7 @@ export function Avisos({ mesa, estado }: { mesa: MesaTablero; estado: Estado }) 
           <p><Nombre id={turno.id} /> decide</p>
           <ul class="opciones-mesa">
             <li class={alcanza ? 'si' : 'no-puede'}><b>Comprar por {soles(precio)}</b><span>{alcanza ? `Le quedan ${soles(turno.efectivo - precio)}` : `Solo tiene ${soles(turno.efectivo)}`}</span></li>
-            <li><b>{estado.config.subastas ? 'Rematar' : 'Dejarla libre'}</b><span>{estado.config.subastas ? 'Pujan todos' : 'Nadie la compra'}</span></li>
+            <li><b>{estado.config.subastas ? 'Subastar' : 'Dejarla libre'}</b><span>{estado.config.subastas ? 'Pujan todos' : 'Nadie la compra'}</span></li>
           </ul>
         </>
       )
@@ -67,7 +67,7 @@ export function Avisos({ mesa, estado }: { mesa: MesaTablero; estado: Estado }) 
     }
     case 'subasta': aviso = (
       <div class="remate">
-        <small>Remate</small>
+        <small>Subasta</small>
         <h2>{f.objeto.clase === 'propiedad' ? casillas[f.objeto.casilla]!.nombre : f.objeto.clase === 'casa' ? 'La última casa' : 'El último hotel'}</h2>
         <output key={f.puja} class={f.lider ? '' : 'desde'}>{f.lider ? soles(f.puja) : `Desde ${soles(economia.subastaMinima)}`}</output>
         <ul>{f.enPie.map(id => { const a = quien(id); return a && <li key={id} class={id === f.lider ? 'gana' : ''}><Retrato ficha={a.ficha} acabado={a.acabado} color={a.color} nombre={a.nombre} /><span>{a.nombre}</span><small>{id === f.lider ? 'Va ganando' : soles(estado.jugadores.find(j => j.id === id)?.efectivo ?? 0)}</small></li> })}</ul>
@@ -90,7 +90,7 @@ export function Avisos({ mesa, estado }: { mesa: MesaTablero; estado: Estado }) 
     <>
       {aviso && <div class={`aviso ${f.tipo}`} key={`${f.tipo}-${estado.turno}`} role="status">{aviso}{quedan !== null && <span class={`cuenta${quedan <= 10 ? ' apura' : ''}`} aria-label={`Quedan ${quedan} segundos`}>{quedan}</span>}</div>}
       {(resto !== null || estado.tiempoAgotado) && <p class="reloj-mesa">{estado.tiempoAgotado ? 'Última ronda' : `${resto} min`}</p>}
-      {/* En un remate con reloj nadie espera al ausente: sale solo al vencer el tiempo */}
+      {/* En una subasta con reloj nadie espera al ausente: sale solo al vencer el tiempo */}
       {ausente && ausente === falta && !animando && !(f.tipo === 'subasta' && limites.decision !== null) && (
         <section class="ausente" role="alertdialog" aria-label="Jugador sin conexión">
           <p>Esperamos a <Nombre id={ausente} />, que perdió la conexión. Al abrir su celular vuelve solo.</p>

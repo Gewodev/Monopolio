@@ -36,21 +36,21 @@ export function relatar(ev: Evento): Trozo[] | null {
     case 'dados': return ev.doble ? [{ jugador: ev.jugador }, ` sacó doble ${ev.dados[0]}`] : [{ jugador: ev.jugador }, ` sacó ${ev.dados[0] + ev.dados[1]}`]
     case 'mover': return [{ jugador: ev.jugador }, ` ${ev.pasos < 0 ? 'retrocede' : 'va'} a ${nombreDe(ev.hasta)}`]
     case 'entraComisaria': return [{ jugador: ev.jugador }, ' va a la Comisaría']
-    case 'saleComisaria': return [{ jugador: ev.jugador }, ' sale de la Comisaría', { dobles: ' con dobles', fianza: ' con fianza', salvoconducto: ' con su salvoconducto' }[ev.como]]
+    case 'saleComisaria': return [{ jugador: ev.jugador }, ' sale de la Comisaría', { dobles: ' con dobles', fianza: ' con fianza', salvoconducto: ' con su carta para salir libre' }[ev.como]]
     case 'tarjeta': return [{ jugador: ev.jugador }, ' saca una carta']
     case 'dinero': {
       if (ev.monto <= 0 || ev.motivo === 'inicio' || ev.motivo === 'bancarrota') return null
-      if (ev.motivo === 'vuelta') return [quien(ev.a), ` pasó por la Salida: + ${soles(ev.monto)}`]
+      if (ev.motivo === 'vuelta') return [quien(ev.a), ` pasó por la Plaza de Armas: + ${soles(ev.monto)}`]
       if (ev.de === 'banco' || ev.de === 'pozo') return [quien(ev.a), ` recibe ${soles(ev.monto)}`]
-      return [quien(ev.de), ` ${ev.motivo === 'alquiler' ? 'paga alquiler:' : 'paga'} ${soles(ev.monto)} a `, quien(ev.a)]
+      return [quien(ev.de), ` ${ev.motivo === 'alquiler' ? 'paga alquiler:' : 'paga'} ${soles(ev.monto)} ${ev.a === 'banco' || ev.a === 'pozo' ? 'al' : 'a'} `, ev.a === 'banco' || ev.a === 'pozo' ? ev.a : quien(ev.a)]
     }
     case 'propiedad': return ev.a ? [{ jugador: ev.a }, ` ${ev.de === null ? 'compra' : 'recibe'} ${nombreDe(ev.casilla)}`] : null
     case 'hipoteca': return [`${nombreDe(ev.casilla)} ${ev.hipotecada ? 'queda hipotecada' : 'ya no está hipotecada'}`]
     case 'construccion': return [ev.nivel >= HOTEL ? `Hotel en ${nombreDe(ev.casilla)}` : ev.nivel === 0 ? `${nombreDe(ev.casilla)} queda sin casas` : `${nombreDe(ev.casilla)}: ${casas(ev.nivel)}`]
-    case 'subastaAbre': return [ev.objeto.clase === 'propiedad' ? `Se remata ${nombreDe(ev.objeto.casilla)}` : `Se remata la última ${ev.objeto.clase}`]
+    case 'subastaAbre': return [ev.objeto.clase === 'propiedad' ? `Se subasta ${nombreDe(ev.objeto.casilla)}` : ev.objeto.clase === 'casa' ? 'Se subasta la última casa' : 'Se subasta el último hotel']
     case 'puja': return [{ jugador: ev.jugador }, ` ofrece ${soles(ev.monto)}`]
-    case 'seRetira': return [{ jugador: ev.jugador }, ' se retira del remate']
-    case 'subastaCierra': return ev.ganador ? [{ jugador: ev.ganador }, ` gana el remate con ${soles(ev.monto)}`] : ['Nadie se la llevó']
+    case 'seRetira': return [{ jugador: ev.jugador }, ' se retira de la subasta']
+    case 'subastaCierra': return ev.ganador ? [{ jugador: ev.ganador }, ` gana la subasta con ${soles(ev.monto)}`] : ['Nadie se la llevó']
     case 'tratoPropuesto': return [{ jugador: ev.trato.de }, ' le propone un trato a ', { jugador: ev.trato.para }]
     case 'tratoCerrado': return ev.como === 'aceptado' ? [{ jugador: ev.trato.de }, ' y ', { jugador: ev.trato.para }, ' cierran el trato'] : ['No hubo trato']
     case 'deuda': return [{ jugador: ev.deudor }, ` debe ${soles(ev.partes.reduce((s, p) => s + p.monto, 0))}`]

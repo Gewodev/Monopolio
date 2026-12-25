@@ -8,7 +8,7 @@ export interface Ajustes {
   textoGrande: boolean
 }
 
-const CLAVE = 'tunante.ajustes'
+const CLAVE = 'perupoly.ajustes'
 const inicial: Ajustes = { sonido: true, vibracion: true, movimiento: false, textoGrande: false }
 
 function leer(): Ajustes {

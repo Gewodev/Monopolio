@@ -53,6 +53,8 @@ export interface Escena extends Animador {
   resaltar(casillas: number[]): void
   sonido(op: OpcionesSonido): void
   medidas(): Medidas
+  /** Avisa si el tablero no se pudo construir. */
+  alFallar(fn: () => void): void
   destruir(): void
 }
 
@@ -465,6 +467,7 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
   listo.catch(err => console.error('[escena] no se pudo construir el tablero', err))
 
   return {
+    alFallar(fn) { listo.catch(() => { if (!destruida) fn() }) },
     poner(estado, asientos) {
       if (!mundo) {
         pendiente = { estado, asientos }

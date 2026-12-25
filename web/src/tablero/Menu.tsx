@@ -8,7 +8,7 @@ import { Retirar } from './Avisos.tsx'
 import type { Calidad, Escena } from './escena/index.ts'
 
 interface Gusto { volumen: number; vista: 'mesa' | 'inclinada'; velocidad: number; calidad: Calidad }
-const CLAVE = 'tunante.tablero'
+const CLAVE = 'perupoly.tablero'
 const inicial: Gusto = { volumen: 0.7, vista: 'inclinada', velocidad: 1, calidad: 'auto' }
 /** Cómo se ve y suena este tablero. Se queda en el aparato. */
 export const gusto = signal<Gusto>((() => {
