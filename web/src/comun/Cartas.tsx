@@ -39,6 +39,6 @@ export function CartaMazo({ id }: { id: string }) {
 export const DorsoMazo = ({ mazo }: { mazo: NombreMazo }) => <Carta clase={`mazo dorso ${mazo}`} html={dorsoHtml(mazo)} alt={`Mazo ${mazo}`} />
 export const DorsoTitulo = () => <Carta clase="dorso propio" html={dorsoTituloHtml()} alt="Dorso de un título" />
 
-/** Billete de 100 × 50. `chico` baja la versión de 400 px, para abanicos y vuelos. */
+/** Billete de 100 × 50. `chico` baja la versión de 640 px, para abanicos y vuelos. */
 export const Billete = ({ valor, chico = false }: { valor: number; chico?: boolean }) => <img class="billete-img" src={`/cartas/billete-${valor}${chico ? '-mini' : ''}.webp`} alt="" draggable={false} />
 export const Moneda = ({ valor }: { valor: number }) => <img class="moneda-img" src={`/cartas/moneda-${valor}.webp`} alt="" draggable={false} />

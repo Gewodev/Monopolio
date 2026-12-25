@@ -5,7 +5,7 @@
  * Lienzo de 600 × 760, con los pies en y = 735.
  */
 export type Pose =
-  | 'saluda' | 'baile' | 'remate' | 'pobre' | 'fortuna' | 'pututu' | 'piensa' | 'alto' | 'senala' | 'obra' | 'descansa' | 'preso' | 'viaja' | 'gana'
+  | 'saluda' | 'baile' | 'remate' | 'pobre' | 'fortuna' | 'pututu' | 'piensa' | 'alto' | 'senala' | 'obra' | 'descansa' | 'preso' | 'viaja' | 'gana' | 'retrato'
 export type Quien = 'ella' | 'el' | 'pareja'
 type Persona = Exclude<Quien, 'pareja'>
 
@@ -311,11 +311,12 @@ export const POSES: Record<Pose, Gesto> = {
     d: { codo: [70, 510], mano: [84, 384], tipo: 'puno', giro: -4, utileria: copa }, i: { codo: [530, 510], mano: [516, 384], tipo: 'puno', giro: 8, espejo: true },
     boca: 'risa', ojos: 'felices', cabeza: -4, piernas: 'baila', encima: chispas([[172, 300 - 250, 24], [470, 60, 30], [560, 270, 20], [36, 180, 18]]),
   },
+  retrato: { d: cadera('d'), i: cadera('i'), boca: 'sonrisa' },
 }
 
 /** Quién sale mejor en cada pose cuando no se pide a nadie. */
 const DE_POSE: Record<Pose, Quien> = {
-  saluda: 'pareja', baile: 'pareja', gana: 'pareja', remate: 'ella', pobre: 'el', fortuna: 'ella', pututu: 'el', piensa: 'ella', alto: 'el', senala: 'ella', obra: 'ella', descansa: 'el', preso: 'el', viaja: 'ella',
+  saluda: 'pareja', baile: 'pareja', gana: 'pareja', remate: 'ella', pobre: 'el', fortuna: 'ella', pututu: 'el', piensa: 'ella', alto: 'el', senala: 'ella', obra: 'ella', descansa: 'el', preso: 'el', viaja: 'ella', retrato: 'pareja',
 }
 /** Qué hace la otra persona cuando salen juntos. */
 const PAR: Partial<Record<Pose, Pose>> = { gana: 'baile', remate: 'senala', pobre: 'piensa', pututu: 'saluda', viaja: 'viaja', obra: 'senala' }
