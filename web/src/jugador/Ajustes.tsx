@@ -2,8 +2,7 @@ import { useState } from 'preact/hooks'
 import type { Acabado, Asiento, MesaCelular } from '../comun/contrato.ts'
 import { ACABADOS, COLORES } from '../comun/catalogo.ts'
 import { ajustes, cambiarAjustes, puedeVibrar } from '../comun/ajustes.ts'
-import { Retrato } from './retrato.tsx'
-import { Icono } from './iconos.tsx'
+import { Disco, Escena } from './piezas.tsx'
 
 interface Props {
   mesa: MesaCelular
@@ -27,76 +26,36 @@ export function Ajustes({ mesa, asiento, pin, asientos, onCerrar }: Props) {
   }
 
   return (
-    <div class="velo-cel" onClick={e => { if (e.target === e.currentTarget) onCerrar() }}>
-      <section class="hoja-ajustes" role="dialog" aria-label="Ajustes y perfil">
-        <header class="hoja-cabezal">
-          <h2>Ajustes</h2>
-          <button class="cerrar" type="button" aria-label="Cerrar" onClick={onCerrar}><Icono nombre="cerrar" /></button>
-        </header>
-
-        <div class="perfil">
-          {asiento && <Retrato ficha={asiento.ficha} acabado={asiento.acabado} color={asiento.color} tam={72} />}
-          <div class="pin">
-            <span>PIN para volver a entrar</span>
-            <b>{pin ?? '----'}</b>
-          </div>
+    <Escena titulo="Ajustes" clase="ajustes" alVolver={onCerrar}>
+      <div class="ajustes-pin"><Disco a={asiento} tam={64} /><p>Tu PIN para volver a entrar<b>{pin ?? '----'}</b></p></div>
+      <form class="campo" onSubmit={e => { e.preventDefault(); if (nombre.trim()) void guardar({ nombre: nombre.trim() }) }}>
+        <label for="aj-nombre">Tu nombre</label>
+        <div><input id="aj-nombre" value={nombre} maxLength={14} autoComplete="off" enterkeyhint="done" onInput={e => setNombre(e.currentTarget.value)} />
+          {nombre.trim() && nombre.trim() !== asiento?.nombre && <button class="boton accion" type="submit">Guardar</button>}</div>
+      </form>
+      <div class="ajustes-grupo"><h2>Tu color</h2>
+        <div class="muestras">{COLORES.map(c => {
+          const otro = asientos.find(x => x.color === c.id && x.id !== asiento?.id)
+          return <button key={c.id} type="button" class="muestra" style={{ '--c': c.hex }} aria-pressed={asiento?.color === c.id} aria-label={otro ? `${c.nombre}, lo usa ${otro.nombre}` : c.nombre} disabled={!!otro} onClick={() => void guardar({ color: c.id })}><i /></button>
+        })}</div>
+      </div>
+      <div class="ajustes-grupo"><h2>Acabado de tu ficha</h2>
+        <div class="selector tres">{ACABADOS.map(x => <button key={x.id} type="button" aria-pressed={asiento?.acabado === x.id} onClick={() => void guardar({ acabado: x.id })}>{x.nombre}</button>)}</div>
+      </div>
+      <div class="interruptores">
+        <Interruptor etiqueta="Sonido" activo={a.sonido} onCambio={v => cambiarAjustes({ sonido: v })} />
+        {puedeVibrar && <Interruptor etiqueta="Vibración" activo={a.vibracion} onCambio={v => cambiarAjustes({ vibracion: v })} />}
+        <Interruptor etiqueta="Menos movimiento" activo={a.movimiento} onCambio={v => cambiarAjustes({ movimiento: v })} />
+        <Interruptor etiqueta="Letra más grande" activo={a.textoGrande} onCambio={v => cambiarAjustes({ textoGrande: v })} />
+      </div>
+      {error && <p class="error" role="alert">{error}</p>}
+      {!salir ? <button class="boton contorno peligro" type="button" onClick={() => setSalir(true)}>Salir de la partida</button> : (
+        <div class="confirmar" role="alertdialog" aria-label="Confirmar salida">
+          <p>Saldrás de la mesa. Para volver necesitas tu PIN <b>{pin}</b>.</p>
+          <div class="par"><button class="boton oscuro" type="button" onClick={() => setSalir(false)}>Seguir jugando</button><button class="boton contorno peligro" type="button" onClick={() => mesa.salir()}>Sí, salir</button></div>
         </div>
-
-        <form class="bloque" onSubmit={e => { e.preventDefault(); if (nombre.trim()) void guardar({ nombre: nombre.trim() }) }}>
-          <label class="campo">
-            <span>Nombre</span>
-            <input value={nombre} maxLength={16} autoComplete="off" onInput={e => setNombre((e.target as HTMLInputElement).value)} />
-          </label>
-          <button class="boton" type="submit" disabled={!nombre.trim() || nombre.trim() === asiento?.nombre}>Guardar nombre</button>
-        </form>
-
-        <fieldset class="bloque">
-          <legend>Color del aro</legend>
-          <div class="muestras">
-            {COLORES.map(c => {
-              const otro = asientos.find(x => x.color === c.id && x.id !== asiento?.id)
-              return (
-                <button key={c.id} type="button" class={`muestra ${asiento?.color === c.id ? 'elegida' : ''}`} style={{ '--c': c.hex }}
-                  aria-pressed={asiento?.color === c.id} aria-label={otro ? `${c.nombre}, lo usa ${otro.nombre}` : c.nombre} disabled={!!otro}
-                  onClick={() => void guardar({ color: c.id })} />
-              )
-            })}
-          </div>
-        </fieldset>
-
-        <fieldset class="bloque">
-          <legend>Acabado</legend>
-          <div class="chips">
-            {ACABADOS.map(x => (
-              <button key={x.id} type="button" class={`chip ${asiento?.acabado === x.id ? 'elegido' : ''}`} aria-pressed={asiento?.acabado === x.id} onClick={() => void guardar({ acabado: x.id })}>
-                {x.nombre}
-              </button>
-            ))}
-          </div>
-        </fieldset>
-
-        <div class="bloque interruptores">
-          <Interruptor etiqueta="Sonido" activo={a.sonido} onCambio={v => cambiarAjustes({ sonido: v })} />
-          {puedeVibrar && <Interruptor etiqueta="Vibración" activo={a.vibracion} onCambio={v => cambiarAjustes({ vibracion: v })} />}
-          <Interruptor etiqueta="Movimiento reducido" activo={a.movimiento} onCambio={v => cambiarAjustes({ movimiento: v })} />
-          <Interruptor etiqueta="Texto grande" activo={a.textoGrande} onCambio={v => cambiarAjustes({ textoGrande: v })} />
-        </div>
-
-        {error && <p class="error" role="alert">{error}</p>}
-
-        {!salir ? (
-          <button class="enlace peligro" type="button" onClick={() => setSalir(true)}>Salir de la partida</button>
-        ) : (
-          <div class="confirmar" role="alertdialog" aria-label="Confirmar salida">
-            <p>Saldrás de la mesa. Para volver necesitas tu PIN.</p>
-            <div class="acciones-en-linea">
-              <button class="boton" type="button" onClick={() => setSalir(false)}>Seguir jugando</button>
-              <button class="boton rojo" type="button" onClick={() => mesa.salir()}>Sí, salir</button>
-            </div>
-          </div>
-        )}
-      </section>
-    </div>
+      )}
+    </Escena>
   )
 }
 
