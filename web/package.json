@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@fontsource-variable/archivo": "5.3.1",
+    "@fontsource-variable/figtree": "5.3.1",
     "@preact/signals": "2.12.0",
     "@soles/motor": "workspace:*",
     "preact": "11.3.0",

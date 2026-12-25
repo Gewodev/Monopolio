@@ -5,7 +5,7 @@ import {
 import type { MesaCelular } from '../comun/contrato.ts'
 import { colorDe, soles } from '../comun/catalogo.ts'
 
-import { Chuto } from '../comun/Chuto.tsx'
+import { Anfitrion } from '../comun/Anfitrion.tsx'
 import { LoteVisto, Mini } from './Mini.tsx'
 import { Retrato } from './retrato.tsx'
 import { nombreDe, opcion } from './util.ts'
@@ -123,7 +123,7 @@ export function Tratos({ mesa, vista, opciones, yo, contra, setContra }: { mesa:
         </section>
       )}
 
-      {!trato && destinos.length === 0 && <div class="vacio"><Chuto pose="piensa" /><h2>Ahora no se puede</h2><p>Podrás proponer tratos cuando termine lo que está pasando en la mesa.</p></div>}
+      {!trato && destinos.length === 0 && <div class="vacio"><Anfitrion pose="piensa" /><h2>Ahora no se puede</h2><p>Podrás proponer tratos cuando termine lo que está pasando en la mesa.</p></div>}
     </div>
   )
 }

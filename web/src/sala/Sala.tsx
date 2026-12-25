@@ -1,8 +1,9 @@
 import { useState } from 'preact/hooks'
 import type { Config } from '@soles/motor'
-import { Chuto } from '../comun/Chuto.tsx'
+import { Anfitrion } from '../comun/Anfitrion.tsx'
 import { colorDe, FICHAS, fichaDe, retrato, soles } from '../comun/catalogo.ts'
-import { JUEGO, LEMA } from '../comun/marca.ts'
+import { Logo } from '../comun/Logo.tsx'
+import { LEMA } from '../comun/marca.ts'
 import { Retrato } from '../comun/Retrato.tsx'
 import type { MesaTablero } from '../comun/contrato.ts'
 import { Qr } from './Qr.tsx'
@@ -40,8 +41,8 @@ export function Sala({ mesa, alEmpezar }: { mesa: MesaTablero; alEmpezar: () => 
   return (
     <main class="sala">
       <header class="sala-marca">
-        <Chuto pose={faltan ? 'saluda' : 'baile'} clase="sala-chuto" />
-        <div><h1 class="logo">{JUEGO}</h1><p>{LEMA}</p></div>
+        <Anfitrion pose={faltan ? 'saluda' : 'baile'} clase="sala-chuto" />
+        <div><h1><Logo /></h1><p>{LEMA}</p></div>
       </header>
 
       <section class="invitacion" aria-label="Entrar a la partida">

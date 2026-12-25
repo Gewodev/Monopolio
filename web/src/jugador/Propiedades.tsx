@@ -6,7 +6,7 @@ import {
 } from '@soles/motor'
 import type { Asiento, MesaCelular } from '../comun/contrato.ts'
 import { colorDe, soles } from '../comun/catalogo.ts'
-import { Chuto } from '../comun/Chuto.tsx'
+import { Anfitrion } from '../comun/Anfitrion.tsx'
 import { foto, Obras, Titulo } from './piezas.tsx'
 import { opcionEn } from './util.ts'
 
@@ -33,7 +33,7 @@ export function Propiedades({ mesa, vista, opciones, yo, asientos }: Props) {
           <button type="button" aria-pressed={todas} onClick={() => setTodas(true)}>Todos</button>
         </div>
       </header>
-      {!todas && mias.length === 0 && <div class="vacio"><Chuto pose="senala" /><h2>Aún no tienes terrenos</h2><p>Cae en una propiedad libre y cómprala, o gánala en un remate.</p></div>}
+      {!todas && mias.length === 0 && <div class="vacio"><Anfitrion pose="senala" /><h2>Aún no tienes terrenos</h2><p>Cae en una propiedad libre y cómprala, o gánala en un remate.</p></div>}
       {barrios.filter(b => b.lista.some(ver)).map(b => {
         const n = b.lista.filter(id => dueno(id) === yo).length
         return (
