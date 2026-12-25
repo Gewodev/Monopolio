@@ -1,12 +1,12 @@
 // Imprime las 36 casillas y el centro del tablero.  uso: node arte/impresion/tablero.mjs [casillas] [centro]
 import { join } from 'node:path'
-import { chutoSvg } from '../../web/src/arte/chuto.ts'
+import { huancaSvg } from '../../web/src/arte/huancas.ts'
 import { ICONO, SALIDA, SERVICIO, T, TERMINAL, fotoCss, imprimir, letra, logo, soles, tablero, url } from './estilo.mjs'
 
 const que = process.argv.slice(2)
 const quiere = q => que.length === 0 || que.includes(q)
 const W = 480, H = 772
-const chuto = (pose, x, y, ancho, op = {}) => `<div class="a" style="left:${x}px;top:${y}px;width:${ancho}px">${chutoSvg(pose, { marco: true, ...op }).replace('<svg', '<svg style="display:block;width:100%;height:auto;overflow:visible"')}</div>`
+const huanca = (pose, x, y, ancho, op = {}) => `<div class="a" style="left:${x}px;top:${y}px;width:${ancho}px">${huancaSvg(pose, { marco: true, ...op }).replace('<svg', '<svg style="display:block;width:100%;height:auto;overflow:visible"')}</div>`
 
 // ───────────────────────── Casillas. Arriba queda el centro del tablero; abajo, el borde exterior.
 
@@ -39,7 +39,7 @@ function casilla(c) {
   const fondo = ch ? T.turquesa : T.fucsia
   return `<div class="a" style="inset:0;background:${fondo}"></div>
     <div class="a" style="left:-60px;top:190px;width:600px;height:600px;border-radius:50%;background:${ch ? '#3fc6c0' : '#ff6fa8'}"></div>
-    ${chuto(ch ? 'pututu' : 'fortuna', ch ? 34 : 10, 134, ch ? 440 : 460)}
+    ${huanca(ch ? 'pututu' : 'fortuna', ch ? 34 : 10, 134, ch ? 440 : 460)}
     ${franja(c.nombre, ch ? '#0a7f82' : '#b81f5f')}${precio('Saca una carta', { fondo: ch ? '#0a7f82' : '#b81f5f', color: '#fff' })}`
 }
 
@@ -52,20 +52,20 @@ function esquina(c) {
     <svg class="a" style="left:0;top:0" width="${E}" height="${E}"><path d="M40 574L190 438V506H732V642H190V710z" fill="${T.rojo}" stroke="${T.tinta}" stroke-width="12" stroke-linejoin="round"/><path d="M62 572L180 466" stroke="#ff8d8d" stroke-width="10" stroke-linecap="round"/></svg>
     ${titulo('SALIDA', 520, 118, '#fff', 480, 200, 530)}
     ${titulo('Cobra S/ 200', 60, 84, T.tinta, 400, 330, 420)}<div class="a" style="left:352px;top:160px;width:380px;font-size:46px;font-weight:650;font-stretch:84%;line-height:1.12;text-align:center">cada vez que<br>pases por aquí</div>
-    ${chuto('viaja', -6, 2, 372)}`
+    ${huanca('viaja', -6, 2, 372)}`
   if (c.tipo === 'comisaria') return `
     <div class="a" style="inset:0;background:${T.papel}"></div>
     <div class="a" style="left:0;top:0;width:566px;height:566px;background:#ff8a34;border-right:12px solid ${T.tinta};border-bottom:12px solid ${T.tinta}"></div>
     <div class="a" style="left:60px;top:60px;width:440px;height:440px;border-radius:50%;background:#ffb15e"></div>
-    ${chuto('preso', 52, 8, 440)}
+    ${huanca('preso', 52, 8, 440)}
     ${titulo('DE VISITA', 612, 108, T.tinta, 560, 0, 772)}
     <b class="a" style="left:566px;top:0;width:206px;height:566px;display:grid;place-items:center"><span style="writing-mode:vertical-rl;transform:rotate(180deg);font-size:84px;font-weight:900;font-stretch:84%;white-space:nowrap">COMISARÍA</span></b>`
   if (c.tipo === 'descanso') return `
     ${fotoCss(c.id, 0, 0, E, E)}<div class="a" style="inset:0;background:linear-gradient(#0b1c3a00 45%,#0b1c3ad9)"></div>
-    ${chuto('descansa', 200, 96, 400)}${titulo('MIRADOR', 604, 120, '#fff')}`
+    ${huanca('descansa', 200, 96, 400)}${titulo('MIRADOR', 604, 120, '#fff')}`
   return `
     <div class="a" style="inset:0;background:${T.azul}"></div><div class="a" style="left:86px;top:40px;width:600px;height:600px;border-radius:50%;background:#5f95ff"></div>
-    ${chuto('alto', 158, 20, 456)}
+    ${huanca('alto', 158, 20, 456)}
     <div class="a" style="left:0;bottom:0;width:${E}px;height:176px;background:${T.tinta}"></div>
     ${titulo('CONTROL POLICIAL', 612, 80, '#fff')}${titulo('Vas a la Comisaría', 702, 48, T.sol)}`
 }
@@ -101,5 +101,5 @@ if (quiere('centro')) {
     ${mazo('CHASQUI', 96, 96, T.turquesa)}${mazo('FERIA', 1586, 96, T.fucsia)}${rosa}
     <div class="a" style="left:84px;top:1660px">${logo(232)}</div>
     <b class="a" style="left:108px;top:1890px;font-size:50px;font-weight:700;font-stretch:86%;color:#fff">Compra, negocia y construye el Perú</b>
-    ${chuto('baile', 96, 1040, 548, { sombra: true })}`, S, S)
+    ${huanca('baile', 96, 1040, 548, { sombra: true })}`, S, S)
 }

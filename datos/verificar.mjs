@@ -28,6 +28,12 @@ const tipos = new Set(['irA', 'irAlMasCercano', 'mover', 'irAComisaria', 'salvoc
 const ids = Object.values(mazos).flat().map(t => (assert.ok(tipos.has(t.efecto.tipo), t.id), t.id))
 assert.equal(new Set(ids).size, 24)
 for (const t of Object.values(mazos).flat()) if (t.efecto.tipo === 'irA') assert.ok(casillas[t.efecto.casilla], t.id)
+// Lo impreso en la carta debe decir los mismos montos que el efecto
+for (const t of Object.values(mazos).flat()) {
+  assert.ok(t.titulo && t.cuento && t.orden, `falta texto impreso: ${t.id}`)
+  const montos = [t.efecto.monto, t.efecto.casa, t.efecto.hotel].filter(Boolean)
+  assert.deepEqual((t.orden.match(/S\/ (\d+)/g) ?? []).map(x => +x.slice(3)), montos, `montos distintos: ${t.id}`)
+}
 let resto = economia.inicial
 for (const v of [...moneda.billetes, ...moneda.monedas]) resto %= v
 assert.equal(resto, 0)
