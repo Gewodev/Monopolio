@@ -208,3 +208,9 @@ test('las IPv6 de una casa cuentan como un solo origen', () => {
   expect(origenDe('2001:db8::9')).toBe('2001:db8:0:0')
   expect(origenDe('190.12.3.4')).toBe('190.12.3.4')
 })
+
+test('un archivo que falta da 404 sin guardarse, nunca la página del juego', async () => {
+  const r = await fetch(`http://${worker.address}:${worker.port}/assets/no-existe.js`)
+  expect(r.status).toBe(404)
+  expect(r.headers.get('cache-control')).toBe('no-store')
+})
