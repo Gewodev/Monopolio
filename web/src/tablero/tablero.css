@@ -32,6 +32,11 @@
 .placa.fuera { filter: grayscale(1); opacity: 0.6; } .placa.lejos .retrato { filter: grayscale(1) opacity(0.75); }
 /* Mesa de 7 u 8: quienes esperan quedan en ficha, nombre y dinero */
 .placa.breve { height: min(clamp(68px, 12dvh, 6.6rem), calc(60dvh / var(--n, 4))); grid-template: 'f d' 1fr / 28% minmax(0, 1fr); } .placa.breve .placa-bienes, .placa.breve .placa-frase { display: none; }
+/* Mesa de 7 u 8 en una pantalla alta: sobra sitio y cada marcador se ve entero */
+@media (orientation: landscape) and (min-height: 860px) {
+  .placa.breve:not(.fuera) { height: min(clamp(98px, 17.2dvh, 9.6rem), calc(74dvh / var(--n, 4))); grid-template: 'f d' minmax(0, 1fr) 'f b' auto / 28% minmax(0, 1fr); }
+  .placa.breve:not(.fuera) .placa-bienes { display: grid; } .placa.breve:not(.fuera) .placa-frase { display: block; }
+}
 
 .disco { position: relative; display: grid; flex: none; width: var(--disco); aspect-ratio: 1; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 3px var(--aro, var(--claro)); }
 .disco .retrato { position: absolute; inset: 7%; } .disco .retrato::before { display: none; } .disco .retrato img { width: 100%; bottom: 0; } .disco .retrato b { margin: auto; }
