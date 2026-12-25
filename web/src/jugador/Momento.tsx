@@ -4,8 +4,8 @@ import {
   BANCO, cima, casillas, economia, grupos, nivelesDe, precioVenta, prediosDe, propiedad, titulo, totalDeuda, type Accion, type Fase,
   type NombreGrupo, type Opcion, type Vista,
 } from '@soles/motor'
-import type { PoseChuto } from '../arte/chuto.ts'
-import { Chuto } from '../comun/Chuto.tsx'
+import type { Pose } from '../comun/Anfitrion.tsx'
+import { Anfitrion } from '../comun/Anfitrion.tsx'
 import type { Asiento, MesaCelular } from '../comun/contrato.ts'
 import { soles } from '../comun/catalogo.ts'
 import { diferido } from '../comun/diferido.tsx'
@@ -82,7 +82,7 @@ export function Momento(p: Props) {
     const gane = f.ganadores.includes(yo)
     return (
       <section class="momento fin">
-        <Chuto pose={gane ? 'gana' : 'saluda'} clase="fin-chuto" />
+        <Anfitrion pose={gane ? 'gana' : 'saluda'} clase="fin-chuto" />
         <h2>{gane ? '¡Ganaste!' : `Ganó ${unir(f.ganadores.map(nombre))}`}</h2>
         <ol class="clasificacion">{f.clasificacion.map((id, i) => <li key={id} class={id === yo ? 'yo' : ''}><b>{i + 1}</b>{nombre(id)}</li>)}</ol>
       </section>
@@ -135,12 +135,12 @@ export function Momento(p: Props) {
     return (
       <section class={`momento lanzar${detenido ? ' detenido' : ''}${p.animando !== null ? ' volaron' : ''}`}>
         {detenido ? (
-          <header class="celda"><Chuto pose="preso" /><div><h2>Intento {yoJ!.comisaria! + 1} de 3</h2><p>Con dobles sales libre.</p>
+          <header class="celda"><Anfitrion pose="preso" /><div><h2>Intento {yoJ!.comisaria! + 1} de 3</h2><p>Con dobles sales libre.</p>
             <span>{salvo && <button class="boton" type="button" onClick={() => void mesa.jugar(salvo)}>Usar salvoconducto</button>}{fianza && puedeTirar && <button class="boton" type="button" onClick={() => void mesa.jugar(fianza)}>Pagar {soles(economia.fianza)}</button>}</span></div></header>
         ) : <header><h2>{ultimos ? `¡Dobles! Sacaste ${ultimos[0] + ultimos[1]}` : 'Es tu turno'}</h2>{vista.dobles > 0 && <p>{vista.dobles === 2 ? 'Un tercer doble te lleva a la Comisaría.' : 'Lanzas otra vez.'}</p>}</header>}
         <Dados3D activo={puedeTirar && !p.enviando && !p.animando} alLanzar={() => void mesa.jugar({ tipo: 'tirar' })} />
         <p class="lanzar-guia" aria-hidden="true"><svg viewBox="0 0 48 40"><path d="M8 22L24 8l16 14M8 36l16-14 16 14" /></svg>Desliza los dados hacia arriba</p>
-        {p.animando !== null && <div class="mira-tablero" role="status"><Chuto pose="senala" /><b>Mira el tablero</b></div>}
+        {p.animando !== null && <div class="mira-tablero" role="status"><Anfitrion pose="senala" /><b>Mira el tablero</b></div>}
       </section>
     )
   }
@@ -198,10 +198,10 @@ export function Momento(p: Props) {
  * Bloque que cuenta la situación con una figura grande: el Chuto o la ficha de quien manda.
  * Crece hasta llenar lo que sobra de la pantalla; si es alto, la figura va arriba y el texto debajo.
  */
-function Escenario({ tono, pose = 'piensa', figura, titulo: rotulo, children }: { tono: string; pose?: PoseChuto; figura?: Asiento | undefined; titulo?: string; children?: ComponentChildren }) {
+function Escenario({ tono, pose = 'piensa', figura, titulo: rotulo, children }: { tono: string; pose?: Pose; figura?: Asiento | undefined; titulo?: string; children?: ComponentChildren }) {
   return (
     <header class={`escenario ${tono}`}><div>
-      {figura ? <Retrato ficha={figura.ficha} acabado={figura.acabado} color={figura.color} nombre={figura.nombre} tam={120} /> : <Chuto pose={pose} />}
+      {figura ? <Retrato ficha={figura.ficha} acabado={figura.acabado} color={figura.color} nombre={figura.nombre} tam={120} /> : <Anfitrion pose={pose} />}
       <div class="escenario-texto">{rotulo && <h2>{rotulo}</h2>}{children}</div>
     </div></header>
   )
@@ -245,7 +245,7 @@ function Subasta({ fase, opciones, vista, mesa, nombre, asientos, yo, recientes 
   return (
     <section class="momento subasta">
       <header class="subasta-lugar">
-        {obj.clase === 'propiedad' ? <img src={foto(obj.casilla)} alt="" /> : <Chuto pose="remate" />}
+        {obj.clase === 'propiedad' ? <img src={foto(obj.casilla)} alt="" /> : <Anfitrion pose="remate" />}
         <div><h2>{etiqueta}</h2><p>{obj.clase === 'propiedad' ? `Vale ${soles(propiedad(obj.casilla).precio)}` : 'La última del banco'}. Tienes {soles(efectivo)}.</p></div>
       </header>
       <Escenario tono={fase.lider === yo ? 'gano' : 'remate'} pose="remate" figura={lider}>

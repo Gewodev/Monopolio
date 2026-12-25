@@ -1,8 +1,9 @@
 import { useState } from 'preact/hooks'
-import { Chuto } from '../comun/Chuto.tsx'
+import { Anfitrion } from '../comun/Anfitrion.tsx'
 import { Creditos } from '../comun/Creditos.tsx'
 import { FICHAS, retrato } from '../comun/catalogo.ts'
-import { JUEGO, LEMA } from '../comun/marca.ts'
+import { Logo } from '../comun/Logo.tsx'
+import { LEMA } from '../comun/marca.ts'
 import './sala.css'
 
 const ORDEN = ['totora', 'torito', 'caballo', 'alpaca', 'gallito', 'mototaxi', 'cajon', 'sombrero']
@@ -23,7 +24,7 @@ export default function Inicio() {
   return (
     <main class="inicio">
       <section class="portada">
-        <h1 class="logo">{JUEGO}</h1>
+        <h1><Logo /></h1>
         <p class="lema">{LEMA}. De 2 a 8 personas, una tablet de tablero y tu celular de billetera.</p>
         <div class="acciones">
           <a class="boton sol grande" href="/tablero">Abrir el tablero</a>
@@ -34,7 +35,7 @@ export default function Inicio() {
           </div>
         </div>
       </section>
-      <Chuto pose="baile" clase="portada-chuto" />
+      <Anfitrion pose="baile" clase="portada-chuto" />
       <ul class="portada-fichas" aria-hidden="true">{ORDEN.map((id, i) => <li key={id} style={{ '--i': i }}><img src={retrato(id, (['oro', 'pintado', 'plata'] as const)[i % 3]!)} alt="" /></li>)}</ul>
       {abierto && (
         <div class="velo" onClick={e => e.target === e.currentTarget && setAbierto(null)}>

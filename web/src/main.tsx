@@ -1,4 +1,6 @@
 import '@fontsource-variable/archivo/wdth.css'
+import '@fontsource-variable/figtree/wght.css'
+import './estilos/tokens.css'
 import './estilos/base.css'
 import { render, type ComponentType } from 'preact'
 

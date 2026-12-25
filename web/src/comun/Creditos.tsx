@@ -20,6 +20,8 @@ export function Creditos() {
         <li><a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noreferrer">Relieve del Perú</a><span>Terrain Tiles: SRTM, GMTED2010 y ETOPO1</span></li>
         <li><a href="https://www.naturalearthdata.com/" target="_blank" rel="noreferrer">Límites y ríos</a><span>Natural Earth, dominio público</span></li>
         <li><a href="https://fonts.google.com/specimen/Archivo" target="_blank" rel="noreferrer">Letra Archivo</a><span>Omnibus-Type, SIL Open Font License</span></li>
+        <li><a href="https://fonts.google.com/specimen/Figtree" target="_blank" rel="noreferrer">Letra Figtree</a><span>Erik Kennedy, SIL Open Font License</span></li>
+        <li><a href="https://phosphoricons.com/" target="_blank" rel="noreferrer">Phosphor Icons</a><span>Phosphor Icons, licencia MIT</span></li>
       </ul>
     </>
   )
