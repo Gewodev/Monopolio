@@ -422,6 +422,7 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
     mundo = m
     const dir = new Vector3()
     m.parada = () => camara.aspect < 1
+    m.cuadrada = () => camara.aspect >= 1 && camara.aspect <= 1.5
     m.alFrente = si => alFrente(si)
     m.anunciar = a => anunciar(a)
     m.relatar = t => relatar(t)

@@ -37,11 +37,11 @@ export const escalaRemate = (n: number): number => (n > 6 ? 0.86 : n > 4 ? 0.98 
 /** Postores en el orden de la mesa, para que nadie salte de sitio entre pujas. */
 export const postores = (e: Estado, f: FaseSubasta): string[] => e.jugadores.filter(j => f.enPie.includes(j.id)).map(j => j.id)
 
-export const poseCompra = (m: Mundo) => (): Pose => (m.parada() ? m.presentar(0.36, 0, 0.42, DIPTICO) : m.presentar(0.62, -0.9, 0.08, DIPTICO))
+export const poseCompra = (m: Mundo) => (): Pose => (m.parada() ? m.presentar(0.36, 0, 0.42, DIPTICO) : m.cuadrada() ? m.presentar(0.5, 0, 0.72, DIPTICO) : m.presentar(0.62, -0.9, 0.08, DIPTICO))
 export const poseRemate = (m: Mundo) => (): Pose => (m.parada() ? m.presentar(0.26, 0, 0.62, DIPTICO) : m.presentar(0.40, -0.42, 0.9, DIPTICO))
 
 export function tomaCompra(m: Mundo, casilla: number): void {
-  tomaCasilla(m, casilla, m.parada() ? { zoom: 0.42, dy: 0.14, theta: 0.92, luz: 0.62 } : { zoom: 0.36, dx: 0.27, dy: 0.02, theta: 0.98, luz: 0.62 })
+  tomaCasilla(m, casilla, m.parada() ? { zoom: 0.42, dy: 0.14, theta: 0.92, luz: 0.62 } : m.cuadrada() ? { zoom: 0.44, dy: 0.2, theta: 0.92, luz: 0.62 } : { zoom: 0.36, dx: 0.27, dy: 0.02, theta: 0.98, luz: 0.62 })
 }
 export function tomaRemate(m: Mundo): void {
   tomar(m, { punto: new Vector3(0, 0.5, 1.0), zoom: m.parada() ? 0.62 : 0.50, theta: 0.98, phi: cercano(0, m.toma.phi), dx: m.parada() ? 0 : -0.13, dy: m.parada() ? 0.02 : 0.15, rapidez: 320, luz: 0.85 })

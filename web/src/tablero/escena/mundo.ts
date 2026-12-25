@@ -288,6 +288,8 @@ export interface Mundo {
   contador(n: number): { objeto: Sprite; soltar: () => void }
   /** Si la pantalla es más alta que ancha. */
   parada: () => boolean
+  /** Pantalla de tablet 4:3 acostada: la carta va arriba y la casilla abajo. */
+  cuadrada: () => boolean
   banco: Vector3
   pozo: Vector3
   escribirMarcas(): void
@@ -632,6 +634,7 @@ export async function construirMundo(renderer: WebGLRenderer, tiempo: Tiempo, so
     lanzamiento: () => ({ lado: 0, fuerza: 0.5, angulo: 0 }),
     presentar: () => ({ p: new Vector3(0, 3, 0), q: new Quaternion(), s: 3 }),
     parada: () => false,
+    cuadrada: () => false,
     // La pareja huanca impresa junto al logotipo hace de banco: de él sale y a él vuelve el dinero
     banco: new Vector3(-2.4, 0.35, 1.8),
     pozo: enCasilla(18, 0, 0, 0.35),
