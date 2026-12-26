@@ -1,6 +1,5 @@
-import { useState } from 'preact/hooks'
-import { grupoConstruido, interes, propiedad, propiedadesDe, revisarTrato, titulo, type Lote, type Opcion, type Trato, type Vista } from '@soles/motor'
-import { Anfitrion } from '../comun/Anfitrion.tsx'
+import { useEffect, useState } from 'preact/hooks'
+import { grupoConstruido, interes, propiedad, propiedadesDe, puedeProponer, revisar, revisarTrato, titulo, tratosPendientes, type Lote, type Opcion, type Trato, type Vista } from '@soles/motor'
 import { Billete } from '../comun/Cartas.tsx'
 import type { Asiento, MesaCelular } from '../comun/contrato.ts'
 import { colorDe, soles } from '../comun/catalogo.ts'
@@ -58,7 +57,8 @@ export function TratoLlegado({ mesa, vista, opciones, yo, asientos, jugar, alVol
   const pago = cargo(vista, recibo)
   const queda = saldo(vista, yo) - doy.dinero + recibo.dinero - pago
   const enviando = mesa.enviando.value
-  const aceptar = opcion(opciones, 'aceptarTrato'), rechazar = opcion(opciones, 'rechazarTrato'), contra = opcion(opciones, 'contraofertar'), retirar = opcion(opciones, 'retirarTrato')
+  const suyas = opciones.filter(o => 'trato' in o && o.trato === trato.id) // puede haber varios tratos a la vez
+  const aceptar = opcion(suyas, 'aceptarTrato'), rechazar = opcion(suyas, 'rechazarTrato'), contra = opcion(suyas, 'contraofertar'), retirar = opcion(suyas, 'retirarTrato')
   return (
     <Escena titulo={mio ? `Esperas a ${nombre}` : `${nombre} te propone`} clase="trato" alVolver={alVolver} mesa={mesa} saldo={soles(saldo(vista, yo))} estilo={tono(a)} pie={<>
       {aceptar && <button class="boton accion principal" type="button" disabled={enviando} onClick={() => jugar(aceptar)}>Aceptar el trato</button>}
@@ -79,40 +79,53 @@ export function TratoLlegado({ mesa, vista, opciones, yo, asientos, jugar, alVol
   )
 }
 
-/** Con quién se puede tratar ahora mismo. */
-const destinosDe = (b: Borrador, opciones: Opcion[]) => (b.contra !== null && b.con ? [b.con] : opcion(opciones, 'proponerTrato')?.con ?? [])
-export const armando = (b: Borrador, opciones: Opcion[]): boolean => b.abierto && b.con !== null && destinosDe(b, opciones).includes(b.con)
+/** Con quién se puede armar un trato. Se puede preparar en cualquier momento: lo que espera su turno es enviarlo. */
+const destinosDe = (v: Vista, yo: string) => v.jugadores.filter(j => j.activo && j.id !== yo).map(j => j.id)
+export const armando = (b: Borrador, v: Vista, yo: string): boolean => b.abierto && b.con !== null && destinosDe(v, yo).includes(b.con)
 
 interface PropsCambiar { vista: Vista; opciones: Opcion[]; yo: string; asientos: Asiento[]; borrador: Borrador; setBorrador: (b: Borrador) => void }
 
-/** Un trato en el que participo mientras los dados siguen: quien lo mandó puede retirarlo; quien lo recibió lo verá al terminar de jugar. */
-export function CambioEnEspera({ trato, yo, vista, asientos, opciones, enviando, jugar }: { trato: Trato; yo: string; vista: Vista; asientos: Asiento[]; opciones: Opcion[]; enviando: boolean; jugar: PropsEscena['jugar'] }) {
-  const mio = trato.de === yo, otro = mio ? trato.para : trato.de, nombre = nombreDe(vista, otro, yo)
-  const retirar = opcion(opciones, 'retirarTrato')
-  const [doy, recibo] = mio ? [trato.doy, trato.recibo] : [trato.recibo, trato.doy]
-  return (
-    <section class="en-espera">
-      <Ficha a={asientos.find(a => a.id === otro)} />
-      <p><b>{mio ? `${nombre} está viendo tu cambio` : `${nombre} te propone un cambio`}</b><small>{mio ? `Das ${decirLote(doy)} por ${decirLote(recibo)}` : 'Juega con calma: lo verás al terminar tu jugada'}</small></p>
-      {retirar && <button type="button" class="boton oscuro" disabled={enviando} onClick={() => void jugar(retirar)}>Retirar</button>}
-    </section>
-  )
+/** Los tratos en los que participo y que no están ya en pantalla: se pueden ver, contestar o retirar sin esperar a nada. */
+export function CambiosEnEspera({ vista, yo, menos, asientos, opciones, enviando, jugar, ver }: { vista: Vista; yo: string; /** El que ya está a pantalla llena. */ menos: number | null; asientos: Asiento[]; opciones: Opcion[]; enviando: boolean; jugar: PropsEscena['jugar']; ver: (id: number) => void }) {
+  const mios = [...tratosPendientes(vista), ...(vista.tratosEnEspera ?? [])].filter(t => t.id !== menos && (t.de === yo || t.para === yo))
+  return <>{mios.map(t => {
+    const mio = t.de === yo, otro = mio ? t.para : t.de, nombre = nombreDe(vista, otro, yo)
+    const enPausa = vista.tratosEnEspera?.some(x => x.id === t.id)
+    const retirar = opciones.find(o => o.tipo === 'retirarTrato' && o.trato === t.id) as Extract<Opcion, { tipo: 'retirarTrato' }> | undefined
+    const [doy, recibo] = mio ? [t.doy, t.recibo] : [t.recibo, t.doy]
+    return (
+      <section class="en-espera" key={t.id}>
+        <Ficha a={asientos.find(a => a.id === otro)} />
+        <p><b>{mio ? `${nombre} está viendo tu cambio` : `${nombre} te propone un cambio`}</b><small>{enPausa ? 'En pausa: sigue apenas se resuelva lo de la mesa' : `Das ${decirLote(doy)} por ${decirLote(recibo)}`}</small></p>
+        {!enPausa && (mio ? retirar && <button type="button" class="boton oscuro" disabled={enviando} onClick={() => void jugar(retirar)}>Retirar</button> : <button type="button" class="boton oscuro" onClick={() => ver(t.id)}>Ver</button>)}
+      </section>
+    )
+  })}</>
+}
+
+/** Quien tiene el turno deja que todos negocien hasta que termine. Va al lado de «Terminar», con menos peso. Nada si ya se puede. */
+export function PermitirCambios({ opciones, enviando, jugar }: { opciones: Opcion[]; enviando: boolean; jugar: PropsEscena['jugar'] }) {
+  const permitir = opcion(opciones, 'permitirTratos')
+  return permitir ? <button type="button" class="boton contorno permitir" disabled={enviando} onClick={() => void jugar(permitir)}><Icono nombre="tratos" tam={22} />Permitir intercambios</button> : null
+}
+
+/** Me avisa que otra persona permitió negociar en su turno. */
+export function InvitaACambiar({ vista, yo, opciones, asientos, alIr }: { vista: Vista; yo: string; opciones: Opcion[]; asientos: Asiento[]; alIr: () => void }) {
+  const dueno = vista.jugadores[vista.turno]!
+  if (!vista.tratosPermitidos || dueno.id === yo || !opcion(opciones, 'proponerTrato')) return null
+  return <section class="en-espera invita"><Ficha a={asientos.find(a => a.id === dueno.id)} /><p><b>¡Hora de intercambios!</b><small>{dueno.nombre} deja negociar en su turno</small></p><button type="button" class="boton oscuro" onClick={alIr}>Negociar</button></section>
 }
 
 /** La pestaña: con quién quieres tratar y lo que tienes para poner en la mesa. Lo que quedó a medias se retoma al tocarlo. */
-export function Cambiar({ vista, opciones, yo, asientos, borrador, setBorrador }: PropsCambiar) {
+export function Cambiar({ vista, yo, asientos, borrador, setBorrador }: PropsCambiar) {
   const { con, doy, recibo } = borrador
-  const destinos = destinosDe(borrador, opciones)
+  const destinos = destinosDe(vista, yo), espera = puedeProponer(vista, yo)
   const aMedias = !vacio(doy) || !vacio(recibo)
   const mias = propiedadesDe(vista, yo).filter(p => !grupoConstruido(vista, p)).map(p => p.id), salvos = vista.jugadores.find(j => j.id === yo)?.salvoconductos ?? []
-  if (!destinos.length) {
-    return <div class="aparte"><Anfitrion pose="piensa" quien="ella" />{vista.config.tratosEnTurnoAjeno === false && vista.jugadores[vista.turno]?.id !== yo
-      ? <><h2>Podrás cambiar en tu turno</h2><p>En esta mesa nadie propone cambios mientras juega otro.</p></>
-      : <><h2>Ahora no se puede cambiar</h2><p>Podrás proponer un trato en tu turno, cuando termine lo que pasa en la mesa.</p></>}</div>
-  }
   return (
     <div class="cambios">
       <section class="con-quien"><h2>¿Con quién cambias?</h2>
+        {espera && <p class="nota">{espera} Puedes ir armando el tuyo.</p>}
         <ul>{destinos.map(id => {
           const c = contar(vista, id), sigue = id === con && aMedias
           return <li key={id}><button type="button" class={sigue ? 'sigue' : ''} style={tono(asientos.find(a => a.id === id))} onClick={() => setBorrador(id === con ? { ...borrador, abierto: true } : { ...BORRADOR, con: id, abierto: true })}>
@@ -140,7 +153,7 @@ export function ArmarTrato({ mesa, vista, yo, asientos, borrador, setBorrador, j
   const con = borrador.con!, mia = asientos.find(a => a.id === yo), otra = asientos.find(a => a.id === con)
   const [lado, setLado] = useState<'doy' | 'recibo'>(propiedadesDe(vista, con).length ? 'recibo' : 'doy')
   const nombre = nombreDe(vista, con, yo)
-  const error = revisarTrato(vista, yo, con, doy, recibo)
+  const error = contra !== null ? revisarTrato(vista, yo, con, doy, recibo) : revisar(vista, yo, { tipo: 'proponerTrato', para: con, doy, recibo })
   const actual = lado === 'doy' ? doy : recibo, deQuien = lado === 'doy' ? yo : con, tope = saldo(vista, deQuien)
   const salvos = vista.jugadores.find(j => j.id === deQuien)?.salvoconductos.length ?? 0
   const poner = (l: Partial<Lote>) => setBorrador({ ...borrador, [lado]: { ...actual, ...l } })
@@ -153,6 +166,13 @@ export function ArmarTrato({ mesa, vista, yo, asientos, borrador, setBorrador, j
   const cartas = propiedadesDe(vista, deQuien).map(p => ({ p, fija: grupoConstruido(vista, p) })).sort((x, y) => Number(x.fija) - Number(y.fija) || x.p.id - y.p.id)
   const falta = vacio(recibo) ? `Elige qué recibes de ${nombre}` : vacio(doy) ? 'Elige qué das a cambio' : null
   const volando = contra === null && mesa.animando.value !== null
+  /** Se tocó «Proponer» con los dados en el aire: sale solo en cuanto caen. */
+  const [listo, setListo] = useState(false)
+  useEffect(() => {
+    if (!listo || volando) return
+    setListo(false)
+    if (!error) enviar()
+  }, [listo, volando])
   const enviar = () => {
     // Si el tablero la rechaza, lo armado sigue en la mesa
     void jugar(contra !== null ? { tipo: 'contraofertar', trato: contra, doy, recibo } : { tipo: 'proponerTrato', para: con, doy, recibo }).then(ok => { if (ok) setBorrador(BORRADOR) })
@@ -161,7 +181,7 @@ export function ArmarTrato({ mesa, vista, yo, asientos, borrador, setBorrador, j
     <Escena titulo={contra !== null ? `Contraoferta a ${nombre}` : `Cambias con ${nombre}`} clase="cambiar" mesa={mesa} saldo={soles(saldo(vista, yo) - doy.dinero + recibo.dinero - cargo(vista, recibo))} estilo={tono(otra)}
       alVolver={() => setBorrador(contra !== null ? BORRADOR : { ...borrador, abierto: false })} pie={<>
         {error && !falta && <p class="error" role="status">{error}</p>}
-        <button class="boton accion principal" type="button" disabled={error !== null || mesa.enviando.value || volando} onClick={enviar}>{volando ? 'Espera a los dados' : falta ?? `Proponer a ${nombre}`}</button>
+        <button class="boton accion principal" type="button" disabled={error !== null || mesa.enviando.value || listo} onClick={() => (volando ? setListo(true) : enviar())}>{listo ? 'Se envía al terminar la jugada' : falta ?? `Proponer a ${nombre}`}</button>
       </>}
       alLado={<div class="mesa-cambio armando">
         <Lado rotulo="Das" quien={mia} lote={doy} vista={vista} clase={lado === 'doy' ? 'activa' : ''} vacia="Pon algo de tu billetera" alTocar={() => setLado('doy')} />

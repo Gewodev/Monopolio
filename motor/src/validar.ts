@@ -1,7 +1,7 @@
 import type { Accion } from './acciones.ts'
 import {
-  activos, bajada, cima, costoLevantarDe, deTurno, faseDe, grupoConstruido, HOTEL, interes, jugador, liquidable, MAX_TRATOS_POR_TURNO,
-  minimoPuja, nivelesDe, propiedadesDe, sitiosPara, tieneGrupo, titulo,
+  activos, admiteTratos, bajada, costoLevantarDe, deTurno, faseDe, grupoConstruido, HOTEL, interes, jugador, liquidable, MAX_TRATOS_POR_TURNO,
+  faseMesa, minimoPuja, nivelesDe, propiedadesDe, sitiosPara, tieneGrupo, titulo, tratosLibres, tratosPendientes,
 } from './consultas.ts'
 import { casillas, economia, esPropiedad, grupos, nombresGrupos, propiedad } from './datos.ts'
 import type { Construccion, FaseDeuda, Lote, Propiedad, Vista } from './tipos.ts'
@@ -29,14 +29,18 @@ function turnoLibre(e: Vista, id: string): string | null {
 }
 
 export function puedeProponer(e: Vista, id: string): string | null {
-  const f = cima(e)
-  const momento = f.tipo === 'tirar' || f.tipo === 'administrar' || f.tipo === 'decidirCompra' || (f.tipo === 'deuda' && f.deudor === id)
+  const f = faseMesa(e), pendientes = tratosPendientes(e)
+  const momento = admiteTratos(f) || (f.tipo === 'deuda' && f.deudor === id && !pendientes.length)
   if (!momento) return 'Ahora no es momento de negociar.'
-  if (e.config.tratosEnTurnoAjeno === false && deTurno(e).id !== id && f.tipo !== 'deuda') return 'En esta mesa solo se propone en tu turno.'
+  if (!tratosLibres(e) && deTurno(e).id !== id && f.tipo !== 'deuda') return `En esta mesa se propone en tu turno, o cuando ${deTurno(e).nombre} permita intercambios.`
+  if (pendientes.some(t => t.de === id)) return 'Espera la respuesta a tu cambio, o retíralo.'
   return tope(e, id)
 }
 const tope = (e: Vista, id: string): string | null =>
   jugador(e, id).tratosEnTurno >= MAX_TRATOS_POR_TURNO ? `Ya propusiste ${MAX_TRATOS_POR_TURNO} tratos en este turno.` : null
+
+/** Si ese jugador ya me propuso algo, se le contesta: no se cruzan dos ofertas. */
+const yaPropuso = (e: Vista, de: string, para: string): boolean => tratosPendientes(e).some(t => t.de === de && t.para === para)
 
 const vacio = (l: Lote): boolean => l.dinero === 0 && l.casillas.length === 0 && l.salvoconductos === 0
 
@@ -164,19 +168,24 @@ export function revisar(e: Vista, id: string, a: Accion): string | null {
       if (!titulo(e, a.casilla).hipotecada) return 'No está hipotecada.'
       return j.efectivo >= costoLevantarDe(e, a.casilla) ? null : SIN_EFECTIVO
     }
+    case 'permitirTratos': {
+      const no = turnoLibre(e, id)
+      if (no) return no
+      return tratosLibres(e) ? 'Los intercambios ya están permitidos.' : null
+    }
     case 'proponerTrato':
-      return puedeProponer(e, id) ?? revisarTrato(e, id, a.para, a.doy, a.recibo)
+      return puedeProponer(e, id) ?? (yaPropuso(e, a.para, id) ? `${jugador(e, a.para).nombre} ya te propuso un cambio. Respóndele primero.` : revisarTrato(e, id, a.para, a.doy, a.recibo))
     case 'contraofertar':
     case 'aceptarTrato':
     case 'rechazarTrato':
     case 'retirarTrato': {
-      const t = cima(e) // no la fase propia: quien tiene el turno puede contestar antes de lanzar
+      const t = tratosPendientes(e).find(x => x.id === a.trato) // no la fase propia: quien tiene el turno puede contestar antes de lanzar
       if (a.tipo === 'retirarTrato') {
-        if (t.tipo !== 'trato' || t.de !== id) return 'Solo quien propuso el trato puede retirarlo.'
-        return t.id === a.trato ? null : 'El trato cambió. Revísalo de nuevo.'
+        if (t && t.de !== id) return 'Solo quien propuso el trato puede retirarlo.'
+        return t ? null : 'El trato cambió. Revísalo de nuevo.'
       }
-      if (t.tipo !== 'trato' || t.para !== id) return 'Ningún trato espera tu respuesta.'
-      if (t.id !== a.trato) return 'El trato cambió. Revísalo de nuevo.'
+      if (!t) return tratosPendientes(e).some(x => x.para === id) ? 'El trato cambió. Revísalo de nuevo.' : 'Ningún trato espera tu respuesta.'
+      if (t.para !== id) return 'Ningún trato espera tu respuesta.'
       if (a.tipo === 'contraofertar') return tope(e, id) ?? revisarTrato(e, id, t.de, a.doy, a.recibo)
       return a.tipo === 'aceptarTrato' ? revisarTrato(e, t.de, t.para, t.doy, t.recibo) : null
     }
@@ -208,13 +217,13 @@ export function accionesPermitidas(e: Vista, id: string): Opcion[] {
   const f = faseDe(e, id)
   if (!j?.activo || f.tipo === 'fin') return []
   const mias = propiedadesDe(e, id).map(p => p.id)
-  const t = cima(e), trato = t.tipo === 'trato' ? t.id : 1
+  const tratos = tratosPendientes(e)
   const candidatas: AccionLista[] = [
     { tipo: 'tirar' }, { tipo: 'pagarFianza' }, { tipo: 'usarSalvoconducto' },
     { tipo: 'comprar' }, { tipo: 'rechazarCompra' }, { tipo: 'retirarse' },
     { tipo: 'pagarDeuda' }, { tipo: 'declararBancarrota' },
-    { tipo: 'aceptarTrato', trato }, { tipo: 'rechazarTrato', trato }, { tipo: 'retirarTrato', trato },
-    { tipo: 'terminarTurno' },
+    ...tratos.flatMap(({ id: trato }): AccionLista[] => [{ tipo: 'aceptarTrato', trato }, { tipo: 'rechazarTrato', trato }, { tipo: 'retirarTrato', trato }]),
+    { tipo: 'permitirTratos' }, { tipo: 'terminarTurno' },
     ...mias.flatMap((casilla): AccionLista[] => [
       { tipo: 'colocar', casilla }, { tipo: 'construir', casilla }, { tipo: 'venderConstruccion', casilla },
       { tipo: 'hipotecar', casilla }, { tipo: 'levantarHipoteca', casilla },
@@ -226,8 +235,8 @@ export function accionesPermitidas(e: Vista, id: string): Opcion[] {
     const minimo = minimoPuja(f)
     if (revisar(e, id, { tipo: 'pujar', monto: minimo }) === null) opciones.push({ tipo: 'pujar', minimo, maximo: j.efectivo })
   }
-  if (t.tipo === 'trato' && t.para === id && tope(e, id) === null) opciones.push({ tipo: 'contraofertar', trato, con: t.de })
-  if (puedeProponer(e, id) === null) opciones.push({ tipo: 'proponerTrato', con: activos(e).filter(x => x.id !== id).map(x => x.id) })
+  if (tope(e, id) === null) for (const t of tratos) if (t.para === id) opciones.push({ tipo: 'contraofertar', trato: t.id, con: t.de })
+  if (puedeProponer(e, id) === null) opciones.push({ tipo: 'proponerTrato', con: activos(e).filter(x => x.id !== id && !yaPropuso(e, x.id, id)).map(x => x.id) })
   return opciones
 }
 

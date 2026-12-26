@@ -59,13 +59,50 @@ export function Intercambio({ trato, izquierda = trato.previas?.[0]?.de ?? trato
   )
 }
 
-/** Un cambio en el que participa quien tiene el turno, a la espera de respuesta. */
-export function EscenaTrato({ trato, asientos, estado, quedan }: { trato: Trato; estado: Estado; asientos: Asiento[]; quedan: number | null }) {
-  useTension(true)
-  const vuelta = (trato.previas?.length ?? 0) > 0
-  return <Intercambio trato={trato} estado={estado} asientos={asientos} papeles={[vuelta ? 'Contraoferta' : 'Propone', 'Decide']}
-    titulo={<><span>{asientos.find(a => a.id === trato.para)?.nombre} decide si acepta</span>{quedan !== null && <span class={`cuenta${quedan <= 10 ? ' apura' : ''}`} aria-label={`Quedan ${quedan} segundos`}>{quedan}</span>}</>} />
+/** Una franja en diagonal con un título enorme: corta la mesa para que todos levanten la vista. */
+function Franja({ titulo, texto, caras, clase = '' }: { titulo: ComponentChildren; texto: string; caras: (Asiento | undefined)[]; clase?: string }) {
+  return <div class={`tq-alto ${clase}`} role="status">{caras.map(a => a && <Cara key={a.id} asiento={a} />)}<p><b>{titulo}</b><span>{texto}</span></p></div>
 }
+
+const T_HORA = 2300, T_HAY = 1400
+/** Más de cuatro mesas a la vez ya no se leen: las demás esperan su lugar. */
+const MESAS = 4
+
+/** Quien tiene el turno dejó que todos negocien. */
+export function HoraDeCambios({ asiento, alTerminar }: { asiento: Asiento | undefined; alTerminar: () => void }) {
+  useEffect(() => { sonar('trato'); const t = setTimeout(alTerminar, T_HORA); return () => clearTimeout(t) }, [])
+  return <Franja clase="cambio" titulo={<>¡Hora de<br />intercambios!</>} texto={`${asiento?.nombre ?? 'Quien juega'} permite que negocien entre ustedes. ¡Empiecen!`} caras={[asiento]} />
+}
+
+/** Los cambios que esperan respuesta. Los nuevos se anuncian; si hay varios, el tablero se divide. */
+export function MesaDeCambios({ tratos, asientos, estado, quedan, anunciados }: { tratos: Trato[]; estado: Estado; asientos: Asiento[]; quedan: number | null; anunciados: Set<string> }) {
+  useTension(true)
+  const quien = (id: string) => asientos.find(a => a.id === id)
+  const nuevos = tratos.filter(t => !anunciados.has(claveDe(estado, t)))
+  const [anuncio, setAnuncio] = useState<Trato[]>(nuevos)
+  const cuales = nuevos.map(t => t.id).join()
+  useEffect(() => {
+    if (!nuevos.length) return
+    for (const t of nuevos) anunciados.add(claveDe(estado, t))
+    setAnuncio(nuevos)
+    sonar('propuesta')
+  }, [cuales])
+  useEffect(() => {
+    if (!anuncio.length) return
+    const t = setTimeout(() => setAnuncio([]), T_HAY)
+    return () => clearTimeout(t)
+  }, [anuncio])
+  const uno = anuncio[0]
+  if (uno) return <Franja clase="cambio" titulo={anuncio.length > 1 ? <>¡Hay {anuncio.length}<br />intercambios!</> : <>¡Hay un<br />intercambio!</>}
+    texto={anuncio.length > 1 ? 'Miren quiénes negocian' : `${quien(uno.de)?.nombre} le propone algo a ${quien(uno.para)?.nombre}`} caras={anuncio.length > 1 ? [] : [quien(uno.de), quien(uno.para)]} />
+  const varios = tratos.length > 1, mesas = tratos.slice(0, MESAS).map(t => (
+    <Intercambio key={(t.previas?.[0] ?? t).id} trato={t} estado={estado} asientos={asientos} papeles={[t.previas?.length ? 'Contraoferta' : 'Propone', 'Decide']}
+      titulo={<><span>{quien(t.para)?.nombre} decide si acepta</span>{!varios && quedan !== null && <span class={`cuenta${quedan <= 10 ? ' apura' : ''}`} aria-label={`Quedan ${quedan} segundos`}>{quedan}</span>}</>} />
+  ))
+  return varios ? <div class={`tq-mesas${tratos.length > 2 ? ' muchas' : ''}`}>{mesas}</div> : mesas[0]!
+}
+/** La misma negociación aunque cambie la oferta. */
+const claveDe = (e: Estado, t: Trato) => `${e.partida}-${(t.previas?.[0] ?? t).id}`
 
 /** El momento en que se cierra: lo dibuja la escena 3D mientras anima el trato aceptado. */
 export const TratoHecho = ({ trato, estado, asientos }: { trato: Trato; estado: Estado; asientos: Asiento[] }) =>
@@ -94,9 +131,9 @@ export function Suceso({ trato, estado, asientos, apartado, alTerminar }: { trat
     const t = setTimeout(() => (etiqueta || paso === ultimo ? alTerminar() : setPaso(paso + 1)), etiqueta ? T_ETIQUETA : paso < 0 ? T_ALTO : paso === ultimo ? T_CRUCE : frase(ultimo))
     return () => clearTimeout(t)
   }, [paso, etiqueta])
-  if (etiqueta) return <TratoAparte trato={trato} asientos={asientos} texto={`${nombre(trato.de)} cambió ${decirLote(trato.doy)} por ${decirLote(trato.recibo)} de ${nombre(trato.para)}`} />
+  if (etiqueta) return <div class="tratos-aparte"><TratoAparte trato={trato} asientos={asientos} texto={`${nombre(trato.de)} cambió ${decirLote(trato.doy)} por ${decirLote(trato.recibo)} de ${nombre(trato.para)}`} /></div>
   const [uno, otro] = [trato.previas?.[0]?.de ?? trato.de, trato.previas?.[0]?.para ?? trato.para].map(id => asientos.find(a => a.id === id))
-  if (paso < 0) return <div class="tq-alto" role="status">{uno && <Cara asiento={uno} />}{otro && <Cara asiento={otro} />}<p><b>¡Alto!</b><span>Ocurrió algo mientras jugaban</span></p></div>
+  if (paso < 0) return <Franja titulo="¡Alto!" texto="Ocurrió algo mientras jugaban" caras={[uno, otro]} />
   // Mientras se cuenta una oferta anterior, en la mesa está esa oferta
   const ofertas = [...(trato.previas ?? []), trato]
   const visible = frases.length === ofertas.length + 1 ? ofertas[Math.min(paso, ofertas.length - 1)]! : paso === 0 ? ofertas[0]! : trato

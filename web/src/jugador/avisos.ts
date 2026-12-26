@@ -64,9 +64,13 @@ export function avisoDe(ev: Evento, yo: string, nombre: (id: string) => string, 
       const t = tarjetas.get(ev.tarjeta)
       return t ? { id, texto: t.texto, tono: 'neutro' } : null
     }
+    case 'tratosPermitidos':
+      return ev.jugador === yo ? { id, texto: 'Todos pueden proponer cambios en este turno', tono: 'bien' } : { id, texto: `${quien(ev.jugador)} permite intercambios: ¡propón el tuyo!`, tono: 'bien' }
     case 'tratoPropuesto':
       return ev.trato.para === yo ? { id, texto: `${quien(ev.trato.de)} te propone un trato`, tono: 'neutro' } : null
     case 'tratoCerrado':
+      if (ev.trato.de !== yo && ev.trato.para !== yo && ev.como !== 'aceptado') return null
+      if (ev.como === 'anulado') return { id, texto: `Se anuló tu cambio con ${quien(ev.trato.de === yo ? ev.trato.para : ev.trato.de)}: ya no se puede cumplir`, tono: 'neutro' }
       return { id, texto: `Trato ${ev.como === 'aceptado' ? 'aceptado' : ev.como === 'rechazado' ? 'rechazado' : 'cerrado'}`, tono: ev.como === 'aceptado' ? 'bien' : 'neutro' }
     case 'deuda':
       return ev.deudor === yo ? { id, texto: 'Te falta dinero: cúbrelo para seguir', tono: 'mal' } : null
