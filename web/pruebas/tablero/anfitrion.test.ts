@@ -864,7 +864,7 @@ describe('un trato mientras otro juega', () => {
     const [otro, para] = ['c1', 'c2', 'c3'].filter(x => x !== turnoConn(nueva)) as [string, string]
     estadoDe(nueva).titulos[1]!.dueno = asientoDe(nueva, para)
     jugar(nueva, otro, 'n1', oferta(asientoDe(nueva, para)))
-    expect(ultimoPara(nueva, otro, 'respuesta')).toMatchObject({ id: 'n1', ok: false, error: 'En esta mesa solo se propone en tu turno.' })
+    expect(ultimoPara(nueva, otro, 'respuesta')).toMatchObject({ id: 'n1', ok: false, error: expect.stringContaining('se propone en tu turno') })
     // En su turno se ve en la mesa y se cierra ahí mismo: nada queda para «¡Alto!», y los dados siguen libres
     const animados: string[] = []
     nueva.mesa.usarAnimador({ poner: () => undefined, animar: async ev => { animados.push(...ev.map(x => x.tipo)) } })
@@ -912,9 +912,29 @@ describe('un trato mientras otro juega', () => {
     const { b, propone, recibe } = await mesaDeTres()
     jugar(b, propone, 't1', oferta(asientoDe(b, recibe)))
     await esperar()
-    b.reloj.avanzar(80_000)
+    b.reloj.avanzar(50_000)
     expect(estadoDe(b).fases.at(-1)!.tipo).toBe('trato')
     b.reloj.avanzar(15_000)
     expect(estadoDe(b).fases).toEqual([{ tipo: 'tirar' }])
+  })
+
+  it('con permiso de quien juega, varios negocian a la vez y lo cerrado se ve al momento', async () => {
+    const animados: string[] = []
+    const b = await partidaCon(4, { animador: { poner() {}, async animar(evs) { animados.push(...evs.map(e => e.tipo)) } } })
+    const turno = turnoConn(b), [x, y, z] = ['c1', 'c2', 'c3', 'c4'].filter(c => c !== turno) as [string, string, string]
+    estadoDe(b).titulos[1]!.dueno = asientoDe(b, z)
+    jugar(b, x, 't0', oferta(asientoDe(b, z)))
+    expect(estadoDe(b).fases).toHaveLength(1)
+    jugar(b, turno, 'p1', { tipo: 'permitirTratos' })
+    jugar(b, x, 't1', oferta(asientoDe(b, z)))
+    jugar(b, y, 't2', oferta(asientoDe(b, z)))
+    expect(estadoDe(b).fases.map(f => f.tipo)).toEqual(['tirar', 'trato', 'trato'])
+    jugar(b, z, 't3', { tipo: 'aceptarTrato', trato: 2 })
+    await esperar()
+    expect(estadoDe(b).titulos[1]!.dueno).toBe(asientoDe(b, y))
+    // El otro ya no se puede cumplir: la carta cambió de dueño
+    expect(estadoDe(b).fases).toEqual([{ tipo: 'tirar' }])
+    expect(b.mesa.porContar.value).toEqual([])
+    expect(animados).toContain('tratoCerrado')
   })
 })

@@ -279,7 +279,6 @@ describe('un trato no detiene el turno', () => {
     expect(faseDe(e, 'c').tipo).toBe('trato')
     const tiro = hacer(e, 'a', { tipo: 'tirar' }, dados(1, 3)).e // Peaje: paga y sigue
     expect(cima(tiro)).toMatchObject({ tipo: 'trato', id: 1 })
-    expect(accionesPermitidas(tiro, 'a').some(o => o.tipo === 'proponerTrato')).toBe(false)
     const cierra = hacer(tiro, 'c', { tipo: 'aceptarTrato', trato: 1 }).e
     expect(cierra.titulos[1]!.dueno).toBe('c')
     expect(cierra.fases).toEqual(tiro.fases.slice(0, -1))
@@ -321,10 +320,15 @@ describe('un trato no detiene el turno', () => {
     const cierre = r.ev.find(x => x.tipo === 'tratoCerrado')!
     expect(cierre).toMatchObject({ como: 'aceptado', trato: { id: 3, previas: [{ id: 1, de: 'b' }, { id: 2, de: 'c' }] } })
   })
-  test('una subasta lo anula', () => {
-    const r = hacer(hacer(mesa(), 'a', { tipo: 'tirar' }, dados(2, 4)).e, 'a', { tipo: 'rechazarCompra' })
-    expect(cima(r.e).tipo).toBe('subasta')
-    expect(r.ev).toContainEqual(expect.objectContaining({ tipo: 'tratoCerrado', como: 'anulado' }))
+  test('una subasta lo deja en espera y después vuelve solo', () => {
+    let { e } = hacer(hacer(mesa(), 'a', { tipo: 'tirar' }, dados(2, 4)).e, 'a', { tipo: 'rechazarCompra' })
+    expect(cima(e).tipo).toBe('subasta')
+    expect(e.tratosEnEspera).toMatchObject([{ id: 1 }])
+    falla(e, 'c', { tipo: 'aceptarTrato', trato: 1 }, /Ningún trato/)
+    for (const id of ['a', 'b', 'c']) e = hacer(e, id, { tipo: 'retirarse' }).e
+    expect(e.tratosEnEspera).toBeUndefined()
+    expect(cima(e)).toMatchObject({ tipo: 'trato', id: 1 })
+    expect(hacer(e, 'c', { tipo: 'aceptarTrato', trato: 1 }).e.titulos[1]!.dueno).toBe('c')
   })
   test('si se retira a quien tiene el turno, la mesa no se traba', () => {
     const r = retirarJugador(mesa(), 'a')
@@ -367,7 +371,7 @@ describe('sin cambios mientras juega otro', () => {
   const mesa = () => { const e = mesaCon(); dar(e, 'b', 1); return e }
   test('solo propone quien tiene el turno; el otro sí puede contraofertar', () => {
     const e0 = mesa()
-    falla(e0, 'b', { tipo: 'proponerTrato', para: 'c', doy: lote({ casillas: [1] }), recibo: lote({ dinero: 50 }) }, /solo se propone en tu turno/)
+    falla(e0, 'b', { tipo: 'proponerTrato', para: 'c', doy: lote({ casillas: [1] }), recibo: lote({ dinero: 50 }) }, /cuando A permita/)
     expect(accionesPermitidas(e0, 'b').some(o => o.tipo === 'proponerTrato')).toBe(false)
     const { e } = hacer(e0, 'a', { tipo: 'proponerTrato', para: 'b', doy: lote({ dinero: 50 }), recibo: lote({ casillas: [1] }) })
     const f = cima(e) as { id: number }
@@ -376,5 +380,50 @@ describe('sin cambios mientras juega otro', () => {
   test('activado, cualquiera propone como siempre', () => {
     const e = partida(3); dar(e, 'b', 1)
     expect(accionesPermitidas(e, 'b').some(o => o.tipo === 'proponerTrato')).toBe(true)
+  })
+  test('quien tiene el turno lo permite para todos, y solo dura ese turno', () => {
+    const oferta = { tipo: 'proponerTrato', para: 'c', doy: lote({ casillas: [1] }), recibo: lote({ dinero: 50 }) } as const
+    let e = mesa()
+    falla(e, 'b', { tipo: 'permitirTratos' }, /turno/)
+    const r = hacer(e, 'a', { tipo: 'permitirTratos' })
+    expect(r.ev).toEqual([{ tipo: 'tratosPermitidos', jugador: 'a' }])
+    falla(r.e, 'a', { tipo: 'permitirTratos' }, /ya están permitidos/)
+    e = hacer(hacer(hacer(r.e, 'b', oferta).e, 'a', { tipo: 'tirar' }, dados(1, 3)).e, 'a', { tipo: 'terminarTurno' }).e
+    expect(e.tratosPermitidos).toBeUndefined()
+    // Lo que ya estaba sobre la mesa se puede cerrar; ofertas nuevas, no
+    falla(e, 'c', { tipo: 'proponerTrato', para: 'a', doy: lote({ dinero: 5 }), recibo: lote({ casillas: [1] }) }, /permita/)
+    expect(hacer(e, 'c', { tipo: 'aceptarTrato', trato: 1 }).e.titulos[1]!.dueno).toBe('c')
+  })
+  test('con los cambios siempre activados no hay nada que permitir', () => falla(partida(), 'a', { tipo: 'permitirTratos' }, /ya están permitidos/))
+})
+
+describe('varios tratos a la vez', () => {
+  const mesa = () => {
+    const e = partida(4); dar(e, 'b', 1); dar(e, 'c', 3)
+    const uno = hacer(e, 'b', { tipo: 'proponerTrato', para: 'd', doy: lote({ casillas: [1] }), recibo: lote({ dinero: 50 }) }).e
+    return hacer(uno, 'c', { tipo: 'proponerTrato', para: 'd', doy: lote({ casillas: [3] }), recibo: lote({ dinero: 60 }) }).e
+  }
+  test('nadie espera a que los demás terminen, y se contesta cualquiera', () => {
+    const e = mesa()
+    expect(esperandoA(e)).toEqual(['a', 'd'])
+    expect(faseDe(e, 'd')).toMatchObject({ id: 1 })
+    const dos = hacer(e, 'd', { tipo: 'aceptarTrato', trato: 2 }).e
+    expect(dos.titulos[3]!.dueno).toBe('d')
+    expect(cima(dos)).toMatchObject({ tipo: 'trato', id: 1 })
+    comprobarInvariantes(dos)
+    expect(hacer(dos, 'd', { tipo: 'aceptarTrato', trato: 1 }).e.fases).toEqual([{ tipo: 'tirar' }])
+  })
+  test('cada quien propone uno a la vez y no se cruzan dos ofertas', () => {
+    const e = mesa()
+    falla(e, 'b', { tipo: 'proponerTrato', para: 'a', doy: lote({ casillas: [1] }), recibo: lote({ dinero: 5 }) }, /Espera la respuesta/)
+    falla(e, 'd', { tipo: 'proponerTrato', para: 'b', doy: lote({ dinero: 5 }), recibo: lote({ casillas: [1] }) }, /ya te propuso/)
+    expect(accionesPermitidas(e, 'd').find(o => o.tipo === 'proponerTrato')).toEqual({ tipo: 'proponerTrato', con: ['a'] })
+  })
+  test('si al cerrar uno el otro ya no se puede cumplir, se anula', () => {
+    const e = mesa()
+    e.banco += jug(e, 'd').efectivo - 70; jug(e, 'd').efectivo = 70
+    const r = hacer(e, 'd', { tipo: 'aceptarTrato', trato: 2 })
+    expect(r.ev).toContainEqual(expect.objectContaining({ tipo: 'tratoCerrado', como: 'anulado', trato: expect.objectContaining({ id: 1 }) }))
+    expect(r.e.fases).toEqual([{ tipo: 'tirar' }])
   })
 })

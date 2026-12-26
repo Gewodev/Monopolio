@@ -28,11 +28,19 @@
 .tq-alto > .tq-cara { --lado: min(19vw, 38dvh); position: absolute; z-index: 1; top: 50%; width: var(--lado); aspect-ratio: 1; margin-top: calc(var(--lado) * -.56); border-radius: 0; background: none; filter: drop-shadow(0 1dvh 1.4dvh rgb(0 0 0 / .45)); animation: tq-llega 460ms 260ms cubic-bezier(.2, .9, .25, 1) backwards; } .tq-alto > .tq-cara:first-child { left: 4vw; --desde: -30vw; } .tq-alto > .tq-cara:nth-child(2) { right: 4vw; --desde: 30vw; } @keyframes tq-llega { from { transform: translateX(var(--desde)); opacity: 0; } }
 @keyframes tq-franja { from { clip-path: inset(0 50%); } to { clip-path: inset(0); } }
 
+/* Los avisos de intercambio: la misma franja, de otro color y con un título de dos líneas */
+.tq-alto.cambio p { gap: 3.6dvh; padding-block: 7dvh; } .tq-alto.cambio p::before { background: var(--info); box-shadow: 0 -1.4dvh 0 var(--dinero), 0 1.4dvh 0 var(--dinero); } .tq-alto.cambio b { font-size: clamp(2.25rem, min(6.6vw, 14dvh), 9rem); line-height: .98; letter-spacing: -.03em; }
+.tq-alto.cambio p span { max-width: 28ch; white-space: normal; text-wrap: balance; }
+
+/* Varios a la vez: el tablero se divide, una mesa por negociación */
+.tq-mesas { position: absolute; inset: 0; z-index: 2; display: grid; grid-template-columns: 1fr 1fr; gap: 1px; padding-top: calc(3dvh + 48px); background: rgb(13 10 18 / .68); pointer-events: none; } .tq-mesas.muchas { grid-template-rows: 1fr 1fr; } .tq-mesas .tq { position: relative; inset: auto; background: none; } .tq-mesas .tq-caja { font-size: clamp(.95rem, 1.15vw, 1.25rem); padding: 6px 18px; min-height: 2.6em; }
+.mesa .tq-mesas .tq { --u: min(.52vw, 1.4dvh); padding: 8px 1vw 2.2dvh; } .mesa .tq-mesas.muchas .tq { --u: min(.5vw, .74dvh); padding-bottom: 1.4dvh; } .tq-mesas.muchas .tq-caja { display: none; } .tq-mesas .tq-lado .monton { --m: min(21.5 * var(--u), 39 * var(--u) / var(--ancho)); } .tq-mesas .tq-quien { grid-template-columns: max(38px, 6 * var(--u)) auto; } .tq-mesas .tq + .tq { border-left: 2px solid var(--noche-3); } .tq-mesas.muchas .tq { border: 0; }
+
 /* Con la mesa de cambio abierta, los marcadores y el código se apartan; si además hay un aviso, va arriba */
 .mesa:has(.tq, .tq-alto) :is(.placas, .entrada) { opacity: 0; pointer-events: none; transition: opacity 200ms; } .mesa:has(.tq) .aviso { top: 2.2dvh; bottom: auto; } .mesa:has(.aviso):not(:has(.tq-cuento)) .tq { --u: min(1vw, 1.56dvh); padding-top: calc(4dvh + 56px); }
 
 /* Mientras se cuenta, todavía no se anuncia el turno siguiente */
-.mesa:has(.tq-alto, .tq-cuento) .aviso { display: none; } .tq:has(.tq-cuento) { --u: min(1vw, 1.62dvh); }
+.mesa:has(.tq-alto, .tq-cuento) :is(.aviso, .tratos-aparte) { display: none; } .tq:has(.tq-cuento) { --u: min(1vw, 1.62dvh); }
 
 /* Vertical: un montón arriba y otro abajo; las flechas suben y bajan */
 @media (orientation: portrait) {
@@ -41,14 +49,19 @@
   .tq-alto > .tq-cara { --lado: 38vw; top: 24%; } .tq-alto > .tq-cara:nth-child(2) { top: 78%; }
   .tq, .mesa:has(.aviso):not(:has(.tq-cuento)) .tq { --u: min(2.3vw, .94dvh); --ax: calc(12 * var(--u)); --ay: 0px; grid-template: minmax(0, 1fr) auto minmax(0, 1fr) auto / minmax(0, 1fr); justify-items: center; padding-top: 72px; } .tq-lado.izq, .tq-lado.der { justify-self: center; } .tq > .flechas { margin: 0; rotate: 90deg; }
 }
+@media (orientation: portrait) {
+  .tq-mesas, .tq-mesas.muchas { grid-template: none; grid-auto-rows: minmax(0, 1fr); padding-top: 72px; } .mesa .tq-mesas .tq, .mesa .tq-mesas.muchas .tq { --u: min(.98vw, .86dvh); --ax: 0px; --ay: calc(-4.5 * var(--u)); grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) auto minmax(0, 1fr); border: 0; padding-block: 4px 10px; } .mesa .tq-mesas.muchas .tq { --u: min(.9vw, .38dvh); } .tq-mesas.muchas .tq-quien { min-height: 36px; } .tq-mesas.muchas .tq-quien small { display: none; }
+  .tq-mesas .tq > .flechas { rotate: none; } .tq-mesas .tq-lado .monton { --m: min(22 * var(--u), 38 * var(--u) / var(--ancho)); } .tq-alto.cambio b { font-size: 10.6vw; }
+}
 @media (orientation: portrait) { .tq:has(.tq-cuento) { --u: min(2.3vw, .8dvh); } .tq-caja:has(.tq-cuento) { min-height: 5.2em; font-size: clamp(1.1rem, 2.6vw, 1.8rem); } }
 @media (prefers-reduced-motion: reduce) { .tq.cruza .mp > span { animation: none; } }
 
 /* ── Dos negocian mientras otro tiene el turno. A los lados del tablero solo hay mesa: ahí no tapa casillas, dados ni ficha */
-.trato-aparte { position: absolute; z-index: 3; top: calc(max(14px, env(safe-area-inset-top)) + 48px); left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100vw - 24px); padding: 7px 16px 7px 9px; border-radius: var(--r-m); background: var(--noche-2); color: var(--claro); font-weight: 700; font-size: 1rem; line-height: 1.25; animation: tq-sube 320ms var(--salir); }
+.tratos-aparte { position: absolute; z-index: 3; top: calc(max(14px, env(safe-area-inset-top)) + 48px); left: 50%; translate: -50% 0; display: grid; justify-items: start; gap: 8px; }
+.trato-aparte { display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100vw - 24px); padding: 7px 16px 7px 9px; border-radius: var(--r-m); background: var(--noche-2); color: var(--claro); font-weight: 700; font-size: 1rem; line-height: 1.25; animation: tq-sube 320ms var(--salir); }
 .trato-aparte > span { flex: none; display: flex; align-items: center; gap: 8px; } .trato-aparte .disco { --disco: 40px; } .trato-aparte .flechas { width: 34px; } .trato-aparte p { max-width: 28ch; text-wrap: pretty; }
-@media (orientation: landscape) { .trato-aparte { top: max(20px, env(safe-area-inset-top)); left: var(--seguro); translate: none; flex-wrap: wrap; gap: 6px 10px; max-width: 17.6vw; padding: 9px 12px; } }
-@media (orientation: landscape) and (max-aspect-ratio: 3/2) { .trato-aparte { top: 50%; max-width: 10.5rem; } }
-@media (orientation: landscape) and (max-height: 520px) { .trato-aparte { top: 8px; padding: 5px 8px; font-size: .8125rem; } .trato-aparte .disco { --disco: 28px; } }
+@media (orientation: landscape) { .tratos-aparte { top: max(20px, env(safe-area-inset-top)); left: var(--seguro); translate: none; } .trato-aparte { flex-wrap: wrap; gap: 6px 10px; max-width: 17.6vw; padding: 9px 12px; } }
+@media (orientation: landscape) and (max-aspect-ratio: 3/2) { .tratos-aparte { top: 50%; } .trato-aparte { max-width: 10.5rem; } }
+@media (orientation: landscape) and (max-height: 520px) { .tratos-aparte { top: 8px; } .trato-aparte { padding: 5px 8px; font-size: .8125rem; } .trato-aparte .disco { --disco: 28px; } }
 @media (orientation: portrait) { .mesa:has(.trato-aparte) .entrada { padding: 8px 14px; } .mesa:has(.trato-aparte) .entrada .qr { display: none; } .mesa:has(.trato-aparte) .entrada span { display: flex; align-items: baseline; gap: 8px; } }
-@media (orientation: portrait) and (min-width: 700px) { .trato-aparte { top: max(14px, env(safe-area-inset-top)); left: auto; right: 80px; translate: none; padding-block: 4px; } }
+@media (orientation: portrait) and (min-width: 700px) { .tratos-aparte { top: max(14px, env(safe-area-inset-top)); left: auto; right: 80px; translate: none; } .trato-aparte { padding-block: 4px; } }

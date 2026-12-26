@@ -6,7 +6,7 @@ import type { MesaTableroRecuperable } from './anfitrion.ts'
 
 /**
  * Tablero sin red, solo en desarrollo: `/tablero?demo=<escena>&n=<jugadores>`.
- * Escenas: sala, turno, compra, pobre, subasta, trato, tratolleno, aparte, suceso, deuda, colocar, ultima, fin (`window.mesa.terminar(motivo, empate)` lo anima desde el principio). `window.mesa.jugada(eventos, cambiar)` anima lo que haga falta.
+ * Escenas: sala, turno, compra, pobre, subasta, trato, tratolleno, varios, hora, aparte, suceso, deuda, colocar, ultima, fin (`window.mesa.terminar(motivo, empate)` lo anima desde el principio). `window.mesa.jugada(eventos, cambiar)` anima lo que haga falta.
  */
 const NOMBRES = ['Gus', 'Rosa María', 'Luis', 'Marisol', 'Beto', 'Maximiliana P.', 'Julio', 'Yola']
 
@@ -40,6 +40,11 @@ export function crearMesaDemo(params: URLSearchParams): MesaTableroRecuperable {
     if (escena.startsWith('ultima')) { e.tiempoAgotado = true; e.turno = Math.max(0, n - 2) }
     e.fases = fase ? [{ tipo: 'administrar' }, fase as Estado['fases'][number]] : [{ tipo: 'tirar' }]
     if (escena === 'aparte') e.fases.push({ tipo: 'trato', id: 1, de: otro.id, para: id(2), doy: { dinero: 120, casillas: [6], salvoconductos: 0 }, recibo: { dinero: 0, casillas: [12], salvoconductos: 0 } })
+    if (escena === 'hora') e.tratosPermitidos = true
+    if (escena.startsWith('varios')) { // varios (dos), varios3, varios4: hacen falta 8 jugadores
+      e.fases = [{ tipo: 'administrar' }, ...[[0, 1, 120, [], [6, 8]], [2, 3, 0, [1, 3], [12]], [4, 5, 300, [], [21]], [6, 7, 0, [14], [5]]].slice(0, Number(escena.at(-1)) || 2)
+        .map(([de, para, dinero, doy, recibo], i) => ({ tipo: 'trato' as const, id: i + 1, de: id(de as number), para: id(para as number), doy: { dinero: dinero as number, casillas: doy as number[], salvoconductos: 0 }, recibo: { dinero: 0, casillas: recibo as number[], salvoconductos: 0 } }))]
+    }
     if (escena === 'fin') { const r = acabarPartida(e); if (r.ok) return r.estado }
     return e
   }
