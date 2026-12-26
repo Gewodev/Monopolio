@@ -1,5 +1,5 @@
 import { economia, grupos, prediosDe, propiedad, propiedades } from './datos.ts'
-import type { Construccion, Fase, FaseSubasta, Jugador, NombreGrupo, Propiedad, Titulo, Vista } from './tipos.ts'
+import type { Construccion, Fase, FaseSubasta, Jugador, NombreGrupo, Propiedad, Titulo, Trato, Vista } from './tipos.ts'
 
 export const HOTEL = 5
 export const MAX_TRATOS_POR_TURNO = 5
@@ -121,26 +121,35 @@ export function sitiosPara(e: Vista, id: string, clase: Construccion): number[] 
   })
 }
 
+/** Los tratos que esperan respuesta, del más antiguo al más nuevo. Van juntos al final de la pila. */
+export function tratosPendientes(e: Vista): (Trato & { tipo: 'trato' })[] {
+  return e.fases.slice(e.fases.findLastIndex(f => f.tipo !== 'trato') + 1).filter(f => f.tipo === 'trato')
+}
+/** Lo que pasa en la mesa, sin contar los tratos. */
+export const faseMesa = (e: Vista): Fase => e.fases.findLast(f => f.tipo !== 'trato') ?? cima(e)
+/** En estos momentos se puede negociar, y los tratos corren sin detener el turno. */
+export const admiteTratos = (f: Fase): boolean => f.tipo === 'tirar' || f.tipo === 'administrar' || f.tipo === 'decidirCompra'
+/** ¿Ahora puede proponer cualquiera, o solo quien tiene el turno? */
+export const tratosLibres = (e: Vista): boolean => e.config.tratosEnTurnoAjeno !== false || e.tratosPermitidos === true
+
 /**
- * La fase que le toca a este jugador. Un trato no detiene a quien tiene el turno: para él sigue valiendo
+ * La fase que le toca a este jugador. Los tratos no detienen a quien tiene el turno: para él sigue valiendo
  * lo que hay debajo, aunque participe. Solo si le proponen algo, lo contesta antes de terminar.
+ * Los demás ven primero lo que les propusieron y después lo que propusieron ellos.
  */
 export function faseDe(e: Vista, id: string): Fase {
-  const f = cima(e)
-  if (f.tipo !== 'trato' || deTurno(e).id !== id) return f
-  const debajo = e.fases.at(-2)
-  if (debajo?.tipo === 'administrar') return f.para === id ? f : debajo
-  return debajo?.tipo === 'tirar' || debajo?.tipo === 'decidirCompra' ? debajo : f
+  const tratos = tratosPendientes(e), mesa = faseMesa(e)
+  if (!tratos.length) return cima(e)
+  const paraMi = tratos.find(t => t.para === id)
+  if (deTurno(e).id === id && admiteTratos(mesa)) return mesa.tipo === 'administrar' ? paraMi ?? mesa : mesa
+  return paraMi ?? tratos.find(t => t.de === id) ?? cima(e)
 }
 /** Lo que se decide en el turno, aunque haya un trato en camino. */
 export const faseDelTurno = (e: Vista): Fase => faseDe(e, deTurno(e).id)
 /** ¿Hay un trato pendiente que no detiene el turno? */
 export const tratoAparte = (e: Vista): boolean => cima(e).tipo === 'trato' && faseDelTurno(e).tipo !== 'trato'
-/** ¿El trato pendiente es entre dos que no tienen el turno? */
-export function tratoDeOtros(e: Vista): boolean {
-  const f = cima(e), turno = deTurno(e).id
-  return f.tipo === 'trato' && f.de !== turno && f.para !== turno
-}
+/** ¿Ese trato es entre dos que no tienen el turno? */
+export const tratoDeOtros = (e: Vista, t: Trato): boolean => t.de !== deTurno(e).id && t.para !== deTurno(e).id
 
 /** A quiénes les toca hacer algo ahora mismo. */
 export function esperandoA(e: Vista): string[] {
@@ -149,7 +158,7 @@ export function esperandoA(e: Vista): string[] {
     case 'tirar': case 'administrar': case 'decidirCompra': return [deTurno(e).id]
     case 'subasta': return f.enPie.filter(id => id !== f.lider)
     case 'deuda': return [f.deudor]
-    case 'trato': return tratoAparte(e) ? [...new Set([deTurno(e).id, f.para])] : [f.para]
+    case 'trato': return admiteTratos(faseMesa(e)) ? [...new Set([deTurno(e).id, ...tratosPendientes(e).map(t => t.para)])] : [f.para]
     case 'colocar': return [f.jugador]
     default: return []
   }

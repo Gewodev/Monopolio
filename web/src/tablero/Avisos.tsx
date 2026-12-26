@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'preact/hooks'
-import { casillas, cima, economia, faltanPorJugar, faseDelTurno, propiedad, tratoDeOtros, type Estado } from '@soles/motor'
+import { useEffect, useRef, useState } from 'preact/hooks'
+import { casillas, cima, deTurno, economia, faltanPorJugar, faseDelTurno, propiedad, tratoDeOtros, tratosPendientes, type Estado } from '@soles/motor'
 import { colorDe, soles } from '../comun/catalogo.ts'
 import { Anfitrion } from '../comun/Anfitrion.tsx'
 import type { MesaTablero } from '../comun/contrato.ts'
 import { Retrato } from '../comun/Retrato.tsx'
-import { EscenaTrato, Suceso, TratoAparte } from './EscenaTrato.tsx'
+import { HoraDeCambios, MesaDeCambios, Suceso, TratoAparte } from './EscenaTrato.tsx'
 import { Disco } from './Placas.tsx'
 
 function useAhora(activo: boolean) {
@@ -33,9 +33,20 @@ export function Avisos({ mesa, estado }: { mesa: MesaTablero; estado: Estado }) 
     return () => clearTimeout(t)
   }, [falta])
   const f = faseDelTurno(estado)
-  // Si negocia quien tiene el turno, va la mesa de cambio. Si son otros dos, o falta decidir una compra, una etiqueta: la jugada manda
-  const encima = cima(estado), trato = encima.tipo === 'trato' && !animando ? encima : null, aparte = trato && (tratoDeOtros(estado) || f.tipo === 'decidirCompra')
-  const suceso = mesa.porContar.value[0]
+  // La mesa de cambio va a pantalla llena. Si negocian a espaldas de quien juega, o falta decidir una compra, etiquetas: la jugada manda
+  const suceso = mesa.porContar.value[0], tratos = animando || suceso ? [] : tratosPendientes(estado)
+  const alLado = (t: typeof tratos[number]) => f.tipo === 'decidirCompra' || (estado.config.tratosEnTurnoAjeno !== false && tratoDeOtros(estado, t))
+  const enMesa = tratos.filter(t => !alLado(t)), aparte = tratos.filter(alLado)
+  /** Lo que ya se anunció: cada negociación, una sola vez aunque haya contraofertas. */
+  const anunciados = useRef(new Set<string>())
+  const [hora, setHora] = useState(false)
+  const permiso = estado.tratosPermitidos ? `hora-${estado.partida}-${estado.numeroTurno}` : null
+  useEffect(() => {
+    if (!permiso) return setHora(false)
+    if (animando || anunciados.current.has(permiso)) return
+    anunciados.current.add(permiso)
+    setHora(true)
+  }, [permiso, animando])
   const quien = (id: string) => asientos.find(a => a.id === id)
   const Nombre = ({ id }: { id: string }) => <strong style={{ '--c': colorDe(quien(id)?.color ?? '').hex, '--t': colorDe(quien(id)?.color ?? '').tinta }}>{quien(id)?.nombre ?? 'El banco'}</strong>
   const turno = estado.jugadores[estado.turno]!
@@ -72,8 +83,7 @@ export function Avisos({ mesa, estado }: { mesa: MesaTablero; estado: Estado }) 
     case 'colocar': aviso = <><Anfitrion pose="obra" clase="aviso-chuto" /><p><Nombre id={f.jugador} /> elige dónde poner su {f.clase}</p></>; break
   }
   // Con la mesa de cambio abierta y nada más por decidir, la escena ya dice a quién se espera
-  const enMesa = trato && !aparte && !suceso
-  if (enMesa && f.tipo === 'administrar') aviso = null
+  if (enMesa.length && f.tipo === 'administrar') aviso = null
   const quedan = limites.decision === null || animando ? null : Math.max(0, Math.ceil((limites.decision - ahora) / 1000))
   // Sigue lo que ya se vio: si no, la etiqueta se adelanta a la animación
   const visto = mesa.mostrado.value ?? estado, faltan = faltanPorJugar(visto).length, enJuego = cima(estado).tipo !== 'fin'
@@ -82,8 +92,9 @@ export function Avisos({ mesa, estado }: { mesa: MesaTablero; estado: Estado }) 
   return (
     <>
       {aviso && <div class={`aviso ${f.tipo}`} key={`${f.tipo}-${estado.turno}`} role="status">{aviso}{quedan !== null && <span class={`cuenta${quedan <= 10 ? ' apura' : ''}`} aria-label={`Quedan ${quedan} segundos`}>{quedan}</span>}</div>}
-      {enMesa && <EscenaTrato key={trato.id} trato={trato} estado={estado} asientos={asientos} quedan={aviso ? null : quedan} />}
-      {trato && aparte && !suceso && <TratoAparte trato={trato} asientos={asientos} />}
+      {hora && !animando && !suceso ? <HoraDeCambios asiento={quien(deTurno(estado).id)} alTerminar={() => setHora(false)} />
+        : enMesa.length > 0 && <MesaDeCambios tratos={enMesa} estado={estado} asientos={asientos} quedan={aviso ? null : quedan} anunciados={anunciados.current} />}
+      {aparte.length > 0 && <div class="tratos-aparte">{aparte.map(t => <TratoAparte key={t.id} trato={t} asientos={asientos} />)}</div>}
       {suceso && <Suceso key={suceso.id} trato={suceso} estado={estado} asientos={asientos} apartado={false} alTerminar={() => mesa.contado(suceso.id)} />}
       {enJuego && (resto !== null || faltan > 0) && <p key={faltan === 1 ? 'fin' : faltan ? 'ronda' : 'min'} class={`reloj-mesa${faltan ? ' ultima' : ''}`}>{faltan === 1 ? 'Última jugada' : faltan ? `Última ronda: quedan ${faltan} turnos` : `${resto} min`}</p>}
       {/* En una subasta con reloj nadie espera al ausente: sale solo al vencer el tiempo */}

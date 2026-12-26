@@ -1,4 +1,4 @@
-import { cima, economia, faltanPorJugar, faseDelTurno, propiedad, propiedadesDe, tarjetas, tieneGrupo, titulo, type Estado, type Evento, type NombreMazo, type Trato } from '@soles/motor'
+import { cima, economia, faltanPorJugar, faseDelTurno, propiedad, propiedadesDe, tarjetas, tieneGrupo, titulo, tratoDeOtros, type Estado, type Evento, type NombreMazo, type Trato } from '@soles/motor'
 import { Color, Euler, Matrix4, Quaternion, Vector3, type Group, type InstancedMesh, type MeshBasicMaterial, type SpriteMaterial } from 'three'
 import { colorDe, soles } from '../../comun/catalogo.ts'
 import type { Asiento } from '../../comun/contrato.ts'
@@ -537,7 +537,7 @@ async function marcarDueno(m: Mundo, casilla: number, id: string, color: Color, 
 }
 
 /** ¿Negocian dos que no tienen el turno? */
-const tratoAjeno = (t: Trato, e: Estado): boolean => { const id = e.jugadores[e.turno]?.id; return t.de !== id && t.para !== id }
+const tratoAjeno = (t: Trato, e: Estado): boolean => e.config.tratosEnTurnoAjeno !== false && tratoDeOtros(e, t)
 
 /** Sobre que viaja entre dos fichas (propuesta o respuesta de un trato). */
 async function volarSobre(m: Mundo, de: string, para: string): Promise<void> {
@@ -938,7 +938,7 @@ async function manejar(m: Mundo, ev: Evento, asientos: Asiento[], despues: Estad
       if (!siguen.some(x => x.tipo === 'propiedad')) await exponer(m, null)
       return
     }
-    // Entre otros dos, el turno sigue: ni cámara ni espera. Lo que cierren se cuenta después
+    // A espaldas de quien juega, el turno sigue: ni cámara ni espera. Lo que cierren se cuenta después
     case 'tratoPropuesto': {
       if (tratoAjeno(ev.trato, despues)) return
       m.sonido.reproducir('propuesta')
