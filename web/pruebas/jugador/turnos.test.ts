@@ -25,4 +25,11 @@ describe('lo que cada celular dice del turno', () => {
     expect(avisoDe(ev, 'a', () => 'Beto')?.texto).toBe('Beto sacó una carta de Feria')
     expect(avisoDe(ev, 'b', () => 'Beto')?.texto).toBe(tarjeta.texto)
   })
+  it('lo que llega por un cambio se recibe, no se compra, y su dinero no se cuenta dos veces', () => {
+    const beto = () => 'Beto'
+    expect(avisoDe({ tipo: 'propiedad', casilla: 1, de: null, a: 'a' }, 'a', beto)?.texto).toMatch(/^Compraste /)
+    expect(avisoDe({ tipo: 'propiedad', casilla: 1, de: 'b', a: 'a' }, 'a', beto)?.texto).toMatch(/^Recibiste /)
+    expect(avisoDe({ tipo: 'propiedad', casilla: 1, de: 'a', a: 'b' }, 'a', beto)?.texto).toMatch(/^Beto recibió /)
+    expect(avisoDe({ tipo: 'dinero', de: 'a', a: 'b', monto: 50, motivo: 'trato' }, 'a', beto)).toBeNull()
+  })
 })
