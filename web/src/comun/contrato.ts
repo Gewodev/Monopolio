@@ -23,7 +23,17 @@ export interface InfoSala {
   asientos: Asiento[]
   config: Config
   pausada: boolean
+  /** Solo en línea: el asiento que manda en la sala. En una mesa de casa manda la pantalla grande. */
+  anfitrion?: string | null
 }
+
+/** Lo que puede pedir el anfitrión de una sala en línea. `abandonar` es de cualquiera, y solo sobre sí mismo. */
+export type Mando =
+  | { que: 'configurar'; cambios: Partial<Config> }
+  | { que: 'empezar' | 'acabar' | 'otra' | 'abandonar' }
+  | { que: 'pausar'; si: boolean }
+  /** `jugarPor` hace la jugada prudente de un ausente; `retirar` lo saca de la partida; `sacar`, de la sala; `ceder` le pasa el mando. */
+  | { que: 'jugarPor' | 'retirar' | 'sacar' | 'ceder'; asiento: string }
 
 /** Cómo soltó los dados el celular. Solo cambia la trayectoria en el tablero, nunca el resultado. */
 export interface Gesto {
@@ -41,6 +51,8 @@ export type DelCelular =
   | { t: 'retomar'; asiento: string; pin: string }
   | { t: 'salir' }
   | { t: 'jugada'; s: Omit<Solicitud, 'jugador'>; gesto?: Gesto }
+  /** Solo en una sala en línea; un tablero de casa lo ignora. */
+  | { t: 'mando'; m: Mando }
 
 /** Lo que recibe un celular. Los de la última línea los manda el relevo, no el tablero. */
 export type AlCelular =
@@ -69,6 +81,8 @@ export type AlCelular =
   | { t: 'animando'; jugador: string; /** Es la escena del final: se acabó, pero todavía no se dice quién ganó. */ fin?: true; /** Antes del turno siguiente, el tablero cuenta un cambio: «¡Alto!». */ alto?: true }
   | { t: 'respuesta'; id: string; ok: boolean; error?: string }
   | { t: 'fuera'; motivo: string }
+  /** Solo en línea: por qué no se cumplió lo que pidió el anfitrión. */
+  | { t: 'mandoNo'; motivo: string }
   | { t: 'conectado' | 'sinTablero' | 'salaNoExiste' | 'lleno' | 'pulso' }
 
 /** Lo que el anfitrión necesita de la escena 3D. */
@@ -163,6 +177,9 @@ export interface MesaCelular {
   perfil(p: Partial<Perfil>): Promise<{ ok: true } | { ok: false; motivo: string; campo?: string }>
   retomar(asiento: string, pin: string): Promise<{ ok: true } | { ok: false; motivo: string; campo?: string }>
   jugar(a: Accion, gesto?: Gesto): Promise<{ ok: boolean; error?: string }>
+  /** Pide algo como anfitrión de una sala en línea. Lo que cambie llega por `info` o `vista`; si no se puede, por `alNegar`. */
+  mandar(m: Mando): void
+  alNegar(cb: (motivo: string) => void): () => void
   /** En la sala deja el asiento libre. En plena partida solo se desconecta: con `reintentar` se vuelve sin PIN. */
   salir(): void
   /** Vuelve a conectar ya mismo, sin recargar ni perder lo que se estaba armando. */

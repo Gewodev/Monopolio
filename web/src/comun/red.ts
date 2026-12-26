@@ -1,6 +1,6 @@
 import { signal, type Signal } from '@preact/signals'
 import { cima, type Accion, type Evento, type Opcion, type Vista } from '@soles/motor'
-import type { AlCelular, DelCelular, EstadoConexion, Gesto, InfoSala, MesaCelular, Perfil } from './contrato.ts'
+import type { AlCelular, DelCelular, EstadoConexion, Gesto, InfoSala, Mando, MesaCelular, Perfil } from './contrato.ts'
 import { olvidarMesa, recordarMesa } from './memoria.ts'
 import { alCambiarDeRed, crearPulso } from './pulso.ts'
 
@@ -87,6 +87,7 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
   let esperandoSala: { tipo: 'entrar' | 'retomar' | 'perfil'; cambios?: Partial<Perfil> | undefined; resolver: (r: Resultado) => void; cancelar: () => void } | null = null
   const doc = typeof document !== 'undefined' ? document : null
   const oyentes = new Set<(eventos: Evento[], vista: Vista) => void>()
+  const negados = new Set<(motivo: string) => void>()
 
   const conexion = signal<Estado>('conectando')
   const motivoFuera = signal<string | null>(null)
@@ -275,6 +276,9 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
       case 'respuesta':
         if (enJuego?.id === m.id) cerrarJugada(m.ok ? { ok: true } : { ok: false, error: m.error ?? 'El tablero rechazó la jugada.' })
         return
+      case 'mandoNo':
+        for (const cb of negados) cb(m.motivo)
+        return
       case 'fuera':
         expulsado = true
         motivoFuera.value = m.motivo
@@ -457,6 +461,15 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
         armarJugada()
         enviarJugada()
       })
+    },
+
+    mandar(m: Mando) {
+      if (listo()) enviarRelevo({ t: 'mando', m } satisfies DelCelular)
+    },
+
+    alNegar(cb) {
+      negados.add(cb)
+      return () => { negados.delete(cb) }
     },
 
     salir() {

@@ -9,6 +9,7 @@ const ruta = location.pathname.replace(/\/+$/, '')
 const cargar: () => Promise<{ default: ComponentType }> =
   ruta === '/tablero' ? () => import('./tablero/Tablero.tsx')
   : ruta === '/jugar' ? () => import('./jugador/Jugador.tsx')
+  : ruta === '/linea' && new URLSearchParams(location.search).has('s') ? () => import('./enlinea/Linea.tsx')
   : () => import('./sala/Inicio.tsx')
 
 // Si se publica una versión nueva a media partida, las piezas viejas ya no existen: recargar una vez trae las nuevas.
