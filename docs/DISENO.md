@@ -174,3 +174,14 @@ Los hitos 1 a 6 se prueban con la laptop haciendo de relevo y la tablet abriendo
 - Hotspot local de Android: https://developer.android.com/develop/connectivity/wifi/localonlyhotspot
 - Servidor Ktor dentro de una app Android: https://dev.to/superfunicular/embedding-a-ktor-web-server-inside-an-android-app-2ica
 - Bloqueo de apagado de pantalla: https://developer.mozilla.org/docs/Web/API/Screen_Wake_Lock_API
+
+## Modo en línea
+
+Para jugar cada quien en su casa. No hay pantalla grande: el tablero está dentro de cada celular, pensado para usarlo echado.
+
+- **Dónde vive la partida.** En el servidor, con el mismo motor y anfitrión que la mesa de casa. Ningún celular es imprescindible: si se va quien creó la sala, la partida sigue.
+- **Sala.** Código de seis números, enlace y QR. Quien se sienta primero es el anfitrión (corona): cambia las opciones, empieza, pausa, saca a alguien y cede el mando. Todos pueden cambiar de personaje hasta que empieza.
+- **Traspaso.** Si el anfitrión sale o abandona, el mando pasa en el acto. Si solo pierde la conexión, a los 15 s en la sala o el final y a los 30 s jugando.
+- **Ausentes.** Si le toca a alguien sin conexión, a los 45 s el juego decide por esa persona con prudencia; si sigue sin volver, a los 8 s. El asiento se conserva y se vuelve con el mismo enlace.
+- **Guardado.** La sala duerme al minuto de quedar vacía y se guarda 24 horas desde la última jugada; también sobrevive a un reinicio del servidor.
+- **Ritmo.** El resultado llega entero y cada celular lo cuenta en orden (dados, ficha, dinero, carta). Con jugadas en espera se apura; con el celular guardado se salta a lo último. Hasta que termina de contarse no se puede tocar lo siguiente.

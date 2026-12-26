@@ -23,10 +23,21 @@ export function duraEvento(ev: Evento): number {
     case 'entraComisaria': return SALTO
     case 'tarjeta': return CARTA
     case 'dinero': return SE_VE.has(ev.motivo) ? PAGO : 0
-    case 'propiedad': return ev.a ? COMPRA : 0
+    case 'propiedad': return ev.a && ev.de === null ? COMPRA : 0
     case 'construccion': return OBRA
     case 'tratoCerrado': return ev.como === 'aceptado' ? TRUEQUE : 0
     default: return 0
   }
 }
-export const duracionDe = (eventos: readonly Evento[]): number => eventos.reduce((s, ev) => s + duraEvento(ev), 0)
+
+/** Los cobros seguidos por lo mismo (todos le pagan a uno) se ven juntos, de una sola vez. */
+export function tandas(eventos: readonly Evento[]): Evento[][] {
+  const salida: Evento[][] = []
+  for (const ev of eventos) {
+    const previa = salida.at(-1)?.[0]
+    if (ev.tipo === 'dinero' && previa?.tipo === 'dinero' && SE_VE.has(ev.motivo) && ev.motivo === previa.motivo && (ev.de === previa.de || ev.a === previa.a)) salida.at(-1)!.push(ev)
+    else salida.push([ev])
+  }
+  return salida
+}
+export const duracionDe = (eventos: readonly Evento[]): number => tandas(eventos).reduce((s, t) => s + duraEvento(t[0]!), 0)

@@ -3,6 +3,7 @@ import type { Acabado, Asiento, InfoSala, MesaCelular } from '../comun/contrato.
 import { ACABADOS, COLORES, FICHAS, colorDe, fichaDe } from '../comun/catalogo.ts'
 import { Anfitrion } from '../comun/Anfitrion.tsx'
 import { Logo } from '../comun/Logo.tsx'
+import { codigoLegible, esSalaEnLinea } from '../comun/linea.ts'
 import { perfilRecordado, recordarPerfil, ultimaMesa } from '../comun/memoria.ts'
 import { irAMesa, leerRegreso, tomarRegreso } from '../comun/regreso.ts'
 import { diferido } from '../comun/diferido.tsx'
@@ -58,7 +59,7 @@ export function CodigoSala({ error }: { error?: string }) {
 
 /** Quien llega: elige y se sienta. Con la partida en marcha ya no se reparten asientos: solo se vuelve al propio. */
 export function Entrada({ mesa, info }: { mesa: MesaCelular; info: InfoSala }) {
-  if (info.etapa !== 'sala' || (pedido && info.asientos.length > 0)) return <Retomar mesa={mesa} info={info} alVolver={() => location.assign('/jugar?otra')} />
+  if (info.etapa !== 'sala' || (pedido && info.asientos.length > 0)) return <Retomar mesa={mesa} info={info} alVolver={() => location.assign(esSalaEnLinea(info.sala) ? '/linea' : '/jugar?otra')} />
   return <Personaje mesa={mesa} info={info} />
 }
 
@@ -98,7 +99,7 @@ export function Personaje({ mesa, info: { asientos, sala, config }, yo, alCerrar
   return (
     <form class="pantalla entrada" style={{ '--c': c.hex, '--t': c.tinta }} onSubmit={e => { e.preventDefault(); if (!falta && !ocupado) void entrar() }}>
       <section class="vitrina">
-        <header><Logo forma="lado" /><span>Mesa <b>{info.sala}</b></span></header>
+        <header><Logo forma="lado" /><span>{esSalaEnLinea(info.sala) ? 'Sala' : 'Mesa'} <b>{codigoLegible(info.sala)}</b></span></header>
         <FichaVisor ficha={ficha} color={color} acabado={acabado} />
         <div class="vitrina-pie">
           <p><b>{fichaDe(ficha).nombre}</b>{fichaDe(ficha).lema}</p>
@@ -158,7 +159,7 @@ function Retomar({ mesa, info, alVolver }: { mesa: MesaCelular; info: InfoSala; 
       <ul>{[...info.asientos].sort((a, b) => Number(a.conectado) - Number(b.conectado)).map(a => (
         <li key={a.id}><button type="button" style={tono(a)} aria-pressed={asiento === a.id} onClick={() => setAsiento(a.id)}><Disco a={a} tam={56} /><b>{a.nombre}</b></button></li>
       ))}</ul>
-      <label class="campo"><span>Tu PIN, está en los ajustes o en la pantalla grande</span>
+      <label class="campo"><span>{esSalaEnLinea(info.sala) ? 'Tu código para volver, está en Opciones del celular donde jugabas' : 'Tu PIN, está en los ajustes o en la pantalla grande'}</span>
         <input class="pin" inputMode="numeric" autoComplete="one-time-code" maxLength={4} value={pin} onInput={e => setPin(e.currentTarget.value.replace(/\D/g, ''))} />
       </label>
       {(error ?? mesa.motivoFuera.value) && <p class="error" role="alert">{error ?? mesa.motivoFuera.value}</p>}
