@@ -1,4 +1,4 @@
-import { comprobarInvariantes, type Config, type Estado, type Evento } from '@soles/motor'
+import { comprobarInvariantes, mazos, type Config, type Estado, type Evento } from '@soles/motor'
 import { describe, expect, it } from 'vitest'
 import { crearMesaTablero, type MesaTableroRecuperable } from '../../src/tablero/anfitrion.ts'
 import type { Animador, Perfil } from '../../src/comun/contrato.ts'
@@ -314,6 +314,32 @@ describe('animaciones', () => {
     await esperar()
     expect(estados()).toBe(antes + 1)
     expect(b.mesa.animando.value).toBe(false)
+  })
+
+  it('la carta sale en el celular de quien la saca cuando sale del mazo, antes de que llegue el estado', async () => {
+    const carta = mazos.feria[0]!.id
+    let sacar: ((mazo: 'feria', tarjeta: string) => void) | undefined
+    let acabar: () => void = () => undefined
+    let retener = false
+    const animador: Animador = {
+      poner: () => undefined,
+      animar: (_e, _d, _a, _llegar, alSacar) => (retener ? new Promise<void>(ok => { acabar = ok; sacar = (m, t) => alSacar?.(conId, m, t) }) : Promise.resolve()),
+    }
+    const b = await partidaCon(2, { animador })
+    retener = true
+    const conn = turnoConn(b), otra = ['c1', 'c2'].find(c => c !== conn)!
+    const conId = b.mesa.estado.value!.jugadores[b.mesa.estado.value!.turno]!.id
+    const de = (c: string, t: string) => paraCelular(b, c).filter(m => m.t === t).length
+    const antes = de(conn, 'estado')
+    jugar(b, conn, 'x1', { tipo: 'tirar' })
+    await esperar()
+    sacar!('feria', carta)
+    expect(ultimoPara(b, conn, 'carta')).toEqual({ t: 'carta', mazo: 'feria', tarjeta: carta })
+    expect(de(otra, 'carta')).toBe(0)
+    expect(de(conn, 'estado')).toBe(antes)
+    acabar()
+    await esperar()
+    expect(de(conn, 'estado')).toBe(antes + 1)
   })
 
   it('manda «animando» al instante y el estado cuando el animador termina', async () => {

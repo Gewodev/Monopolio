@@ -74,6 +74,13 @@ function Turno(p: PropsCentro) {
   const tirar = opcion(opciones, 'tirar'), comprar = f.tipo === 'decidirCompra' && libre && mio
   const [lance, setLance] = useState(false)
   useEffect(() => { if (!enviando) setLance(false) }, [enviando, tiro])
+  // El número se dice cuando los dados ya cayeron
+  const tirada = momento?.tipo === 'dados' ? momento.id : null, [caida, setCaida] = useState<typeof tirada>(null)
+  useEffect(() => {
+    if (tirada === null) return
+    const t = setTimeout(() => setCaida(tirada), 780)
+    return () => clearTimeout(t)
+  }, [tirada])
   const lanzar = (g?: Gesto) => { setLance(true); void jugar({ tipo: 'tirar' }, g) }
 
   if (comprar) return <Compra {...p} casilla={f.casilla} />
@@ -92,7 +99,8 @@ function Turno(p: PropsCentro) {
   const toca = libre && mio && !!tirar, termina = libre && mio && f.tipo === 'administrar'
   const faltan = faltanPorJugar(vista), espero = !mio && libre && !faltan.length && vista.jugadores.find(x => x.id === yo)?.activo ? turnosHasta(vista, yo) : 0
   const conDados = momento?.tipo === 'dados' || toca || (lance && mio) || (!!vivo.dados && !termina)
-  const rotulo = momento?.tipo === 'dados' ? `${mio ? 'Sacaste' : `${nombreDe(vista, momento.jugador, yo)} sacó`} ${momento.dados[0] + momento.dados[1]}${momento.doble ? ', ¡dobles!' : ''}`
+  const rotulo = momento?.tipo === 'dados' && caida !== tirada ? (mio ? '¡Ahí van!' : `Lanza ${nombreDe(vista, momento.jugador, yo)}`)
+    : momento?.tipo === 'dados' ? `${mio ? 'Sacaste' : `${nombreDe(vista, momento.jugador, yo)} sacó`} ${momento.dados[0] + momento.dados[1]}${momento.doble ? ', ¡dobles!' : ''}`
     : mio ? (toca ? (preso ? 'Estás en la Comisaría' : vista.dobles ? '¡Dobles! Lanzas otra vez' : '¡Te toca!') : 'Tu turno') : `Juega ${nombreDe(vista, quien, yo)}`
   const linea = !libre ? noticia
     : toca ? (preso ? `Intento ${(j?.comisaria ?? 0) + 1} de 3: con dobles sales` : vista.dobles === 2 ? 'Un tercer doble te lleva a la Comisaría' : 'Desliza los dados o tócalos')

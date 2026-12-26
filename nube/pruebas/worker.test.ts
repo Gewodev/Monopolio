@@ -55,6 +55,25 @@ async function sentar(tablero: Awaited<ReturnType<typeof conectar>>, sala: strin
   return { cel, id }
 }
 
+// Va primero: las pruebas de abajo gastan a propósito los intentos por minuto de esta misma dirección
+test('una sala en línea se crea, se entra con seis números y vive en el servidor', async () => {
+  const creador = await conectar()
+  creador.enviar({ t: 'crear' })
+  const { t, sala } = await creador.recibir()
+  expect(t).toBe('creada')
+  expect(sala).toMatch(/^[1-9]\d{5}$/)
+  const cel = await conectar()
+  cel.enviar({ t: 'entrar', sala })
+  expect(await cel.recibir()).toEqual({ t: 'conectado' })
+  cel.enviar({ t: 'hola' })
+  let m = await cel.recibir()
+  while (m.t !== 'sala') m = await cel.recibir()
+  expect(m.info).toMatchObject({ sala, etapa: 'sala', asientos: [] })
+  const perdido = await conectar()
+  perdido.enviar({ t: 'entrar', sala: sala === '999999' ? '999998' : '999999' })
+  expect(await perdido.recibir()).toEqual({ t: 'salaNoExiste' })
+})
+
 test('abre sala, entra un celular y hablan en ambos sentidos', async () => {
   const { tablero, sala, abierta } = await mesa()
   expect(abierta).toMatchObject({ t: 'abierta', sala: expect.stringMatching(/^[A-Z0-9]{4}$/), clave: expect.stringMatching(/^.{20,64}$/), ips: [] })
@@ -213,22 +232,4 @@ test('un archivo que falta da 404 sin guardarse, nunca la página del juego', as
   const r = await fetch(`http://${worker.address}:${worker.port}/assets/no-existe.js`)
   expect(r.status).toBe(404)
   expect(r.headers.get('cache-control')).toBe('no-store')
-})
-
-test('una sala en línea se crea, se entra con seis números y vive en el servidor', async () => {
-  const creador = await conectar()
-  creador.enviar({ t: 'crear' })
-  const { t, sala } = await creador.recibir()
-  expect(t).toBe('creada')
-  expect(sala).toMatch(/^[1-9]\d{5}$/)
-  const cel = await conectar()
-  cel.enviar({ t: 'entrar', sala })
-  expect(await cel.recibir()).toEqual({ t: 'conectado' })
-  cel.enviar({ t: 'hola' })
-  let m = await cel.recibir()
-  while (m.t !== 'sala') m = await cel.recibir()
-  expect(m.info).toMatchObject({ sala, etapa: 'sala', asientos: [] })
-  const perdido = await conectar()
-  perdido.enviar({ t: 'entrar', sala: sala === '999999' ? '999998' : '999999' })
-  expect(await perdido.recibir()).toEqual({ t: 'salaNoExiste' })
 })
