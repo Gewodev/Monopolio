@@ -48,6 +48,6 @@ export function Dados({ valores, tiro, alLanzar, enviando = false }: { valores: 
     <button type="button" class={`dados-linea listos${mano || enviando ? ' agita' : ''}`} aria-label="Lanzar los dados" disabled={enviando}
       onPointerDown={e => { dedo.current = { x: e.clientX, y: e.clientY, t: e.timeStamp }; setMano(true); sonar('chocar'); e.currentTarget.setPointerCapture(e.pointerId) }}
       onPointerUp={soltar} onPointerCancel={() => { dedo.current = null; setMano(false) }}
-      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); alLanzar?.({ fuerza: 0.6, angulo: 0 }) } }}>{dados}</button>
+      onClick={e => { if (e.detail === 0) alLanzar?.({ fuerza: 0.6, angulo: 0 }) } /* teclado y lectores de pantalla */}>{dados}</button>
   ) : <span class="dados-linea" role="img" aria-label={valores ? `Salió ${v[0]} y ${v[1]}` : 'Dados'}>{dados}</span>
 }

@@ -38,7 +38,7 @@ export function Billetera({ efectivo, alCerrar }: { efectivo: number; alCerrar: 
   const cuentas = desglosar(efectivo)
   const sueltas = MONEDAS.filter(v => cuentas.get(v))
   return (
-    <Escena titulo="Tu billetera" clase="billetera" alVolver={alCerrar} saldo={soles(efectivo)}>
+    <Escena titulo="Tu billetera" clase="billetera" alVolver={alCerrar} saldo={soles(efectivo)} alLado={efectivo > 0 && <div class="billetera-lado"><Anfitrion pose={efectivo >= 700 ? 'fortuna' : 'piensa'} quien="ella" /><p>Toca un fajo para contarlo</p></div>}>
       {efectivo <= 0 ? <div class="aparte"><Anfitrion pose="pobre" quien="el" /><h2>Sin un sol</h2><p>Vende casas o hipoteca una carta para tener efectivo.</p></div> : <>
         {BILLETES.filter(v => cuentas.get(v)).map(v => <Fajo key={v} valor={v} n={cuentas.get(v)!} abierto={abierto === v} alTocar={() => setAbierto(abierto === v ? null : v)} />)}
         {sueltas.length > 0 && <div class="monedero" aria-label={`Monedas: ${soles(sueltas.reduce((s, v) => s + v * cuentas.get(v)!, 0))}`}>
