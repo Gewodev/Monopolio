@@ -115,7 +115,7 @@ export default function Tablero() {
         <>
           <Placas mesa={alDia} estado={estado} />
           <Avisos mesa={m} estado={estado} />
-          {escena && <Relato escena={escena} estado={estado} asientos={asientos} activo={m.animando.value} />}
+          {escena && <Relato escena={escena} estado={estado} asientos={asientos} activo={m.animando.value && !m.porContar.value.length} />}
           {etapa === 'jugando' && <Entrada mesa={m} />}
           <button class="boton-menu" onClick={() => setMenu(true)} aria-label="Abrir el menú de la mesa">
             <Icono nombre="ajustes" tam={28} />
