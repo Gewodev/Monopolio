@@ -1,4 +1,4 @@
 {
-  "compilerOptions": { "target": "ES2023", "module": "ESNext", "moduleResolution": "Bundler", "strict": true, "noEmit": true, "allowImportingTsExtensions": true, "noUncheckedIndexedAccess": true, "types": ["@cloudflare/workers-types"], "skipLibCheck": true },
-  "include": ["worker.ts"]
+  "compilerOptions": { "target": "ES2023", "module": "ESNext", "moduleResolution": "Bundler", "strict": true, "noEmit": true, "allowImportingTsExtensions": true, "noUncheckedIndexedAccess": true, "resolveJsonModule": true, "types": ["@cloudflare/workers-types"], "skipLibCheck": true },
+  "include": ["worker.ts", "pagina.d.ts"]
 }

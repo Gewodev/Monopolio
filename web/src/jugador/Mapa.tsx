@@ -21,7 +21,7 @@ export function sitio(id: number): { gridColumn: number; gridRow: number } {
 const DIBUJO: Record<number, NombreIcono> = { 5: 'barco', 12: 'luz', 14: 'tren', 23: 'bus', 31: 'agua', 32: 'avion' }
 const DIBUJO_DE: Record<string, NombreIcono> = { salida: 'bandera', comisaria: 'comisaria', descanso: 'camara', control: 'alerta', tarjeta: 'cartas', pago: 'monedas' }
 
-const QUE: Record<string, string> = {
+export const QUE: Record<string, string> = {
   salida: 'Cobras cada vez que pasas por aquí', comisaria: 'De visita no pasa nada', descanso: 'Descansas sin pagar', control: 'Vas directo a la Comisaría',
 }
 

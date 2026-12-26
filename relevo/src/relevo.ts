@@ -8,13 +8,16 @@ import { extname, join, normalize, sep } from 'node:path'
 import { promisify } from 'node:util'
 import { gzip } from 'node:zlib'
 import { WebSocket, WebSocketServer } from 'ws'
+import { depositoEnMemoria, Linea, type Conexion } from '../../web/src/enlinea/servidor.ts'
 
 /**
- * Sirve la página y pasa mensajes entre el tablero y los celulares. No conoce las reglas del juego.
+ * Sirve la página y pasa mensajes entre el tablero y los celulares. No conoce las reglas del juego:
+ * en las salas en línea, que no tienen tablero, la partida la lleva `Linea`.
  *
  * Tablero → relevo: `{t:'abrir', sala?, clave?}` y luego `{a: conexión | '*', m}`.
  * Relevo → tablero: `{t:'abierta', sala, clave, ips}`, `{llega}`, `{seva}`, `{de, m}`.
  * Celular → relevo: `{t:'entrar', sala}` y luego lo que quiera, que llega tal cual al tablero.
+ * Celular → relevo: `{t:'crear'}` abre una sala en línea y contesta `{t:'creada', sala}`; con seis números, `entrar` va a esas salas.
  * Relevo → celular: `{t:'conectado' | 'sinTablero' | 'salaNoExiste' | 'lleno'}` y lo que mande el tablero.
  * Cualquiera → relevo: `{t:'pulso'}`, y contesta lo mismo. Así notan pronto una conexión perdida.
  */
@@ -59,14 +62,16 @@ export function direcciones(): string[] {
 
 const objeto = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
 const iguales = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b))
-const enviar = (ws: WebSocket | null | undefined, m: unknown) => { 
+const enviar = (ws: WebSocket | null | undefined, m: unknown) => enviarTexto(ws, JSON.stringify(m))
+const enviarTexto = (ws: WebSocket | null | undefined, texto: string) => {
   if (ws?.readyState !== WebSocket.OPEN) return
   if (ws.bufferedAmount > MAX_ATRASO) ws.terminate()
-  else ws.send(JSON.stringify(m))
+  else ws.send(texto)
 }
 
 export async function crearRelevo({ puerto, web }: { puerto: number; web: string }): Promise<Relevo> {
   const salas = new Map<string, Sala>()
+  const linea = new Linea({ deposito: depositoEnMemoria() })
 
   const http = createServer((req, res) => { servir(web, req, res).catch(() => { if (!res.headersSent) res.writeHead(500); res.end() }) })
   const wss = new WebSocketServer({ noServer: true, maxPayload: 256 * 1024 })
@@ -108,6 +113,7 @@ export async function crearRelevo({ puerto, web }: { puerto: number; web: string
     ws.on('pong', () => vivos.add(ws))
     ws.on('error', () => ws.terminate())
     let papel: { sala: Sala; id: string | null } | null = null // `id` nulo: es el tablero
+    let enLinea: Conexion | null = null
     let ventana = 0
     let cuenta = 0
     let fallos = 0
@@ -123,12 +129,24 @@ export async function crearRelevo({ puerto, web }: { puerto: number; web: string
       if (!objeto(m)) return
       if (m.t === 'pulso') { enviar(ws, { t: 'pulso' }); return }
 
+      if (enLinea) { enLinea.mensaje(m); return }
       if (papel === null) {
+        if (m.t === 'crear') {
+          if (frenado(ip)) { ws.close(1008, 'Demasiados intentos'); return }
+          anotarFallo(ip)
+          const sala = linea.crear(ip)
+          enviar(ws, sala ? { t: 'creada', sala } : { t: 'lleno' })
+          return
+        }
         if (m.t !== 'abrir' && m.t !== 'entrar') return
         // El tablero no se frena: su clave no se adivina, y los fallos pueden ser de celulares que lo esperan
         if (m.t === 'entrar' && frenado(ip)) { ws.close(1008, 'Demasiados intentos'); return }
-        papel = m.t === 'abrir' ? abrir(ws, m) : entrar(ws, m)
-        if (papel) { clearTimeout(presentarse); return }
+        if (m.t === 'entrar' && typeof m.sala === 'string' && /^\d{6}$/.test(m.sala)) {
+          const c = linea.entrar(m.sala, texto => enviarTexto(ws, texto))
+          if (c === null || c === 'lleno') enviar(ws, { t: c ?? 'salaNoExiste' })
+          else enLinea = c
+        } else papel = m.t === 'abrir' ? abrir(ws, m) : entrar(ws, m)
+        if (papel || enLinea) { clearTimeout(presentarse); return }
         anotarFallo(ip)
         if (++fallos >= MAX_FALLOS) ws.close(1008, 'Demasiados intentos')
       } else if (papel.id === null) {
@@ -139,6 +157,7 @@ export async function crearRelevo({ puerto, web }: { puerto: number; web: string
     })
     ws.on('close', () => {
       clearTimeout(presentarse)
+      enLinea?.irse()
       if (!papel) return
       const { sala, id } = papel
       if (id !== null) {
@@ -199,6 +218,7 @@ export async function crearRelevo({ puerto, web }: { puerto: number; web: string
     puerto: (http.address() as AddressInfo).port,
     cerrar: () => new Promise(ok => {
       clearInterval(pulso)
+      linea.cerrar()
       for (const ws of wss.clients) ws.terminate()
       http.close(() => ok())
       http.closeAllConnections()
@@ -220,7 +240,7 @@ async function servir(web: string, req: IncomingMessage, res: ServerResponse) {
   let info = await stat(archivo).catch(() => null)
   if (!info?.isFile()) {
     if (extname(ruta)) { res.writeHead(404).end(); return }
-    archivo = join(base, 'index.html') // /tablero y /jugar son la misma página
+    archivo = join(base, 'index.html') // /tablero, /jugar y /linea son la misma página
     info = await stat(archivo).catch(() => null)
     if (!info) { res.writeHead(503, { 'content-type': 'text/plain; charset=utf-8' }).end('Falta compilar la web: pnpm build'); return }
   }

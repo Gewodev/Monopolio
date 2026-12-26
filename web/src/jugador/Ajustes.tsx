@@ -62,7 +62,7 @@ export function Ajustes({ mesa, asiento, pin, asientos, onCerrar }: Props) {
   )
 }
 
-function Interruptor({ etiqueta, activo, onCambio }: { etiqueta: string; activo: boolean; onCambio: (v: boolean) => void }) {
+export function Interruptor({ etiqueta, activo, onCambio }: { etiqueta: string; activo: boolean; onCambio: (v: boolean) => void }) {
   return (
     <button type="button" role="switch" aria-checked={activo} class={`interruptor ${activo ? 'on' : ''}`} onClick={() => onCambio(!activo)}>
       <span>{etiqueta}</span>

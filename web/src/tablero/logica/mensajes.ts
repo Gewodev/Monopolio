@@ -29,7 +29,7 @@ const esquemaDelCelular = z.discriminatedUnion('t', [
 ])
 
 /** Devuelve el mensaje ya validado, o `null` si no es algo que el tablero entienda. */
-export function leerDelCelular(crudo: unknown): DelCelular | null {
+export function leerDelCelular(crudo: unknown): Exclude<DelCelular, { t: 'mando' }> | null {
   const leido = esquemaDelCelular.safeParse(crudo)
   return leido.success ? leido.data : null
 }

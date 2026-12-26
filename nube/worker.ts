@@ -1,7 +1,8 @@
 /**
  * PERUPOLY en Cloudflare. Sirve la web y pasa mensajes entre el tablero y los celulares con el mismo
- * protocolo que `relevo/src/relevo.ts`. No conoce las reglas: la partida vive en el tablero.
+ * protocolo que `relevo/src/relevo.ts`. En casa la partida vive en el tablero; en las salas en línea, aquí, en `Linea`.
  */
+import { Linea, type Conexion, type Deposito } from '../web/src/enlinea/servidor.ts'
 import { origenDe } from './origen.ts'
 
 interface Entorno { WEB: Fetcher; SALAS: DurableObjectNamespace; /** Solo para las pruebas: acorta la espera de un celular mudo. */ MUDO_MS?: string }
@@ -19,6 +20,8 @@ const MAX_EXCESOS = 3
 // Los aparatos mandan un pulso cada 4 s. Quien calla este rato se fue sin avisar: batería, túnel, pantalla apagada.
 // Al tablero se le espera más: en una ventana tapada, el navegador solo lo deja hablar una vez por minuto.
 const CELULAR_MUDO = 45_000, TABLERO_MUDO = 100_000
+// En línea los demás esperan a quien se fue sin que haya una pantalla que lo cuente: se nota antes.
+const LINEA_MUDO = 20_000
 
 /** El navegador manda `Origin`; «null» u otra basura cuentan como ajeno. */
 function mismoOrigen(origen: string | null, url: string): boolean {
@@ -64,7 +67,19 @@ function azar(n: number): number {
 }
 const nuevaClave = (): string => [...crypto.getRandomValues(new Uint8Array(18))].map(b => b.toString(16).padStart(2, '0')).join('')
 
-/** Todas las salas, en memoria. Si Cloudflare la reinicia, el tablero la vuelve a abrir con su código y su clave. */
+/** Las salas en línea sobreviven a un reinicio o a una publicación en la base del propio objeto. */
+function depositoSql(estado: DurableObjectState): Deposito {
+  const sql = estado.storage.sql
+  sql.exec('CREATE TABLE IF NOT EXISTS linea (sala TEXT PRIMARY KEY, texto TEXT NOT NULL, cuando INTEGER NOT NULL) WITHOUT ROWID')
+  return {
+    leer: sala => { const [f] = sql.exec<{ texto: string }>('SELECT texto FROM linea WHERE sala = ?', sala).toArray(); return f?.texto ?? null },
+    escribir: (sala, texto) => { sql.exec('INSERT INTO linea VALUES (?1, ?2, ?3) ON CONFLICT(sala) DO UPDATE SET texto = ?2, cuando = ?3', sala, texto, Date.now()) },
+    borrar: sala => { sql.exec('DELETE FROM linea WHERE sala = ?', sala) },
+    limpiar: antes => { sql.exec('DELETE FROM linea WHERE cuando < ?', antes) },
+  }
+}
+
+/** Todas las salas de casa, en memoria. Si Cloudflare la reinicia, el tablero la vuelve a abrir con su código y su clave. */
 export class Salas implements DurableObject {
   private salas = new Map<string, Sala>()
   private porIp = new Map<string, number>()
@@ -76,8 +91,13 @@ export class Salas implements DurableObject {
   private ronda: ReturnType<typeof setInterval> | null = null
   private celularMudo: number
   private tableroMudo: number
+  private lineaMudo: number
+  private linea: Linea
+  private enLinea = new Set<WebSocket>()
 
-  constructor(_: DurableObjectState, env: Entorno) {
+  constructor(estado: DurableObjectState, env: Entorno) {
+    this.linea = new Linea({ deposito: depositoSql(estado) })
+    this.lineaMudo = Number(env.MUDO_MS) || LINEA_MUDO
     this.celularMudo = Number(env.MUDO_MS) || CELULAR_MUDO
     this.tableroMudo = Number(env.MUDO_MS) * 2 || TABLERO_MUDO
   }
@@ -87,11 +107,12 @@ export class Salas implements DurableObject {
     if (this.porIp.size === 0) {
       if (this.ronda !== null) clearInterval(this.ronda)
       this.ronda = null
-    } else this.ronda ??= setInterval(() => this.soltarMudos(), this.celularMudo / 4)
+    } else this.ronda ??= setInterval(() => this.soltarMudos(), this.lineaMudo / 4)
   }
   private soltarMudos(): void {
     const ahora = Date.now()
     const callado = (ws: WebSocket, tope: number): boolean => ahora - (this.ultimoDe.get(ws) ?? ahora) > tope
+    for (const c of [...this.enLinea]) if (callado(c, this.lineaMudo)) this.cortarA.get(c)?.(1001, 'Sin señal')
     for (const s of [...this.salas.values()]) {
       for (const c of [...s.celulares.values()]) if (callado(c, this.celularMudo)) this.cortarA.get(c)?.(1001, 'Sin señal')
       if (s.tablero && callado(s.tablero, this.tableroMudo)) this.cortarA.get(s.tablero)?.(1001, 'Sin señal')
@@ -121,8 +142,11 @@ export class Salas implements DurableObject {
     return (this.fallosPorIp.get(ip) ?? 0) >= MAX_FALLOS_POR_MINUTO
   }
 
+  private anotarFallo(ip: string): void { this.fallosPorIp.set(ip, (this.fallosPorIp.get(ip) ?? 0) + 1) }
+
   private atender(ws: WebSocket, ip: string, liberar: () => void): void {
     let papel: Papel | null = null
+    let enLinea: Conexion | null = null
     let ventana = 0, cuenta = 0, excesos = 0, fallos = 0, ido = false
     const cortar = (codigo: number, motivo: string): void => {
       try { ws.close(codigo, motivo) } catch { /* ya estaba cerrada */ }
@@ -146,13 +170,24 @@ export class Salas implements DurableObject {
       try { m = JSON.parse(ev.data) } catch { return }
       if (!objeto(m)) return
       if (m.t === 'pulso') return enviar(ws, { t: 'pulso' })
+      if (enLinea) return enLinea.mensaje(m)
       if (papel === null) {
+        if (m.t === 'crear') {
+          if (this.frenado(ip)) return cortar(1008, 'Demasiados intentos')
+          this.anotarFallo(ip)
+          const sala = this.linea.crear(ip)
+          return enviar(ws, sala ? { t: 'creada', sala } : { t: 'lleno' })
+        }
         if (m.t !== 'abrir' && m.t !== 'entrar') return
         // El tablero no se frena: su clave no se adivina, y los fallos pueden ser de los celulares de su misma casa que lo esperan
         if (m.t === 'entrar' && this.frenado(ip)) return cortar(1008, 'Demasiados intentos')
-        papel = m.t === 'abrir' ? this.abrir(ws, m, ip) : this.entrar(ws, m)
-        if (papel) return clearTimeout(presentarse)
-        this.fallosPorIp.set(ip, (this.fallosPorIp.get(ip) ?? 0) + 1)
+        if (m.t === 'entrar' && typeof m.sala === 'string' && /^\d{6}$/.test(m.sala)) {
+          const c = this.linea.entrar(m.sala, texto => enviarTexto(ws, texto))
+          if (c === null || c === 'lleno') enviar(ws, { t: c ?? 'salaNoExiste' })
+          else { enLinea = c; this.enLinea.add(ws) }
+        } else papel = m.t === 'abrir' ? this.abrir(ws, m, ip) : this.entrar(ws, m)
+        if (papel || enLinea) return clearTimeout(presentarse)
+        this.anotarFallo(ip)
         // Frena a quien prueba códigos o claves a ciegas
         if (++fallos >= MAX_FALLOS) cortar(1008, 'Demasiados intentos')
       } else if (papel.id === null) {
@@ -165,6 +200,7 @@ export class Salas implements DurableObject {
     })
     const alIrse = (): void => {
       if (!ido) { ido = true; clearTimeout(presentarse); this.cortarA.delete(ws); liberar() }
+      if (enLinea) { this.enLinea.delete(ws); enLinea.irse(); enLinea = null }
       if (!papel) return
       const { sala, id } = papel
       papel = null
