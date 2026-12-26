@@ -1,6 +1,7 @@
-import type { Azar, Config } from '@soles/motor'
+import { type Azar, type Config, cima, decidir, deTurno, esperandoA, tratosPendientes } from '@soles/motor'
 import { z } from 'zod'
 import type { AlCelular, Animador, InfoSala, Mando } from '../comun/contrato.ts'
+import { SALUDOS } from '../comun/saludos.ts'
 import { crearMesaTablero, type EventosSocket, type MesaTableroRecuperable, type Reloj } from '../tablero/anfitrion.ts'
 import { duracionDe } from './ritmo.ts'
 
@@ -31,6 +32,11 @@ const ESPERA_ANFITRION = { sala: 15_000, jugando: 30_000, fin: 15_000 } as const
 /** Lo que se espera a quien tiene que decidir y no está; si sigue sin volver, las siguientes veces se espera menos. */
 const ESPERA_AUSENTE = 45_000, ESPERA_REINCIDENTE = 8_000
 const RONDA = 1_000, TOPE_GUARDADO = 1_500
+/** Rondas que un jugador automático se toma para contestar un cambio, y las que espera a que le contesten el suyo. */
+const PIENSA_TRATO = 3, AGUANTA_TRATO = 25
+/** Rondas de juego antes de volver a pedir el mismo terreno. */
+const NO_INSISTE = 4
+const PAUSA_SALUDO = 1_200
 
 const asiento = z.string().max(32)
 const opcion = <T extends number | null>(...xs: T[]) => z.union(xs.map(x => z.literal(x)) as never) as unknown as z.ZodType<T>
@@ -45,11 +51,12 @@ const esquemaConfig = z.strictObject({
 }).partial()
 const esquemaMando = z.discriminatedUnion('que', [
   z.strictObject({ que: z.literal('configurar'), cambios: esquemaConfig }),
-  z.strictObject({ que: z.enum(['empezar', 'acabar', 'otra', 'abandonar']) }),
+  z.strictObject({ que: z.enum(['sumar', 'empezar', 'acabar', 'otra', 'abandonar']) }),
   z.strictObject({ que: z.literal('pausar'), si: z.boolean() }),
   z.strictObject({ que: z.enum(['jugarPor', 'retirar', 'sacar', 'ceder']), asiento }),
 ])
-const esquemaGuardado = z.object({ v: z.literal(1), anfitrion: z.string().nullable(), mesa: z.string().nullable() })
+const esquemaGuardado = z.object({ v: z.literal(1), anfitrion: z.string().nullable(), mesa: z.string().nullable(), victorias: z.record(z.string(), z.int()).default({}), contada: z.string().nullable().default(null) })
+type Previo = Omit<z.infer<typeof esquemaGuardado>, 'v'>
 
 /** En casa estos avisos hablan de la pantalla grande; en línea no la hay. */
 const EN_LINEA: readonly [RegExp, string][] = [
@@ -81,13 +88,20 @@ class SalaEnLinea {
   private sinAnfitrion = 0
   private ausente = { quien: '', ms: 0 }
   private faltones = new Set<string>()
+  /** Partidas ganadas por asiento, y la última que ya se sumó. */
+  private victorias: Record<string, number> = {}
+  private contada: string | null = null
+  private automatico = { quien: '', rondas: 0, propuesta: 0 }
+  /** Ronda en que un automático pidió cada terreno. */
+  private pedidos = new Map<string, number>()
+  private saludos = new Map<string, number>()
 
-  constructor(codigo: string, ip: string, d: Dependencias, previo: { anfitrion: string | null; mesa: string | null } | null) {
+  constructor(codigo: string, ip: string, d: Dependencias, previo: Previo | null) {
     this.codigo = codigo
     this.ip = ip
     this.d = d
     this.vacioDesde = d.reloj.ahora()
-    if (previo) { this.anfitrion = previo.anfitrion; this.guardado = previo.mesa }
+    if (previo) { this.anfitrion = previo.anfitrion; this.guardado = previo.mesa; this.victorias = previo.victorias; this.contada = previo.contada }
   }
 
   get gente(): number { return this.celulares.size }
@@ -105,7 +119,7 @@ class SalaEnLinea {
       },
     }
     const mesa = crearMesaTablero({
-      url: 'sala', animador, reloj: this.d.reloj, ...(this.d.azar ? { azar: this.d.azar } : {}),
+      url: 'sala', sinPulso: true, animador, reloj: this.d.reloj, ...(this.d.azar ? { azar: this.d.azar } : {}),
       almacen: { leer: () => this.guardado, escribir: t => { this.guardado = t; this.guardar() }, borrar: () => { this.guardado = null; this.guardar() } },
       abrir: (_url, ev) => {
         this.relevo = ev
@@ -116,6 +130,7 @@ class SalaEnLinea {
     this.relevo!.abierto()
     this.aLaMesa({ t: 'abierta', sala: this.codigo, clave: 'en-el-servidor', ips: [] })
     if (mesa.guardada.value) mesa.retomarGuardada()
+    else mesa.configurar({ segundosPorDecision: 90 }) // sin nadie en la mesa para apurarlo, un distraído detendría a todos
     this.rondar()
     return mesa
   }
@@ -124,7 +139,6 @@ class SalaEnLinea {
 
   /** Lo que la mesa quiere decir a los celulares. */
   private deLaMesa(sobre: Record<string, unknown>): void {
-    if (sobre.t === 'pulso') return this.aLaMesa({ t: 'pulso' })
     if (typeof sobre.a !== 'string') return
     const m = sobre.m as AlCelular
     if (sobre.a !== '*') {
@@ -141,7 +155,11 @@ class SalaEnLinea {
     if (sobre.a === '*') for (const enviar of this.celulares.values()) enviar(texto)
     else this.celulares.get(sobre.a)?.(texto)
   }
-  private conMando = (info: InfoSala): InfoSala => ({ ...info, anfitrion: this.anfitrion })
+  private conMando = (info: InfoSala): InfoSala => ({
+    ...info, anfitrion: this.anfitrion, victorias: this.victorias,
+    ...(this.ausente.quien ? { ausente: { quien: this.ausente.quien, quedan: Math.max(0, this.tope(this.ausente.quien) - this.ausente.ms) } } : {}),
+  })
+  private tope = (id: string): number => (this.faltones.has(id) ? ESPERA_REINCIDENTE : ESPERA_AUSENTE)
 
   private nombrar(id: string | null): void {
     if (this.anfitrion === id) return
@@ -172,10 +190,19 @@ class SalaEnLinea {
       if (leido.success) this.mando(id, leido.data as Mando)
       return
     }
+    if ((m as { t?: unknown } | null)?.t === 'saludo') return this.saludo(id, (m as { i?: unknown }).i)
     const seVa = (m as { t?: unknown } | null)?.t === 'salir' ? this.asientos.get(id) : undefined
     this.aLaMesa({ de: id, m })
     // Quien se despide no va a volver enseguida: su mando pasa ya
     if (seVa) { this.asientos.delete(id); if (seVa === this.anfitrion) this.relevar() }
+  }
+
+  private saludo(conn: string, i: unknown): void {
+    const de = this.asientos.get(conn), ahora = this.d.reloj.ahora()
+    if (!de || typeof i !== 'number' || !SALUDOS[i] || ahora - (this.saludos.get(de) ?? -PAUSA_SALUDO) < PAUSA_SALUDO) return
+    this.saludos.set(de, ahora)
+    const texto = JSON.stringify({ t: 'saludo', de, i })
+    for (const enviar of this.celulares.values()) enviar(texto)
   }
 
   irse(id: string): void {
@@ -190,7 +217,7 @@ class SalaEnLinea {
     const mesa = this.mesa
     if (!mesa) return
     const jugando = mesa.estado.value?.jugadores.filter(j => j.activo).map(j => j.id)
-    const presentes = mesa.info.value.asientos.filter(a => a.conectado && a.id !== this.anfitrion)
+    const presentes = mesa.info.value.asientos.filter(a => a.conectado && !a.auto && a.id !== this.anfitrion)
     const nuevo = presentes.find(a => jugando?.includes(a.id)) ?? presentes[0]
     if (nuevo) this.nombrar(nuevo.id)
     else if (!mesa.info.value.asientos.some(a => a.id === this.anfitrion)) this.nombrar(null)
@@ -209,6 +236,7 @@ class SalaEnLinea {
     const { etapa, asientos } = mesa.info.value
     switch (m.que) {
       case 'configurar': return mesa.configurar(m.cambios as Partial<Config>)
+      case 'sumar': { const motivo = mesa.sentarAutomatico(); return motivo ? no(motivo) : undefined }
       case 'empezar': {
         const lejos = asientos.filter(a => !a.conectado)
         if (lejos.length) return no(`${lejos[0]!.nombre} no tiene conexión. Espera a que vuelva o sácalo de la sala.`)
@@ -222,7 +250,7 @@ class SalaEnLinea {
       // Al presente no se le saca de la partida: solo a quien dejó a los demás esperando
       case 'retirar': return asientos.some(a => a.id === m.asiento && !a.conectado) ? mesa.retirar(m.asiento) : no('Está conectado: puede seguir jugando.')
       case 'sacar': return m.asiento === quien ? undefined : mesa.sacarDeSala(m.asiento)
-      case 'ceder': return asientos.some(a => a.id === m.asiento && a.conectado) ? this.nombrar(m.asiento) : no('Esa persona no está conectada.')
+      case 'ceder': return asientos.some(a => a.id === m.asiento && a.conectado && !a.auto) ? this.nombrar(m.asiento) : no('Esa persona no está conectada.')
     }
   }
 
@@ -243,18 +271,61 @@ class SalaEnLinea {
     }
     // Los cambios cerrados ya se vieron en cada celular: nada que contar aparte
     for (const t of [...mesa.porContar.value]) mesa.contado(t.id)
-    const { etapa, asientos, pausada } = mesa.info.value
+    const { etapa, asientos, pausada, partida } = mesa.info.value
+    if (etapa === 'fin' && partida && partida !== this.contada) this.sumarVictoria(partida)
     if (asientos.some(a => a.id === this.anfitrion && a.conectado)) this.sinAnfitrion = 0
     else if ((this.sinAnfitrion += RONDA) >= ESPERA_ANFITRION[etapa]) this.relevar()
 
     for (const id of this.faltones) if (asientos.some(a => a.id === id && a.conectado)) this.faltones.delete(id)
     const falta = etapa === 'jugando' && !pausada && !mesa.animando.value && asientos.some(a => a.conectado) ? mesa.ausentes.value[0] : undefined
-    if (!falta) { this.ausente = { quien: '', ms: 0 }; return }
+    if (!falta) {
+      const habia = this.ausente.quien
+      this.ausente = { quien: '', ms: 0 }
+      if (habia) this.avisar()
+      if (etapa === 'jugando' && !pausada && !mesa.animando.value) this.moverAutomaticos(mesa)
+      return
+    }
+    const nueva = this.ausente.quien !== falta
     this.ausente = { quien: falta, ms: (this.ausente.quien === falta ? this.ausente.ms : 0) + RONDA }
-    if (this.ausente.ms < (this.faltones.has(falta) ? ESPERA_REINCIDENTE : ESPERA_AUSENTE)) return
+    if (nueva) this.avisar()
+    if (this.ausente.ms < this.tope(falta)) return
     this.faltones.add(falta)
     this.ausente = { quien: '', ms: 0 }
     mesa.jugarPor(falta)
+  }
+
+  private sumarVictoria(partida: string): void {
+    const e = this.mesa?.estado.value, f = e && cima(e)
+    if (f?.tipo !== 'fin') return
+    this.contada = partida
+    for (const id of f.ganadores) this.victorias = { ...this.victorias, [id]: (this.victorias[id] ?? 0) + 1 }
+    this.guardar()
+    this.avisar()
+  }
+
+  /** Cada ronda juega a lo más un automático, y solo lo que cualquier jugador podría hacer. */
+  private moverAutomaticos(mesa: MesaTableroRecuperable): void {
+    const e = mesa.estado.value
+    if (!e) return
+    const suyos = new Set(mesa.info.value.asientos.filter(a => a.auto).map(a => a.id)), toca = esperandoA(e).filter(id => suyos.has(id))
+    const turno = deTurno(e).id, mio = tratosPendientes(e).find(t => t.de === turno)
+    // Primero contesta a quien le propuso algo; quien tiene el turno sigue después
+    const quien = toca.find(id => id !== turno) ?? toca[0]
+    if (!quien) { this.automatico = { quien: '', rondas: 0, propuesta: 0 }; return }
+    const a = this.automatico, clave = `${quien}/${cima(e).tipo}`
+    this.automatico = { quien: clave, rondas: a.quien === clave ? a.rondas + 1 : 1, propuesta: a.propuesta }
+    if (cima(e).tipo === 'trato') {
+      // Con un cambio suyo en camino, espera la respuesta antes de seguir
+      if (quien === turno && mio) return void (this.automatico.rondas > AGUANTA_TRATO && mesa.jugarAutomatico(quien, { tipo: 'retirarTrato', trato: mio.id }))
+      if (this.automatico.rondas < PIENSA_TRATO) return
+    }
+    const accion = decidir(e, quien, casilla => this.automatico.propuesta !== e.numeroTurno && e.ronda - (this.pedidos.get(`${quien}:${casilla}`) ?? -NO_INSISTE) >= NO_INSISTE)
+    if (accion?.tipo === 'proponerTrato') {
+      this.automatico.propuesta = e.numeroTurno
+      for (const c of accion.recibo.casillas) this.pedidos.set(`${quien}:${c}`, e.ronda)
+    }
+    this.automatico.quien = ''
+    if (!accion || !mesa.jugarAutomatico(quien, accion)) mesa.jugarPor(quien)
   }
 
   private guardar(): void {
@@ -265,7 +336,7 @@ class SalaEnLinea {
   private volcar(): void {
     this.porGuardar?.()
     this.porGuardar = null
-    seguro(() => this.d.deposito.escribir(this.codigo, JSON.stringify({ v: 1, anfitrion: this.anfitrion, mesa: this.guardado })))
+    seguro(() => this.d.deposito.escribir(this.codigo, JSON.stringify({ v: 1, anfitrion: this.anfitrion, mesa: this.guardado, victorias: this.victorias, contada: this.contada })))
   }
 
   dormir(): void {
@@ -314,7 +385,7 @@ export class Linea {
     return null
   }
 
-  private guardada(codigo: string): { anfitrion: string | null; mesa: string | null } | null {
+  private guardada(codigo: string): Previo | null {
     try {
       const texto = this.d.deposito.leer(codigo)
       const leido = texto ? esquemaGuardado.safeParse(JSON.parse(texto)) : null

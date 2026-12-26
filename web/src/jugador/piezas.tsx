@@ -99,7 +99,8 @@ export function Tacos({ vista, de }: { vista: Vista; de: string }) {
 }
 
 /** Lo que queda para decidir. Solo aparece si la mesa juega con límite. */
-export function Reloj({ mesa }: { mesa: MesaCelular }) {
+/** `callado`: es el tiempo de otro. No suena, y se ve solo cuando ya le queda poco. */
+export function Reloj({ mesa, callado = false }: { mesa: MesaCelular; callado?: boolean }) {
   const vence = mesa.vence.value
   const total = useRef(1)
   const [quedan, setQuedan] = useState(0)
@@ -113,8 +114,8 @@ export function Reloj({ mesa }: { mesa: MesaCelular }) {
   }, [vence])
   const s = Math.ceil(quedan / 1000)
   // Los últimos segundos se oyen
-  useEffect(() => { if (vence !== null && s > 0 && s <= 5) sonar('tic', { volumen: 1.1 - s * 0.12 }) }, [s, vence])
-  if (vence === null) return null
+  useEffect(() => { if (!callado && vence !== null && s > 0 && s <= 5) sonar('tic', { volumen: 1.1 - s * 0.12 }) }, [s, vence])
+  if (vence === null || (callado && (s > 30 || s === 0))) return null
   return <span class={`reloj${s <= 10 ? ' apura' : ''}`} role="timer" aria-label={`Quedan ${s} segundos`}><Icono nombre="reloj" tam={18} />{s}</span>
 }
 

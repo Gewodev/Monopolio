@@ -10,6 +10,9 @@ import { sonar } from '../comun/sonido.ts'
 import { Disco, tono } from '../jugador/piezas.tsx'
 import { nombreDe, unir } from '../jugador/util.ts'
 
+/** Cuántas partidas lleva ganadas en esta sala. */
+export const Victorias = ({ n }: { n: number }) => <span class="victorias" aria-label={`${n} ${n === 1 ? 'partida ganada' : 'partidas ganadas'} en esta sala`}><Icono nombre="trofeo" tam={14} />{n}</span>
+
 /** Primero «¡Se acabó!», después suben el tercero, el segundo y quien ganó, y al final las cuentas de todos. */
 const ACTOS = [1700, 900, 900, 1500] as const
 
@@ -41,7 +44,7 @@ export function Final({ fase, mesa, info, vista, yo }: { fase: FaseFin; mesa: Me
           })}</ol>
         </div>
         {acto >= 4 && <div class="final-cuentas">
-          <ol>{filas.map(f => <li key={f.id} class={f.id === yo ? 'yo' : ''}><b>{f.puesto}</b><Disco a={de(f.id)} tam={34} /><p><b>{nombreDe(vista, f.id, yo)}</b><small>{f.quebro ? 'Quebró' : `${soles(f.b.dinero)} y ${soles(f.b.terrenos + f.b.obras)} en bienes`}</small></p><strong>{f.quebro ? '' : soles(f.total)}</strong></li>)}</ol>
+          <ol>{filas.map(f => <li key={f.id} class={f.id === yo ? 'yo' : ''}><b>{f.puesto}</b><Disco a={de(f.id)} tam={34} /><p><b>{nombreDe(vista, f.id, yo)}</b><small>{f.quebro ? 'Quebró' : `${soles(f.b.dinero)} y ${soles(f.b.terrenos + f.b.obras)} en bienes`}</small></p>{!!info.victorias?.[f.id] && <Victorias n={info.victorias[f.id]!} />}<strong>{f.quebro ? '' : soles(f.total)}</strong></li>)}</ol>
           <footer><button type="button" class="boton contorno" onClick={() => setMirar(true)}>Ver el tablero</button>
             {manda ? <button type="button" class="boton accion" onClick={() => mesa.mandar({ que: 'otra' })}>Jugar otra</button> : <button type="button" class="boton oscuro" onClick={() => mesa.salir()}>Salir</button>}</footer>
           {desempate && <p class="nota">Mismo total: gana quien tiene más dinero.</p>}

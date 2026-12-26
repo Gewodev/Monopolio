@@ -88,6 +88,7 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
   const doc = typeof document !== 'undefined' ? document : null
   const oyentes = new Set<(eventos: Evento[], vista: Vista) => void>()
   const negados = new Set<(motivo: string) => void>()
+  const saludos = new Set<(de: string, i: number) => void>()
 
   const conexion = signal<Estado>('conectando')
   const motivoFuera = signal<string | null>(null)
@@ -281,6 +282,9 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
       case 'respuesta':
         if (enJuego?.id === m.id) cerrarJugada(m.ok ? { ok: true } : { ok: false, error: m.error ?? 'El tablero rechazó la jugada.' })
         return
+      case 'saludo':
+        for (const cb of saludos) cb(m.de, m.i)
+        return
       case 'mandoNo':
         for (const cb of negados) cb(m.motivo)
         return
@@ -471,6 +475,15 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
 
     mandar(m: Mando) {
       if (listo()) enviarRelevo({ t: 'mando', m } satisfies DelCelular)
+    },
+
+    saludar(i) {
+      if (listo()) enviarRelevo({ t: 'saludo', i } satisfies DelCelular)
+    },
+
+    alSaludar(cb) {
+      saludos.add(cb)
+      return () => { saludos.delete(cb) }
     },
 
     alNegar(cb) {

@@ -49,6 +49,8 @@ export default function Linea() {
   if (!mesa) return <Aviso pose="pobre"><h1>Ese enlace no sirve</h1><p>El código de una sala en línea son seis números.</p>{otra}</Aviso>
   const conexion = mesa.conexion.value, info = mesa.info.value, vista = mesa.vista.value, yo = mesa.yo.value
   if (conexion === 'salaNoExiste') return <Aviso pose="piensa"><h1>No existe la sala {codigoLegible(sala)}</h1><p>Revisa el código con quien te invitó. Las salas se guardan un día después de la última jugada.</p>{otra}</Aviso>
+  // Tenía asiento, pero el servidor ya no guarda esa sala: sin decirlo, se quedaría buscándola para siempre
+  if (conexion === 'sinTablero' && (mesa.espera.value === 'cerrado' || mesa.espera.value === 'terminada')) return <Aviso pose="descansa"><h1>Esta sala ya cerró</h1><p>Las salas se guardan un día después de la última jugada.</p>{otra}</Aviso>
   if (conexion === 'lleno') return <Aviso pose="pobre"><h1>La sala está llena</h1><p>Ya hay 8 personas en la partida.</p>{otra}</Aviso>
   if (conexion === 'fuera') return <Aviso pose="saluda"><h1>Saliste de la sala</h1><p>{mesa.motivoFuera.value ?? (vista ? 'Tu lugar te espera: vuelve cuando quieras.' : 'Puedes volver a entrar con el mismo código.')}</p><button type="button" class="boton accion principal" onClick={() => mesa.reintentar()}>Volver a entrar</button>{otra}</Aviso>
   if (!info) return <Aviso pose="pututu"><h1>Buscando la sala {codigoLegible(sala)}</h1><span class="cargando" role="status" aria-label="Conectando" /></Aviso>

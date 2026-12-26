@@ -13,6 +13,8 @@ export interface Asiento {
   color: string
   acabado: Acabado
   conectado: boolean
+  /** Solo en línea: lo juega el servidor. */
+  auto?: true
 }
 export interface Perfil { nombre: string; ficha: string; color: string; acabado: Acabado }
 
@@ -25,12 +27,17 @@ export interface InfoSala {
   pausada: boolean
   /** Solo en línea: el asiento que manda en la sala. En una mesa de casa manda la pantalla grande. */
   anfitrion?: string | null
+  /** Solo en línea: partidas ganadas en esta sala, por asiento. */
+  victorias?: Record<string, number>
+  /** Solo en línea: a quien se espera sin conexión y cuánto falta para que el juego decida por esa persona. */
+  ausente?: { quien: string; quedan: number }
 }
 
 /** Lo que puede pedir el anfitrión de una sala en línea. `abandonar` es de cualquiera, y solo sobre sí mismo. */
 export type Mando =
   | { que: 'configurar'; cambios: Partial<Config> }
-  | { que: 'empezar' | 'acabar' | 'otra' | 'abandonar' }
+  /** `sumar` sienta a un jugador automático en un lugar libre. */
+  | { que: 'sumar' | 'empezar' | 'acabar' | 'otra' | 'abandonar' }
   | { que: 'pausar'; si: boolean }
   /** `jugarPor` hace la jugada prudente de un ausente; `retirar` lo saca de la partida; `sacar`, de la sala; `ceder` le pasa el mando. */
   | { que: 'jugarPor' | 'retirar' | 'sacar' | 'ceder'; asiento: string }
@@ -53,6 +60,8 @@ export type DelCelular =
   | { t: 'jugada'; s: Omit<Solicitud, 'jugador'>; gesto?: Gesto }
   /** Solo en una sala en línea; un tablero de casa lo ignora. */
   | { t: 'mando'; m: Mando }
+  /** Una frase de `comun/saludos.ts`, por su número. Solo en línea. */
+  | { t: 'saludo'; i: number }
 
 /** Lo que recibe un celular. Los de la última línea los manda el relevo, no el tablero. */
 export type AlCelular =
@@ -85,6 +94,7 @@ export type AlCelular =
   | { t: 'fuera'; motivo: string }
   /** Solo en línea: por qué no se cumplió lo que pidió el anfitrión. */
   | { t: 'mandoNo'; motivo: string }
+  | { t: 'saludo'; de: string; i: number }
   | { t: 'conectado' | 'sinTablero' | 'salaNoExiste' | 'lleno' | 'pulso' }
 
 export type AlSacar = (jugador: string, mazo: NombreMazo, tarjeta: string) => void
@@ -187,6 +197,9 @@ export interface MesaCelular {
   /** Pide algo como anfitrión de una sala en línea. Lo que cambie llega por `info` o `vista`; si no se puede, por `alNegar`. */
   mandar(m: Mando): void
   alNegar(cb: (motivo: string) => void): () => void
+  /** Dice una frase a toda la sala en línea. */
+  saludar(i: number): void
+  alSaludar(cb: (de: string, i: number) => void): () => void
   /** En la sala deja el asiento libre. En plena partida solo se desconecta: con `reintentar` se vuelve sin PIN. */
   salir(): void
   /** Vuelve a conectar ya mismo, sin recargar ni perder lo que se estaba armando. */

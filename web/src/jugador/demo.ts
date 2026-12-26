@@ -299,6 +299,8 @@ export function crearMesaDemo(escenario: string): MesaCelular {
     },
     mandar: () => undefined,
     alNegar: () => () => undefined,
+    saludar: () => undefined,
+    alSaludar: () => () => undefined,
     async jugar(a: Accion, _gesto?: Gesto) {
       if (!yo.value) return { ok: false, error: 'Todavía no tienes asiento.' }
       enviando.value = true

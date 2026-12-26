@@ -4,7 +4,7 @@ import {
   accionPorDefecto, aplicar, type Azar, comprobarInvariantes, cima, crearPartida, esperandoA, type Estado,
   nombresGrupos, type NombreGrupo, prediosDe, titulo, vistaPublica,
 } from '../src/index.ts'
-import { decidir } from './bot.ts'
+import { decidir } from '../src/rival.ts'
 
 /** Partidas de 2, 4, 6 y 8 jugadores con jugadores automáticos. Se corre con `pnpm simular`. */
 const JUGADORES = [2, 4, 6, 8]

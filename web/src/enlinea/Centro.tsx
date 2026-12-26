@@ -102,14 +102,16 @@ function Turno(p: PropsCentro) {
   const rotulo = momento?.tipo === 'dados' && caida !== tirada ? (mio ? '¡Ahí van!' : `Lanza ${nombreDe(vista, momento.jugador, yo)}`)
     : momento?.tipo === 'dados' ? `${mio ? 'Sacaste' : `${nombreDe(vista, momento.jugador, yo)} sacó`} ${momento.dados[0] + momento.dados[1]}${momento.doble ? ', ¡dobles!' : ''}`
     : mio ? (toca ? (preso ? 'Estás en la Comisaría' : vista.dobles ? '¡Dobles! Lanzas otra vez' : '¡Te toca!') : 'Tu turno') : `Juega ${nombreDe(vista, quien, yo)}`
+  const ido = libre && !esperando.includes(yo) ? mesa.info.value?.ausente : undefined
   const linea = !libre ? noticia
+    : ido ? quien === ido.quien ? 'Sin conexión, le esperamos' : `Esperamos a ${nombreDe(vista, ido.quien, yo)}`
     : toca ? (preso ? `Intento ${(j?.comisaria ?? 0) + 1} de 3: con dobles sales` : vista.dobles === 2 ? 'Un tercer doble te lleva a la Comisaría' : 'Desliza los dados o tócalos')
     : termina ? (vista.tratosPermitidos ? 'Todos pueden negociar hasta que termines' : 'Construye, cambia o termina')
     : esperando.includes(yo) ? 'Te toca decidir' : f.tipo === 'deuda' ? `${nombreDe(vista, f.deudor, yo)} junta ${soles(totalDeuda(f))}` : f.tipo === 'tirar' ? (vista.dobles ? 'Sacó dobles y lanza otra vez' : 'Va a lanzar los dados') : haciendo(f, vista).replace(/^./, x => x.toUpperCase())
   return (
     <div class={`turno-linea${mio ? ' mio' : ''}${toca ? ' toca' : ''}`} style={tono(de(asientos, quien))}>
       <header><Disco a={de(asientos, quien)} tam={42} /><p role="status"><b>{rotulo}</b>{linea && <small key={linea}>{linea}</small>}</p>
-        {(toca || termina) && <Reloj mesa={mesa} />}{espero > 0 && <span class={`espero${espero === 1 ? ' sigues' : ''}`}>{espero === 1 ? 'Sigues tú' : `En ${espero} turnos`}</span>}</header>
+        {libre && !ido && <Reloj mesa={mesa} callado={!esperando.includes(yo)} />}{ido && <Vuelve key={ido.quien} quedan={ido.quedan} />}{espero > 0 && !ido && <span class={`espero${espero === 1 ? ' sigues' : ''}`}>{espero === 1 ? 'Sigues tú' : `En ${espero} turnos`}</span>}</header>
       <div class="pano">{conDados && <Dados valores={vivo.dados} tiro={tiro} enviando={lance && mio && momento?.tipo !== 'dados'} alLanzar={toca && !enviando ? lanzar : undefined} />}
         {toca && !lance && <Icono nombre="arriba" tam={30} />}</div>
       <footer>
@@ -206,6 +208,13 @@ function Lugar({ id, vista, yo, asientos, opciones, abrir, pedir, construir, cer
   )
 }
 const Presentes = ({ ids, asientos }: { ids: string[]; asientos: Asiento[] }) => ids.length ? <p class="presentes"><span>Aquí</span>{ids.map(id => <Disco key={id} a={de(asientos, id)} tam={28} />)}</p> : null
+
+/** Lo que falta para que el juego decida por quien se cayó. */
+function Vuelve({ quedan }: { quedan: number }) {
+  const [s, setS] = useState(Math.ceil(quedan / 1000))
+  useEffect(() => { const hasta = Date.now() + quedan, t = setInterval(() => setS(Math.max(0, Math.ceil((hasta - Date.now()) / 1000))), 500); return () => clearInterval(t) }, [])
+  return <span class="reloj" role="timer" aria-label={`Se le espera ${s} segundos`}><Icono nombre="sinconexion" tam={18} />{s}</span>
+}
 
 /** Al empezar se tiran los dados para saber quién va primero. */
 function Orden({ m, asientos, vista, yo }: PropsCentro & { m: Extract<Momento, { tipo: 'orden' }> }) {

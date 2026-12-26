@@ -65,7 +65,7 @@ export function Entrada({ mesa, info }: { mesa: MesaCelular; info: InfoSala }) {
 
 /** Mi personaje en una sola pantalla: la ficha en grande, su color, su acabado y mi nombre. Con `yo` cambia el que ya tengo, mientras no empiece la partida. */
 export function Personaje({ mesa, info: { asientos, sala, config }, yo, alCerrar }: { mesa: MesaCelular; info: InfoSala; yo?: Asiento | undefined; alCerrar?: () => void }) {
-  const info = { asientos: asientos.filter(a => a.id !== yo?.id), sala, config }
+  const info = { asientos: asientos.filter(a => a.id !== yo?.id && !a.auto), sala, config }
   const [antes] = useState(() => yo ?? perfilRecordado())
   /** Lo que usó la última vez, si nadie lo tomó; si no, lo primero que quede. */
   const libre = <T extends { id: string }>(lista: readonly T[], campo: 'ficha' | 'color') => {
@@ -156,7 +156,7 @@ function Retomar({ mesa, info, alVolver }: { mesa: MesaCelular; info: InfoSala; 
     <form class="pantalla retomar" onSubmit={e => { e.preventDefault(); void entrar() }}>
       <header><button class="redondo" type="button" aria-label="Volver" onClick={alVolver}><Icono nombre="atras" /></button><h1>Vuelve a tu asiento</h1></header>
       <p>{info.etapa === 'sala' ? 'Elige tu nombre y escribe tu PIN.' : 'La partida ya empezó. Si juegas en ella, elige tu nombre y escribe tu PIN.'}</p>
-      <ul>{[...info.asientos].sort((a, b) => Number(a.conectado) - Number(b.conectado)).map(a => (
+      <ul>{info.asientos.filter(a => !a.auto).sort((a, b) => Number(a.conectado) - Number(b.conectado)).map(a => (
         <li key={a.id}><button type="button" style={tono(a)} aria-pressed={asiento === a.id} onClick={() => setAsiento(a.id)}><Disco a={a} tam={56} /><b>{a.nombre}</b></button></li>
       ))}</ul>
       <label class="campo"><span>{esSalaEnLinea(info.sala) ? 'Tu código para volver, está en Opciones del celular donde jugabas' : 'Tu PIN, está en los ajustes o en la pantalla grande'}</span>
