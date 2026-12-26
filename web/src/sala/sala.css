@@ -69,6 +69,10 @@
 .regla div:first-child { display: grid; }
 .regla b { font-size: 1.12rem; font-weight: 800; }
 .regla span { font-size: 0.95rem; color: var(--gris); }
+.regla.duracion { flex-wrap: wrap; }
+.duraciones { display: flex; flex-wrap: wrap; gap: 8px; }
+.duraciones button { min-height: 48px; padding: 0 16px; border: 0; border-radius: 14px; background: var(--papel-3); color: var(--tinta); font: inherit; font-weight: 800; }
+.duraciones button[aria-pressed='true'] { background: var(--noche); color: #fff; }
 .perilla { display: grid; grid-template-columns: 48px minmax(118px, auto) 48px; align-items: center; text-align: center; }
 .perilla button { height: 48px; border: 0; border-radius: 14px; background: var(--noche); color: #fff; font-size: 1.6rem; font-weight: 800; line-height: 1; }
 .perilla button:disabled { background: var(--papel-3); color: #8f98af; cursor: default; }

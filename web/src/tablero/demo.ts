@@ -46,7 +46,7 @@ export function crearMesaDemo(params: URLSearchParams): MesaTableroRecuperable {
   const enSala = escena === 'sala', estado = signal<Estado | null>(enSala ? null : mesaDe()), animando = signal(false), mostrado = signal(estado.value)
   const info = signal<InfoSala>({
     sala: 'KTRM', partida: enSala ? null : 'demo', etapa: enSala ? 'sala' : escena === 'fin' ? 'fin' : 'jugando', asientos, pausada: false,
-    config: { inicial: economia.inicial, vuelta: economia.vuelta, subastas: true, pozoMirador: false, limiteMinutos: null, segundosPorDecision: null } as InfoSala['config'],
+    config: { inicial: economia.inicial, vuelta: economia.vuelta, subastas: true, pozoMirador: false, tratosEnTurnoAjeno: false, limiteMinutos: null, segundosPorDecision: null } as InfoSala['config'],
   })
   // Tres ofertas de una misma negociación, para «¡Alto! Ocurrió algo mientras jugaban»
   const lote = (dinero: number, casillas: number[] = []) => ({ dinero, casillas, salvoconductos: 0 })

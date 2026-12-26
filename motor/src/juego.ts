@@ -581,7 +581,7 @@ export interface OpcionesPartida {
   config?: Partial<Config>
 }
 export const configInicial: Config = {
-  inicial: economia.inicial, vuelta: economia.vuelta, subastas: true, pozoMirador: false, limiteMinutos: null, segundosPorDecision: null,
+  inicial: economia.inicial, vuelta: economia.vuelta, subastas: true, pozoMirador: false, tratosEnTurnoAjeno: false, limiteMinutos: null, segundosPorDecision: null,
   segundosSubasta: 20,
 }
 

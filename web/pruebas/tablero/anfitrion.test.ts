@@ -466,14 +466,18 @@ describe('reloj', () => {
     expect(estadoDe(b).tiempoAgotado).toBe(true)
   })
 
-  it('el límite de partida no corre durante una animación', async () => {
+  it('el límite de partida cuenta las animaciones, pero avisa cuando terminan', async () => {
     const ctl = animadorControlado()
     const b = await partidaCon(2, { config: { limiteMinutos: 5 }, animador: ctl.animador })
     ctl.retener(true)
     jugar(b, turnoConn(b), 'z', { tipo: 'tirar' })
     b.reloj.avanzar(10 * 60_000)
     expect(estadoDe(b).tiempoAgotado).toBe(false)
+    ctl.retener(false)
     ctl.soltar()
+    await esperar()
+    b.reloj.avanzar(1_000)
+    expect(estadoDe(b).tiempoAgotado).toBe(true)
   })
 })
 
@@ -783,7 +787,7 @@ describe('un trato mientras otro juega', () => {
   const oferta = (para: string) => ({ tipo: 'proponerTrato', para, doy: { dinero: 10, casillas: [], salvoconductos: 0 }, recibo: { dinero: 0, casillas: [1], salvoconductos: 0 } })
   /** Tres jugadores; quien recibe tiene la casilla 1. Devuelve [turno, propone, recibe] como conexiones. */
   async function mesaDeTres(animador?: Animador): Promise<{ b: Banco; turno: string; propone: string; recibe: string }> {
-    const b = await partidaCon(3, { animador })
+    const b = await partidaCon(3, { animador, config: { tratosEnTurnoAjeno: true } })
     const turno = turnoConn(b)
     const [propone, recibe] = ['c1', 'c2', 'c3'].filter(c => c !== turno) as [string, string]
     estadoDe(b).titulos[1]!.dueno = asientoDe(b, recibe)
@@ -830,8 +834,67 @@ describe('un trato mientras otro juega', () => {
     jugar(b, turno, 't3', { tipo: 'terminarTurno' })
     await esperar()
     expect(b.mesa.porContar.value).toMatchObject([{ id: trato, de: asientoDe(b, propone) }])
+    // Mientras se cuenta: nadie ve el turno nuevo, el reloj no corre y los dados esperan
+    const sigue = b.mesa.estado.value!.jugadores[b.mesa.estado.value!.turno]!.id
+    expect(b.mesa.turno.value).not.toBe(sigue)
+    expect(ultimoPara(b, turno, 'animando')).toMatchObject({ alto: true })
+    expect(animados).not.toContain('turno')
+    const siguiente = ['c1', 'c2', 'c3'].find(c => asientoDe(b, c) === sigue)!
+    jugar(b, siguiente, 't4', { tipo: 'tirar' })
+    expect(ultimoPara(b, siguiente, 'respuesta')).toMatchObject({ id: 't4', ok: false })
     b.mesa.contado(trato)
+    await esperar()
     expect(b.mesa.porContar.value).toEqual([])
+    expect(animados).toContain('turno')
+    expect(b.mesa.turno.value).toBe(sigue)
+    jugar(b, siguiente, 't5', { tipo: 'tirar' })
+    expect(ultimoPara(b, siguiente, 'respuesta')).toMatchObject({ id: 't5', ok: true })
+  })
+
+  it('de inicio solo se propone en el propio turno; una partida guardada antes de la opción sigue como empezó', async () => {
+    const { b } = await mesaDeTres()
+    const vieja = JSON.parse(String(b.almacen.valor)) as { config: Record<string, unknown>; partida: { config: Record<string, unknown> } }
+    delete vieja.config.tratosEnTurnoAjeno
+    delete vieja.partida.config.tratosEnTurnoAjeno
+    const c = abrirMesa({ almacen: almacenFalso(JSON.stringify(vieja)) })
+    c.mesa.retomarGuardada()
+    expect(estadoDe(c).config.tratosEnTurnoAjeno).toBe(true)
+    const nueva = await partidaCon(3)
+    expect(estadoDe(nueva).config.tratosEnTurnoAjeno).toBe(false)
+    const [otro, para] = ['c1', 'c2', 'c3'].filter(x => x !== turnoConn(nueva)) as [string, string]
+    estadoDe(nueva).titulos[1]!.dueno = asientoDe(nueva, para)
+    jugar(nueva, otro, 'n1', oferta(asientoDe(nueva, para)))
+    expect(ultimoPara(nueva, otro, 'respuesta')).toMatchObject({ id: 'n1', ok: false, error: 'En esta mesa solo se propone en tu turno.' })
+    // En su turno se ve en la mesa y se cierra ahí mismo: nada queda para «¡Alto!», y los dados siguen libres
+    const animados: string[] = []
+    nueva.mesa.usarAnimador({ poner: () => undefined, animar: async ev => { animados.push(...ev.map(x => x.tipo)) } })
+    jugar(nueva, turnoConn(nueva), 'n2', oferta(asientoDe(nueva, para)))
+    await esperar()
+    expect(ultimoPara(nueva, turnoConn(nueva), 'estado')).toMatchObject({ opciones: expect.arrayContaining([expect.objectContaining({ tipo: 'tirar' })]) })
+    jugar(nueva, para, 'n3', { tipo: 'aceptarTrato', trato: (estadoDe(nueva).fases.at(-1) as { id: number }).id })
+    await esperar()
+    expect(animados).toContain('tratoCerrado')
+    estadoDe(nueva).fases = [{ tipo: 'administrar' }]
+    jugar(nueva, turnoConn(nueva), 'n4', { tipo: 'terminarTurno' })
+    await esperar()
+    expect(nueva.mesa.porContar.value).toEqual([])
+  })
+
+  it('si la pantalla no termina de contar, el turno siguiente empieza solo', async () => {
+    const { b, turno, propone, recibe } = await mesaDeTres()
+    jugar(b, propone, 't1', oferta(asientoDe(b, recibe)))
+    await esperar()
+    jugar(b, recibe, 't2', { tipo: 'aceptarTrato', trato: (estadoDe(b).fases.at(-1) as { id: number }).id })
+    await esperar()
+    estadoDe(b).fases = [{ tipo: 'administrar' }]
+    jugar(b, turno, 't3', { tipo: 'terminarTurno' })
+    await esperar()
+    expect(b.mesa.porContar.value).toHaveLength(1)
+    b.reloj.avanzar(15_500)
+    await esperar()
+    expect(b.mesa.porContar.value).toEqual([])
+    expect(b.mesa.turno.value).toBe(estadoDe(b).jugadores[estadoDe(b).turno]!.id)
+    expect(b.mesa.animando.value).toBe(false)
   })
 
   it('un trato rechazado no se cuenta', async () => {

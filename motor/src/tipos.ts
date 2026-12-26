@@ -40,6 +40,8 @@ export interface Config {
   subastas: boolean
   /** Las multas e impuestos se juntan y se los lleva quien cae en el Mirador. */
   pozoMirador: boolean
+  /** Si está apagado, solo propone quien tiene el turno (o quien junta dinero para una deuda). */
+  tratosEnTurnoAjeno: boolean
   /** Lo mide el tablero; al cumplirse llama a `avisarTiempo`. */
   limiteMinutos: number | null
   /** Lo mide el tablero; al cumplirse juega `accionPorDefecto`. */

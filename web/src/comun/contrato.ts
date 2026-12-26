@@ -66,7 +66,7 @@ export type AlCelular =
       eventos: Evento[]
     }
   /** El tablero está animando una jugada; el nuevo estado llega cuando termina. */
-  | { t: 'animando'; jugador: string; /** Es la escena del final: se acabó, pero todavía no se dice quién ganó. */ fin?: true }
+  | { t: 'animando'; jugador: string; /** Es la escena del final: se acabó, pero todavía no se dice quién ganó. */ fin?: true; /** Antes del turno siguiente, el tablero cuenta un cambio: «¡Alto!». */ alto?: true }
   | { t: 'respuesta'; id: string; ok: boolean; error?: string }
   | { t: 'fuera'; motivo: string }
   | { t: 'conectado' | 'sinTablero' | 'salaNoExiste' | 'lleno' | 'pulso' }
@@ -105,7 +105,7 @@ export interface MesaTablero {
   readonly mostrado: ReadonlySignal<Estado | null>
   /** De quién es el turno según lo que ya ven los celulares: así las dos pantallas lo dicen a la vez. */
   readonly turno: ReadonlySignal<string | null>
-  /** Tratos aceptados mientras jugaba otro. Llegan al terminar ese turno, para contarlos en pantalla. */
+  /** Tratos aceptados mientras jugaba otro. Llegan al terminar ese turno; el siguiente no empieza hasta que se cuentan. */
   readonly porContar: ReadonlySignal<Trato[]>
   /** Ese trato ya se contó. */
   contado(trato: number): void
@@ -154,6 +154,8 @@ export interface MesaCelular {
   readonly animando: ReadonlySignal<string | null>
   /** La pantalla grande está contando el final y todavía no se sabe quién ganó. */
   readonly acabando: ReadonlySignal<boolean>
+  /** La pantalla grande cuenta un cambio («¡Alto!»): el turno siguiente empieza al terminar. */
+  readonly contando: ReadonlySignal<boolean>
   /** Hay una jugada mía viajando: los botones deben quedar en espera. */
   readonly enviando: ReadonlySignal<boolean>
   alPasar(cb: (eventos: Evento[], vista: Vista) => void): () => void

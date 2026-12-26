@@ -1,7 +1,10 @@
 import { describe, expect, test } from 'vitest'
 import { recibir } from '../src/index.ts'
 import { accionesPermitidas, comprobarInvariantes, esperandoA, faseDe, retirarJugador, type Estado, type Lote } from '../src/index.ts'
-import { cima, dados, dar, darGrupo, efectivo, falla, hacer, jug, nivelar, pagos, partida } from './ayuda.ts'
+import { cima, dados, dar, darGrupo, efectivo, falla, hacer, jug, nivelar, pagos, partida as mesaCon } from './ayuda.ts'
+
+/** Casi todo aquí prueba cambios mientras juega otro, que se activan antes de empezar. */
+const partida: typeof mesaCon = (n, config) => mesaCon(n, { tratosEnTurnoAjeno: true, ...config })
 
 const lote = (x: Partial<Lote> = {}): Lote => ({ dinero: 0, casillas: [], salvoconductos: 0, ...x })
 const enCompra = (e = partida()) => hacer(e, 'a', { tipo: 'tirar' }, dados(1, 2)).e
@@ -357,5 +360,21 @@ describe('lo que costó cada terreno', () => {
     const e = partida()
     const accion = { tipo: 'proponerTrato', para: 'b', doy: lote({ dinero: 10 }), recibo: lote({ casillas: [0] }) } as const
     expect(recibir(e, { partida: e.partida, id: 'mal', jugador: 'a', version: e.version, accion }, dados()).ok).toBe(false)
+  })
+})
+
+describe('sin cambios mientras juega otro', () => {
+  const mesa = () => { const e = mesaCon(); dar(e, 'b', 1); return e }
+  test('solo propone quien tiene el turno; el otro sí puede contraofertar', () => {
+    const e0 = mesa()
+    falla(e0, 'b', { tipo: 'proponerTrato', para: 'c', doy: lote({ casillas: [1] }), recibo: lote({ dinero: 50 }) }, /solo se propone en tu turno/)
+    expect(accionesPermitidas(e0, 'b').some(o => o.tipo === 'proponerTrato')).toBe(false)
+    const { e } = hacer(e0, 'a', { tipo: 'proponerTrato', para: 'b', doy: lote({ dinero: 50 }), recibo: lote({ casillas: [1] }) })
+    const f = cima(e) as { id: number }
+    expect(cima(hacer(e, 'b', { tipo: 'contraofertar', trato: f.id, doy: lote({ casillas: [1] }), recibo: lote({ dinero: 90 }) }).e)).toMatchObject({ tipo: 'trato', de: 'b', para: 'a' })
+  })
+  test('activado, cualquiera propone como siempre', () => {
+    const e = partida(3); dar(e, 'b', 1)
+    expect(accionesPermitidas(e, 'b').some(o => o.tipo === 'proponerTrato')).toBe(true)
   })
 })

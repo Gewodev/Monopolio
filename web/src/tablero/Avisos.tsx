@@ -84,7 +84,7 @@ export function Avisos({ mesa, estado }: { mesa: MesaTablero; estado: Estado }) 
       {aviso && <div class={`aviso ${f.tipo}`} key={`${f.tipo}-${estado.turno}`} role="status">{aviso}{quedan !== null && <span class={`cuenta${quedan <= 10 ? ' apura' : ''}`} aria-label={`Quedan ${quedan} segundos`}>{quedan}</span>}</div>}
       {enMesa && <EscenaTrato key={trato.id} trato={trato} estado={estado} asientos={asientos} quedan={aviso ? null : quedan} />}
       {trato && aparte && !suceso && <TratoAparte trato={trato} asientos={asientos} />}
-      {suceso && <Suceso key={suceso.id} trato={suceso} estado={estado} asientos={asientos} apartado={animando} alTerminar={() => mesa.contado(suceso.id)} />}
+      {suceso && <Suceso key={suceso.id} trato={suceso} estado={estado} asientos={asientos} apartado={false} alTerminar={() => mesa.contado(suceso.id)} />}
       {enJuego && (resto !== null || faltan > 0) && <p key={faltan === 1 ? 'fin' : faltan ? 'ronda' : 'min'} class={`reloj-mesa${faltan ? ' ultima' : ''}`}>{faltan === 1 ? 'Última jugada' : faltan ? `Última ronda: quedan ${faltan} turnos` : `${resto} min`}</p>}
       {/* En una subasta con reloj nadie espera al ausente: sale solo al vencer el tiempo */}
       {ausente && ausente === falta && !animando && !(f.tipo === 'subasta' && limites.decision !== null) && (

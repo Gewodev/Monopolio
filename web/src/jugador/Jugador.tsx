@@ -401,7 +401,7 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
     const espero = enJuego && !miTurno && !esMio && (!faltan.length || faltan.includes(yo)) ? turnosHasta(vista, yo) : 0
     const delTurno = vista.jugadores[vista.turno]?.id ?? yo
     const accion = quien === delTurno ? haciendo(f, vista) : `${nombreDe(vista, quien, yo)} ${haciendo(f, vista)}`
-    const detalle = f.tipo === 'fin' ? undefined : animando !== null && delTurno === yo ? 'Mira el tablero' : miTurno ? 'Te toca decidir' : hecho ?? (animando !== null ? 'Mira el tablero' : accion.charAt(0).toUpperCase() + accion.slice(1))
+    const detalle = f.tipo === 'fin' ? undefined : mesa.contando.value ? '¡Alto! Mira el tablero: hubo un cambio' : animando !== null && delTurno === yo ? 'Mira el tablero' : miTurno ? 'Te toca decidir' : hecho ?? (animando !== null ? 'Mira el tablero' : accion.charAt(0).toUpperCase() + accion.slice(1))
     return <QuienJuega asiento={info.asientos.find(a => a.id === delTurno)} faltan={espero} detalle={detalle}
       rotulo={f.tipo === 'fin' ? 'La partida terminó' : faltan.length ? `${faltan.length === 1 ? 'Última jugada' : 'Última ronda'}: ${nombreDe(vista, delTurno, yo)}` : delTurno === yo ? 'Tu turno' : `Turno de ${nombreDe(vista, delTurno, yo)}`} />
   }

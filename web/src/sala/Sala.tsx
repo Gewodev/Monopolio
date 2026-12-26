@@ -9,13 +9,14 @@ import { Disco } from '../tablero/Placas.tsx'
 import { Qr } from './Qr.tsx'
 import './sala.css'
 
-const FILA: readonly { campo: 'inicial' | 'vuelta' | 'limiteMinutos' | 'segundosPorDecision' | 'segundosSubasta'; nombre: string; ayuda: string; valores: readonly (number | null)[]; ver: (n: number | null) => string }[] = [
+const FILA: readonly { campo: 'inicial' | 'vuelta' | 'segundosPorDecision' | 'segundosSubasta'; nombre: string; ayuda: string; valores: readonly (number | null)[]; ver: (n: number | null) => string }[] = [
   { campo: 'inicial', nombre: 'Dinero para empezar', ayuda: 'Con menos, la partida es más corta y dura.', valores: [1000, 1300, 1600, 2000, 2500], ver: n => soles(Number(n)) },
   { campo: 'vuelta', nombre: 'Paga por vuelta', ayuda: 'Lo que da el banco al pasar por la Plaza de Armas.', valores: [100, 150, 200, 300], ver: n => soles(Number(n)) },
-  { campo: 'limiteMinutos', nombre: 'Duración', ayuda: 'Al cumplirse, se termina la ronda y gana el mayor patrimonio.', valores: [null, 45, 60, 90, 120], ver: n => (n ? `${n} min` : 'Hasta el final') },
   { campo: 'segundosPorDecision', nombre: 'Tiempo por decisión', ayuda: 'Si se acaba, el tablero elige lo más prudente.', valores: [null, 30, 45, 60, 90], ver: n => (n ? `${n} s` : 'Sin apuro') },
   { campo: 'segundosSubasta', nombre: 'Reloj de la subasta', ayuda: 'Vuelve a empezar con cada oferta.', valores: [null, 15, 20, 30, 45], ver: n => (n ? `${n} s` : 'Sin reloj') },
 ]
+
+const DURACIONES = [null, 30, 45, 60, 90, 120] as const
 
 export function Sala({ mesa, alEmpezar }: { mesa: MesaTablero; alEmpezar: () => void }) {
   const { asientos, sala, config } = mesa.info.value
@@ -58,6 +59,9 @@ export function Sala({ mesa, alEmpezar }: { mesa: MesaTablero; alEmpezar: () => 
       {reglas && (
         <section class="reglas" aria-label="Reglas de la partida">
           <div class="regla"><div><b>¿Alguien juega por primera vez?</b><span>La guía cuenta las reglas con ejemplos para tocar.</span></div><BotonGuia config={config} clase="boton accion" /></div>
+          <div class="regla duracion"><div><b>Duración</b><span>Al cumplirse, se termina la ronda y gana el mayor patrimonio.</span></div>
+            <div class="duraciones" role="group" aria-label="Duración">{DURACIONES.map(n => <button key={n} type="button" aria-pressed={config.limiteMinutos === n} onClick={() => mesa.configurar({ limiteMinutos: n })}>{n ? `${n} min` : 'Hasta el final'}</button>)}</div>
+          </div>
           {FILA.map(f => {
             const i = f.valores.indexOf(config[f.campo])
             return (
@@ -71,7 +75,7 @@ export function Sala({ mesa, alEmpezar }: { mesa: MesaTablero; alEmpezar: () => 
               </div>
             )
           })}
-          {([['subastas', 'Subastas', 'Lo que nadie compra se subasta entre todos.'], ['pozoMirador', 'Pozo del Mirador', 'Las multas se juntan y se las lleva quien cae ahí.']] as const).map(([campo, nombre, ayuda]) => (
+          {([['tratosEnTurnoAjeno', 'Cambios mientras juega otro', 'Permite tratos a espaldas de quien juega; el tablero los cuenta al terminar el turno.'], ['subastas', 'Subastas', 'Lo que nadie compra se subasta entre todos.'], ['pozoMirador', 'Pozo del Mirador', 'Las multas se juntan y se las lleva quien cae ahí.']] as const).map(([campo, nombre, ayuda]) => (
             <label class="regla" key={campo}>
               <div><b>{nombre}</b><span>{ayuda}</span></div>
               <input type="checkbox" role="switch" class="llave" checked={config[campo]} onChange={e => mesa.configurar({ [campo]: e.currentTarget.checked })} />
