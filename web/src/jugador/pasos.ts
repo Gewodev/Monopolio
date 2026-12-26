@@ -15,14 +15,16 @@ export const conPantalla = (motivo: string, entran: Paso[]): boolean =>
 
 let secuencia = 0
 
+export const pasoDeCarta = (mazo: NombreMazo, tarjeta: string): Paso => ({ tipo: 'carta', id: ++secuencia, tarjeta, mazo })
+
 /** Lo que merece contarse entre los eventos de una jugada. */
-export function pasosDe(eventos: Evento[], vista: Vista, yo: string): Paso[] {
+export function pasosDe(eventos: Evento[], vista: Vista, yo: string, /** Cartas que ya se mostraron al salir del mazo. */ vistas: readonly string[] = []): Paso[] {
   // Quien acaba de juntar para su deuda ya vio dónde cayó y a quién le paga.
   const saldada = eventos.some(ev => ev.tipo === 'deudaPagada' && ev.deudor === yo)
   const donde = (id: string) => vista.jugadores.find(j => j.id === id)?.casilla ?? -1
   const pasos = eventos.flatMap((ev): Paso[] => {
     const id = ++secuencia
-    if (ev.tipo === 'tarjeta' && ev.jugador === yo) return [{ tipo: 'carta', id, tarjeta: ev.tarjeta, mazo: mazoDe.get(ev.tarjeta) ?? ev.mazo }]
+    if (ev.tipo === 'tarjeta' && ev.jugador === yo) return vistas.includes(ev.tarjeta) ? [] : [{ tipo: 'carta', id, tarjeta: ev.tarjeta, mazo: mazoDe.get(ev.tarjeta) ?? ev.mazo }]
     if (ev.tipo === 'dinero' && DE_LUGAR.has(ev.motivo) && (ev.a === yo || (ev.de === yo && !saldada))) {
       const casilla = donde(ev.de === POZO ? ev.a : ev.de)
       return dePago(ev.a === yo ? 'cobras' : 'pagas', id, ev.a === yo ? ev.de : ev.a, casilla, ev.monto, vista)

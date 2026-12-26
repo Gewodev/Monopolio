@@ -1,5 +1,5 @@
 import type { ReadonlySignal } from '@preact/signals'
-import type { Accion, Config, Estado, Evento, Opcion, Solicitud, Trato, Vista } from '@soles/motor'
+import type { Accion, Config, Estado, Evento, NombreMazo, Opcion, Solicitud, Trato, Vista } from '@soles/motor'
 
 /** Contrato entre el tablero (anfitrión), los celulares y la escena 3D. Cambiarlo afecta a todos. */
 
@@ -67,9 +67,13 @@ export type AlCelular =
     }
   /** El tablero está animando una jugada; el nuevo estado llega cuando termina. */
   | { t: 'animando'; jugador: string; /** Es la escena del final: se acabó, pero todavía no se dice quién ganó. */ fin?: true; /** Antes del turno siguiente, el tablero cuenta un cambio: «¡Alto!». */ alto?: true }
+  /** La carta que sacaste está saliendo del mazo en el tablero; el estado llega cuando se termina de leer. */
+  | { t: 'carta'; mazo: NombreMazo; tarjeta: string }
   | { t: 'respuesta'; id: string; ok: boolean; error?: string }
   | { t: 'fuera'; motivo: string }
   | { t: 'conectado' | 'sinTablero' | 'salaNoExiste' | 'lleno' | 'pulso' }
+
+export type AlSacar = (jugador: string, mazo: NombreMazo, tarjeta: string) => void
 
 /** Lo que el anfitrión necesita de la escena 3D. */
 export interface Animador {
@@ -81,8 +85,9 @@ export interface Animador {
    * Anima lo ocurrido y termina cuando el tablero ya muestra `despues`. Nunca debe rechazar.
    * `alLlegar` se llama una vez, cuando ya se vio el resultado (terminó el último de dados, mover, tarjeta o entraComisaria):
    * los celulares siguen desde ahí sin esperar los billetes ni las cartas que faltan. Sin esa llamada, esperan al final.
+   * `alSacar` avisa que una carta deja el mazo: su dueño la ve en el celular al mismo tiempo.
    */
-  animar(eventos: Evento[], despues: Estado, asientos: Asiento[], alLlegar?: () => void): Promise<void>
+  animar(eventos: Evento[], despues: Estado, asientos: Asiento[], alLlegar?: () => void, alSacar?: AlSacar): Promise<void>
 }
 
 export type EstadoConexion = 'conectando' | 'lista' | 'caida'
@@ -152,6 +157,8 @@ export interface MesaCelular {
   readonly vence: ReadonlySignal<number | null>
   /** El tablero está mostrando la jugada de alguien. */
   readonly animando: ReadonlySignal<string | null>
+  /** Cartas de mazo que ya vi salir en esta jugada, antes de que llegue su estado. */
+  readonly sacadas: ReadonlySignal<readonly { mazo: NombreMazo; tarjeta: string }[]>
   /** La pantalla grande está contando el final y todavía no se sabe quién ganó. */
   readonly acabando: ReadonlySignal<boolean>
   /** La pantalla grande cuenta un cambio («¡Alto!»): el turno siguiente empieza al terminar. */

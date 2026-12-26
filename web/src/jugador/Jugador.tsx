@@ -28,7 +28,7 @@ import { Icono, type NombreIcono } from './iconos.tsx'
 import { Mapa } from './Mapa.tsx'
 import { Llegada } from './Llegada.tsx'
 import { VerPaso } from './Paso.tsx'
-import { conPantalla, pasosDe, queSigue, type Paso } from './pasos.ts'
+import { conPantalla, pasoDeCarta, pasosDe, queSigue, type Paso } from './pasos.ts'
 import { Disco, Reloj, tono, useEchado } from './piezas.tsx'
 import { claveEscena, contar, haciendo, miEstado, nombreDe, opcion, turnosHasta, type Pestana } from './util.ts'
 import { Vuelos, type Vuelo } from './Vuelos.tsx'
@@ -242,9 +242,17 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
     reloj.current = setTimeout(() => setAviso(null), 3000)
   }
 
+  // La carta se abre aquí cuando sale del mazo en el tablero, sin esperar a que termine de contarla.
+  const leyendo = useRef(false)
+  leyendo.current = pasos.some(p => p.tipo === 'carta')
+  const sacadas = mesa.sacadas.value
+  useEffect(() => {
+    const c = sacadas.at(-1)
+    if (c) { sonar('voltear'); setPasos(prev => [...prev, pasoDeCarta(c.mazo, c.tarjeta)].slice(-4)) }
+  }, [sacadas])
   useEffect(() => mesa.alPasar((eventos, v) => {
     const nombre = (id: string) => nombreDe(v, id, yo)
-    const entran = pasosDe(eventos, v, yo)
+    const entran = pasosDe(eventos, v, yo, mesa.sacadas.peek().map(c => c.tarjeta))
     // Terminó el turno: el cartel de dónde caí ya no viene al caso.
     if (eventos.some(e => e.tipo === 'turno')) setPasos(prev => prev.filter(p => p.tipo !== 'llega'))
     if (entran.length) setPasos(prev => [...prev, ...entran].slice(-4))
@@ -266,7 +274,7 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
         // Lo que se paga o cobra por caer en un lugar ya tiene su propia pantalla con billetes.
         if (!conPantalla(ev.motivo, entran)) {
           // Si salió una carta, el dinero se mueve cuando ya se leyó.
-          if (entran.some(p => p.tipo !== 'llega')) enCola.current.push({ id, monto })
+          if (entran.some(p => p.tipo !== 'llega') || leyendo.current) enCola.current.push({ id, monto })
           else volar({ id, monto })
         }
       }
@@ -341,9 +349,9 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
         <div class={`contenido en-${pestana}`} role="region" aria-label={PESTANAS.find(p => p.id === pestana)?.texto}>
           {fuera && <div class="aparte"><Anfitrion pose="saluda" quien="pareja" /><h2>Quedaste fuera</h2><p>Entregaste tu dinero y tus cartas. {f.tipo === 'fin' ? 'La partida ya terminó.' : 'Mira cómo sigue la partida en Tablero y en Jugadores.'}</p></div>}
           {encima.tipo === 'trato' && f.tipo !== 'trato' && (encima.de === yo || encima.para === yo) && <CambioEnEspera trato={encima} yo={yo} vista={vista} asientos={info.asientos} opciones={opciones} enviando={enviando} jugar={jugar} />}
-          {enJuego && pestana === 'cartas' && <RecordarCodigo sala={info.sala} asiento={yo} pin={mesa.pin.value} />}
           {!fuera && pestana === 'cartas' && <Archivador vista={vista} opciones={opciones} yo={yo} asientos={info.asientos} nuevas={nuevas} abrir={abrir} construir={setObra}
             pedir={(a, casilla) => { setBorrador({ ...BORRADOR, con: a, abierto: true, recibo: { dinero: 0, casillas: [casilla], salvoconductos: 0 } }); setPestana('cambiar') }} />}
+          {enJuego && pestana === 'cartas' && <RecordarCodigo sala={info.sala} asiento={yo} pin={mesa.pin.value} />}
           {!fuera && pestana === 'cambiar' && <Cambiar vista={vista} opciones={opciones} yo={yo} asientos={info.asientos} borrador={borrador} setBorrador={setBorrador} />}
           {pestana === 'tablero' && <Mapa vista={vista} yo={yo} asientos={info.asientos} recientes={recientes} abrir={abrir} />}
           {pestana === 'jugadores' && <Gente vista={vista} yo={yo} asientos={info.asientos} esperando={esperando} opciones={opciones} abrir={abrir} cambiarCon={id => { setBorrador({ ...BORRADOR, con: id, abierto: true }); setPestana('cambiar') }} />}

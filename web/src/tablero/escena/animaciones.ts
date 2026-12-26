@@ -1,7 +1,7 @@
 import { cima, economia, faltanPorJugar, faseDelTurno, propiedad, propiedadesDe, tarjetas, tieneGrupo, titulo, type Estado, type Evento, type NombreMazo, type Trato } from '@soles/motor'
 import { Color, Euler, Matrix4, Quaternion, Vector3, type Group, type InstancedMesh, type MeshBasicMaterial, type SpriteMaterial } from 'three'
 import { colorDe, soles } from '../../comun/catalogo.ts'
-import type { Asiento } from '../../comun/contrato.ts'
+import type { AlSacar, Asiento } from '../../comun/contrato.ts'
 import {
   cercano, escalaRemate, exponer, poseCompra, poseRemate, postores, puestoRemate, TARIMA, tomaCasilla, tomaCompra, tomaGeneral, tomar, tomaRemate,
 } from './camara.ts'
@@ -476,7 +476,7 @@ const alCelular = (m: Mundo, g: Group, desde: () => Pose, jugador: string, alto:
 }
 
 /** La carta del mazo sale boca abajo, llega al frente y se voltea para que toda la mesa la lea. */
-async function sacarTarjeta(m: Mundo, mazo: NombreMazo, id: string, jugador: string): Promise<void> {
+async function sacarTarjeta(m: Mundo, mazo: NombreMazo, id: string, jugador: string, alSacar?: AlSacar): Promise<void> {
   const datos = tarjetas.get(id)
   if (!datos) return
   const mesa = m.mazos[mazo].position
@@ -488,6 +488,8 @@ async function sacarTarjeta(m: Mundo, mazo: NombreMazo, id: string, jugador: str
   const deEspaldas = (): Pose => { const p = alFrente(); return { ...p, q: volteada(p.q) } }
   m.sonido.reproducir('carta')
   await mover(m, c.grupo, enMazo, () => ({ p: new Vector3(mesa.x, 1.5, mesa.z), q: tendida(false, 0.15), s: 1.1 }), 420)
+  // El celular tarda lo mismo en traerla y voltearla (`saca-carta` en escenas.css): las dos se abren a la vez
+  alSacar?.(jugador, mazo, id)
   tomar(m, { punto: new Vector3(0, 0.2, -0.6), zoom: 0.8, phi: cercano(0, m.toma.phi), rapidez: 340, luz: 0.5 })
   await mover(m, c.grupo, () => ({ p: new Vector3(mesa.x, 1.5, mesa.z), q: tendida(false, 0.15), s: 1.1 }), deEspaldas, 560, 0.3)
   m.sonido.reproducir('suerte')
@@ -629,7 +631,7 @@ async function cobrarAlquiler(m: Mundo, ev: Pago, casilla: number, e: Estado): P
 // ───────────── Eventos
 
 /** Reproduce la lista de eventos del motor, en fila; al terminar, la escena queda igual que `despues`. */
-export async function animarEventos(m: Mundo, eventos: Evento[], despues: Estado, asientos: Asiento[], alLlegar?: () => void): Promise<void> {
+export async function animarEventos(m: Mundo, eventos: Evento[], despues: Estado, asientos: Asiento[], alLlegar?: () => void, alSacar?: AlSacar): Promise<void> {
   // El celular se entera apenas termina de moverse la ficha; los billetes y las cartas siguen mientras tanto
   const llegada = ultimaLlegada(eventos)
   for (let i = 0; i < eventos.length; i++) {
@@ -659,7 +661,7 @@ export async function animarEventos(m: Mundo, eventos: Evento[], despues: Estado
       const cine = ev.tipo === 'construccion' || ev.tipo === 'entraComisaria' || ev.tipo === 'orden' || ev.tipo === 'fin' || (ev.tipo === 'propiedad' && ev.de === null)
       if (cine) m.alFrente(true)
       m.acercar(ev.tipo === 'dados' || ev.tipo === 'mover' || ev.tipo === 'turno' || ev.tipo === 'deuda')
-      await manejar(m, ev, asientos, despues, eventos.slice(i + 1), alLlegar)
+      await manejar(m, ev, asientos, despues, eventos.slice(i + 1), alLlegar, alSacar)
       // Del podio se pasa a la tabla final: los marcadores ya no vuelven
       if (cine && ev.tipo !== 'fin' && eventos[i + 1]?.tipo !== ev.tipo) m.alFrente(false)
     } catch (err) {
@@ -686,7 +688,7 @@ let sumaVista: { dados: [number, number]; doble: boolean } | null = null
 /** Eventos ya mostrados dentro de otro anterior. */
 const hechos = new WeakSet<Evento>()
 
-async function manejar(m: Mundo, ev: Evento, asientos: Asiento[], despues: Estado, siguen: Evento[], alLlegar?: () => void): Promise<void> {
+async function manejar(m: Mundo, ev: Evento, asientos: Asiento[], despues: Estado, siguen: Evento[], alLlegar?: () => void, alSacar?: AlSacar): Promise<void> {
   const nombre = (id: string) => asientos.find(a => a.id === id)?.nombre ?? ''
   switch (ev.tipo) {
     case 'orden': {
@@ -818,7 +820,7 @@ async function manejar(m: Mundo, ev: Evento, asientos: Asiento[], despues: Estad
       await saltarA(m, ev.jugador, 9, 480, 0.8, 1)
       return
     }
-    case 'tarjeta': return sacarTarjeta(m, ev.mazo, ev.tarjeta, ev.jugador)
+    case 'tarjeta': return sacarTarjeta(m, ev.mazo, ev.tarjeta, ev.jugador, alSacar)
     case 'dinero': {
       if (ev.monto <= 0) return
       if (ev.motivo === 'compra' && siguen[0]?.tipo === 'propiedad') {

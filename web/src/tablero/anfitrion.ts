@@ -6,7 +6,7 @@ import {
 } from '@soles/motor'
 import { z } from 'zod'
 import { ACABADOS, COLORES, FICHAS } from '../comun/catalogo.ts'
-import type { AlCelular, Animador, Asiento, EstadoConexion, Gesto, InfoSala, MesaTablero, Perfil } from '../comun/contrato.ts'
+import type { AlCelular, AlSacar, Animador, Asiento, EstadoConexion, Gesto, InfoSala, MesaTablero, Perfil } from '../comun/contrato.ts'
 import { alCambiarDeRed, crearPulso } from '../comun/pulso.ts'
 import { leerDelCelular, revisarNombre } from './logica/mensajes.ts'
 
@@ -324,11 +324,13 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
   // ───────────── Animaciones: en fila, con tope, sin poder detener el juego
 
   function animarConTope(eventos: Evento[], foto: Estado, asientos: Asiento[], alLlegar?: () => void): Promise<void> {
+    // Solo a quien la saca: a los demás les hablaría como si fuera suya.
+    const alSacar: AlSacar = (jugador, mazo, tarjeta) => { for (const [conn, id] of conectados) if (id === jugador) aCelular(conn, { t: 'carta', mazo, tarjeta }) }
     return new Promise<void>(resolver => {
       let cancelarTope: () => void = () => undefined
       const fin = (): void => { cancelarTope(); resolver() }
       cancelarTope = reloj.tras(tope, fin)
-      ;(async () => animador.animar(eventos, foto, asientos, alLlegar))().catch(() => undefined).then(fin)
+      ;(async () => animador.animar(eventos, foto, asientos, alLlegar, alSacar))().catch(() => undefined).then(fin)
     })
   }
 
