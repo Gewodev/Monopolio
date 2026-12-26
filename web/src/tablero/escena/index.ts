@@ -4,7 +4,7 @@ import {
 } from 'three'
 import { casillas, cima, type Estado, type Evento } from '@soles/motor'
 import { colorDe } from '../../comun/catalogo.ts'
-import type { Animador, Asiento, Gesto } from '../../comun/contrato.ts'
+import type { AlSacar, Animador, Asiento, Gesto } from '../../comun/contrato.ts'
 import { animarEventos } from './animaciones.ts'
 import { ultimaLlegada, type Anuncio, type Trozo } from './anuncios.ts'
 import { crearEntorno } from './entorno.ts'
@@ -509,7 +509,7 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
       ponerEstado(mundo, estado, asientos)
       sucio = true
     },
-    animar(eventos: Evento[], despues: Estado, asientos: Asiento[], alLlegar?: () => void) {
+    animar(eventos: Evento[], despues: Estado, asientos: Asiento[], alLlegar?: () => void, alSacar?: AlSacar) {
       const correr = async () => {
         await listo.catch(() => undefined)
         if (!mundo || destruida) return
@@ -518,7 +518,7 @@ export function crearEscena(contenedor: HTMLElement, op: OpcionesEscena = {}): E
         llego = ultimaLlegada(eventos) < 0
         apurar()
         try {
-          await animarEventos(mundo, eventos, despues, asientos, () => { llego = true; apurar(); alLlegar?.() })
+          await animarEventos(mundo, eventos, despues, asientos, () => { llego = true; apurar(); alLlegar?.() }, alSacar)
         } catch (err) {
           console.error('[escena] animación', err)
           anunciar(null)

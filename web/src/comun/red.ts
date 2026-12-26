@@ -1,5 +1,5 @@
 import { signal, type Signal } from '@preact/signals'
-import { cima, type Accion, type Evento, type Opcion, type Vista } from '@soles/motor'
+import { cima, type Accion, type Evento, type NombreMazo, type Opcion, type Vista } from '@soles/motor'
 import type { AlCelular, DelCelular, EstadoConexion, Gesto, InfoSala, MesaCelular, Perfil } from './contrato.ts'
 import { olvidarMesa, recordarMesa } from './memoria.ts'
 import { alCambiarDeRed, crearPulso } from './pulso.ts'
@@ -101,6 +101,7 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
   const animando = signal<string | null>(null)
   const acabando = signal(false)
   const contando = signal(false)
+  const sacadas = signal<readonly { mazo: NombreMazo; tarjeta: string }[]>([])
   const enviando = signal(false)
 
   function guardarSesion(s: Sesion): void {
@@ -265,12 +266,16 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
         acabando.value = false
         contando.value = false
         for (const cb of oyentes) cb(m.eventos, m.vista)
+        sacadas.value = [] // después: quien escucha necesita saber qué cartas ya mostró
         return
       }
       case 'animando':
         animando.value = m.jugador
         acabando.value = m.fin === true
         contando.value = m.alto === true
+        return
+      case 'carta':
+        sacadas.value = [...sacadas.value, { mazo: m.mazo, tarjeta: m.tarjeta }]
         return
       case 'respuesta':
         if (enJuego?.id === m.id) cerrarJugada(m.ok ? { ok: true } : { ok: false, error: m.error ?? 'El tablero rechazó la jugada.' })
@@ -421,6 +426,7 @@ export function crearMesaCelular(sala: string, op: OpcionesCelular = {}): MesaCe
     animando,
     acabando,
     contando,
+    sacadas,
     enviando,
 
     alPasar(cb) {

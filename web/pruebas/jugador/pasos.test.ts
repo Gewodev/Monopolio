@@ -20,6 +20,11 @@ describe('lo que se cuenta al llegar a un lugar', () => {
     expect(pasosDe(ev, v, 'a')).toMatchObject([{ tipo: 'pagas', otro: 'b', casilla: casa, monto: 500, nivel: 5 }])
     expect(pasosDe(ev, v, 'b')).toMatchObject([{ tipo: 'cobras', otro: 'a', casilla: casa, monto: 500 }])
   })
+  it('la carta que ya salió del mazo no se vuelve a contar', () => {
+    const ev: Evento[] = [{ tipo: 'tarjeta', jugador: 'a', mazo: 'chasqui', tarjeta: 'ch08' }]
+    expect(pasosDe(ev, vista(casa), 'a')).toMatchObject([{ tipo: 'carta', tarjeta: 'ch08' }])
+    expect(pasosDe(ev, vista(casa), 'a', ['ch08'])).toEqual([])
+  })
   it('en un servicio explica la cuenta de los dados', () => {
     const v = vista(luz, e => { de('b', luz)(e); e.dados = [3, 4] })
     expect(pasosDe([mover(luz), pago(28)], v, 'a')).toMatchObject([{ motivo: 'Dados 7 × 4' }])

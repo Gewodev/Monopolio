@@ -275,6 +275,7 @@ export function crearMesaDemo(escenario: string): MesaCelular {
     animando,
     acabando,
     contando: signal(false),
+    sacadas: signal([]),
     enviando,
     alPasar(cb) {
       escuchas.add(cb)
