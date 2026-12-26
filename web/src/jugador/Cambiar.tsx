@@ -12,7 +12,7 @@ import { Escena, foto, Tacos, tono } from './piezas.tsx'
 import { BORRADOR, type Borrador } from './borrador.ts'
 import type { PropsEscena } from './Escenas.tsx'
 import { billetesDe, costoDe, valorCarta } from './cuentas.ts'
-import { cobraHoy, contar, lugar, nombreDe, opcion, serieDe } from './util.ts'
+import { cobraHoy, contar, lugar, nombreDe, opcion, serieDe, unir } from './util.ts'
 
 const saldo = (v: Vista, id: string) => v.jugadores.find(j => j.id === id)?.efectivo ?? 0
 /** Lo que cobra el banco por recibir cartas hipotecadas. */
@@ -58,9 +58,11 @@ export function TratoLlegado({ mesa, vista, opciones, yo, asientos, jugar, alVol
   const queda = saldo(vista, yo) - doy.dinero + recibo.dinero - pago
   const enviando = mesa.enviando.value
   const suyas = opciones.filter(o => 'trato' in o && o.trato === trato.id) // puede haber varios tratos a la vez
+  const otros = tratosPendientes(vista).filter(t => t.para === yo && t.id !== trato.id).map(t => nombreDe(vista, t.de, yo))
   const aceptar = opcion(suyas, 'aceptarTrato'), rechazar = opcion(suyas, 'rechazarTrato'), contra = opcion(suyas, 'contraofertar'), retirar = opcion(suyas, 'retirarTrato')
   return (
     <Escena titulo={mio ? `Esperas a ${nombre}` : `${nombre} te propone`} clase="trato" alVolver={alVolver} mesa={mesa} saldo={soles(saldo(vista, yo))} estilo={tono(a)} pie={<>
+      {otros.length > 0 && <p class="trato-otros">También te propone{otros.length > 1 ? 'n' : ''} un cambio {unir(otros)}</p>}
       {aceptar && <button class="boton accion principal" type="button" disabled={enviando} onClick={() => jugar(aceptar)}>Aceptar el trato</button>}
       {(contra || rechazar) && <div class="par">
         {contra && <button class="boton oscuro" type="button" onClick={() => contraofertar(trato.id)}>Cambiar algo</button>}
@@ -86,8 +88,8 @@ export const armando = (b: Borrador, v: Vista, yo: string): boolean => b.abierto
 interface PropsCambiar { vista: Vista; opciones: Opcion[]; yo: string; asientos: Asiento[]; borrador: Borrador; setBorrador: (b: Borrador) => void }
 
 /** Los tratos en los que participo y que no están ya en pantalla: se pueden ver, contestar o retirar sin esperar a nada. */
-export function CambiosEnEspera({ vista, yo, menos, asientos, opciones, enviando, jugar, ver }: { vista: Vista; yo: string; /** El que ya está a pantalla llena. */ menos: number | null; asientos: Asiento[]; opciones: Opcion[]; enviando: boolean; jugar: PropsEscena['jugar']; ver: (id: number) => void }) {
-  const mios = [...tratosPendientes(vista), ...(vista.tratosEnEspera ?? [])].filter(t => t.id !== menos && (t.de === yo || t.para === yo))
+export function CambiosEnEspera({ vista, yo, menos, contestado = null, asientos, opciones, enviando, jugar, ver }: { vista: Vista; yo: string; /** El que ya está a pantalla llena. */ menos: number | null; /** El que acabo de contestar y el tablero todavía no cerró. */ contestado?: number | null; asientos: Asiento[]; opciones: Opcion[]; enviando: boolean; jugar: PropsEscena['jugar']; ver: (id: number) => void }) {
+  const mios = [...tratosPendientes(vista), ...(vista.tratosEnEspera ?? [])].filter(t => t.id !== menos && t.id !== contestado && (t.de === yo || t.para === yo))
   return <>{mios.map(t => {
     const mio = t.de === yo, otro = mio ? t.para : t.de, nombre = nombreDe(vista, otro, yo)
     const enPausa = vista.tratosEnEspera?.some(x => x.id === t.id)
