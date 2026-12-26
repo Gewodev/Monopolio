@@ -1,13 +1,14 @@
 import { signal, type ReadonlySignal } from '@preact/signals'
 import {
   acabarPartida, accionesPermitidas, accionPorDefecto, aplicar, avisarTiempo, cima, comprobarInvariantes, configInicial, crearPartida,
-  deTurno, esperandoA, faseDelTurno, admiteTratos, faseDe, faseMesa, tratoDeOtros, tratosPendientes, type Trato, type Azar, type Config, type Estado, type Evento, recibir, type Resultado, retirarJugador, type Solicitud,
+  deTurno, esperandoA, faseDelTurno, admiteTratos, faseDe, faseMesa, tratoDeOtros, tratosPendientes, type Trato, type Accion, type Azar, type Config, type Estado, type Evento, recibir, type Resultado, retirarJugador, type Solicitud,
   vistaPublica, type Vista,
 } from '@soles/motor'
 import { z } from 'zod'
+import { perfilAutomatico } from '../comun/automaticos.ts'
 import { ACABADOS, COLORES, FICHAS } from '../comun/catalogo.ts'
 import type { AlCelular, AlSacar, Animador, Asiento, EstadoConexion, Gesto, InfoSala, MesaTablero, Perfil } from '../comun/contrato.ts'
-import { alCambiarDeRed, crearPulso } from '../comun/pulso.ts'
+import { alCambiarDeRed, crearPulso, type Pulso } from '../comun/pulso.ts'
 import { leerDelCelular, revisarNombre } from './logica/mensajes.ts'
 
 /** Transporte mínimo: lo justo para probar sin navegador. */
@@ -28,6 +29,8 @@ export interface OpcionesTablero {
   /** Puerto por el que los celulares ven el tablero; por defecto, el de la página. */
   puerto?: number
   tiempoAnimacion?: number
+  /** El relevo está en este mismo proceso: no hay conexión que pueda morir, así que no se vigila. */
+  sinPulso?: boolean
 }
 
 export interface ResumenGuardada { jugadores: number; etapa: 'sala' | 'jugando' | 'fin' }
@@ -36,6 +39,10 @@ export type MesaTableroRecuperable = MesaTablero & {
   readonly guardada: ReadonlySignal<ResumenGuardada | null>
   retomarGuardada(): void
   descartarGuardada(): void
+  /** Solo en línea: sienta a un jugador que mueve el servidor. Devuelve el motivo si no se puede. */
+  sentarAutomatico(): string | null
+  /** Juega por un asiento automático. `false` si esa jugada no vale. */
+  jugarAutomatico(asiento: string, accion: Accion): boolean
 }
 
 const TOPE_ANIMACION = 60_000
@@ -65,6 +72,8 @@ interface Plaza extends Perfil {
   pin: string
   fallos: number
   bloqueadoHasta: number
+  /** Lo mueve el servidor: nunca tiene un celular. */
+  auto?: true | undefined
 }
 
 const acabado = z.enum(['pintado', 'oro', 'plata'])
@@ -84,7 +93,7 @@ const esquemaGuardado = z.strictObject({
   }),
   plazas: z.array(z.strictObject({
     id: z.string(), nombre: z.string(), ficha: z.string(), color: z.string(), acabado,
-    clave: z.string(), pin: z.string(), fallos: z.int(), bloqueadoHasta: z.number(),
+    clave: z.string(), pin: z.string(), fallos: z.int(), bloqueadoHasta: z.number(), auto: z.literal(true).optional(),
   })),
   partida: z.unknown().nullable(),
   pausada: z.boolean(),
@@ -206,7 +215,7 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
   /** Una sola fila: cada animación espera a la anterior. Nunca rechaza. */
   let fila: Promise<void> = Promise.resolve()
 
-  const pulso = crearPulso({ reloj, enviar: () => socket?.enviar(JSON.stringify({ t: 'pulso' })), alMorir: () => darPorMuerta() })
+  const pulso: Pulso = op.sinPulso ? { abrir: () => undefined, vivo: () => undefined, preguntar: () => undefined, parar: () => undefined } : crearPulso({ reloj, enviar: () => socket?.enviar(JSON.stringify({ t: 'pulso' })), alMorir: () => darPorMuerta() })
 
   const conexion = signal<EstadoConexion>('conectando')
   const info = signal<InfoSala>({ sala: '', partida: null, etapa: 'sala', asientos: [], config: { ...config }, pausada: false })
@@ -229,7 +238,7 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
 
   const estadoActual = (): Estado | null => estadoSig.value
   const vistaDe = (e: Estado): Vista => vistaPublica(e)
-  const conectadoA = (id: string): boolean => [...conectados.values()].includes(id)
+  const conectadoA = (id: string): boolean => [...conectados.values()].includes(id) || plazas.some(p => p.id === id && p.auto)
   const ausentesActuales = (): string[] => {
     const e = estadoActual()
     if (!e) return []
@@ -240,7 +249,7 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
 
   function publicarInfo(): void {
     const asientos: Asiento[] = plazas.map(p => ({
-      id: p.id, nombre: p.nombre, ficha: p.ficha, color: p.color, acabado: p.acabado, conectado: conectadoA(p.id),
+      id: p.id, nombre: p.nombre, ficha: p.ficha, color: p.color, acabado: p.acabado, conectado: conectadoA(p.id), ...(p.auto ? { auto: true as const } : {}),
     }))
     info.value = {
       sala: sala?.codigo ?? '',
@@ -593,18 +602,32 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
     if (conectados.has(conn)) return noEntra(conn, 'Ya tienes asiento en esta mesa.')
     if (pendiente) return noEntra(conn, 'En el tablero hay una partida por continuar. Entra cuando decidan.')
     if (etapa !== 'sala') return noEntra(conn, 'La partida ya empezó. Entra con tu PIN.')
-    if (plazas.length >= MAX_ASIENTOS) return noEntra(conn, 'La mesa ya tiene 8 jugadores.')
-    const rev = revisarPerfil(p, plazas)
+    const personas = plazas.filter(x => !x.auto)
+    if (personas.length >= MAX_ASIENTOS) return noEntra(conn, 'La mesa ya tiene 8 jugadores.')
+    const rev = revisarPerfil(p, personas)
     if (!rev.ok) return noEntra(conn, rev.motivo, rev.campo)
     const plaza: Plaza = {
       id: `a${siguiente++}`, ...rev.perfil, clave: aleatorio(32, BASE62), pin: aleatorio(4, DIGITOS), fallos: 0, bloqueadoHasta: 0,
     }
     plazas = [...plazas, plaza]
+    acomodarAutomaticos()
     vincular(conn, plaza)
     aCelular(conn, { t: 'bienvenido', asiento: plaza.id, clave: plaza.clave, pin: plaza.pin })
     avisarMesa()
     ponerAlDia(conn)
     guardar()
+  }
+
+  /** Las personas eligen primero: el automático deja su lugar si ya no caben, y cambia de ficha, color o nombre si alguien los quiere. */
+  function acomodarAutomaticos(): void {
+    let sobran = plazas.length - MAX_ASIENTOS
+    plazas = [...plazas].reverse().filter(p => !(p.auto && sobran-- > 0)).reverse()
+    for (const p of plazas.filter(x => x.auto)) {
+      const otros = plazas.filter(x => x !== p)
+      if (revisarPerfil(p, otros).ok) continue
+      const nuevo = perfilAutomatico(otros)
+      if (nuevo) Object.assign(p, nuevo)
+    }
   }
 
   function perfil(conn: string, cambios: Partial<Perfil>): void {
@@ -619,13 +642,14 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
       color: cambios.color ?? plaza.color,
       acabado: cambios.acabado ?? plaza.acabado,
     }
-    const rev = revisarPerfil(nuevo, plazas.filter(p => p.id !== plaza.id))
+    const rev = revisarPerfil(nuevo, plazas.filter(p => p.id !== plaza.id && !(p.auto && etapa === 'sala')))
     if (!rev.ok) return noEntra(conn, rev.motivo, rev.campo)
     const otroAspecto = plaza.color !== rev.perfil.color || plaza.acabado !== rev.perfil.acabado
     plaza.nombre = rev.perfil.nombre
     plaza.ficha = rev.perfil.ficha
     plaza.color = rev.perfil.color
     plaza.acabado = rev.perfil.acabado
+    if (etapa === 'sala') acomodarAutomaticos()
     const e = estadoActual()
     if (e) {
       const renombrar = (x: Estado): Estado => ({ ...x, jugadores: x.jugadores.map(j => (j.id === plaza.id ? { ...j, nombre: plaza.nombre } : j)) })
@@ -643,7 +667,7 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
   function retomar(conn: string, asiento: string, pin: string): void {
     if (pendiente) return noEntra(conn, 'En el tablero hay una partida por continuar. Entra cuando decidan.')
     const plaza = plazas.find(p => p.id === asiento)
-    if (!plaza) return noEntra(conn, 'No encontramos ese asiento.', 'pin')
+    if (!plaza || plaza.auto) return noEntra(conn, 'No encontramos ese asiento.', 'pin')
     // Con el código de otro no se le quita el asiento a quien está jugando. Va antes del PIN: así tampoco se puede ir probando.
     if ([...conectados].some(([otra, s]) => s === plaza.id && otra !== conn))
       return noEntra(conn, `${plaza.nombre} está jugando desde otro celular. Si eres tú, cierra el juego ahí, o toca «Liberar» junto a tu nombre en el menú de la pantalla grande.`)
@@ -920,6 +944,24 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
       if (!accion) return
       const r = aplicar(e, id, accion, azar)
       if (r.ok) alCambiar(r.estado, r.eventos)
+    },
+
+    sentarAutomatico() {
+      if (etapa !== 'sala') return 'La partida ya empezó.'
+      const p = plazas.length < MAX_ASIENTOS ? perfilAutomatico(plazas) : null
+      if (!p) return 'La sala ya tiene 8 jugadores.'
+      plazas = [...plazas, { id: `a${siguiente++}`, ...p, clave: aleatorio(32, BASE62), pin: aleatorio(4, DIGITOS), fallos: 0, bloqueadoHasta: 0, auto: true }]
+      avisarMesa()
+      guardar()
+      return null
+    },
+
+    jugarAutomatico(id, accion) {
+      const e = estadoActual()
+      if (!e || etapa !== 'jugando' || pausada || relatos || !plazas.some(p => p.id === id && p.auto)) return false
+      const r = aplicar(e, id, accion, azar)
+      if (r.ok) alCambiar(r.estado, r.eventos)
+      return r.ok
     },
 
     retirar(id) {

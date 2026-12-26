@@ -1,5 +1,4 @@
-import { accionPorDefecto, esperandoA } from '@soles/motor'
-import { decidir } from '../../motor/simulacion/bot.ts'
+import { accionPorDefecto, decidir, esperandoA } from '@soles/motor'
 import { ACABADOS, COLORES, FICHAS } from '../src/comun/catalogo.ts'
 import { crearMesaCelular } from '../src/comun/red.ts'
 

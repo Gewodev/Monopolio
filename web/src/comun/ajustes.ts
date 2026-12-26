@@ -6,10 +6,12 @@ export interface Ajustes {
   vibracion: boolean
   movimiento: boolean
   textoGrande: boolean
+  /** Ver las frases de los demás en las salas en línea. */
+  frases: boolean
 }
 
 const CLAVE = 'perupoly.ajustes'
-const inicial: Ajustes = { sonido: true, vibracion: true, movimiento: false, textoGrande: false }
+const inicial: Ajustes = { sonido: true, vibracion: true, movimiento: false, textoGrande: false, frases: true }
 
 function leer(): Ajustes {
   try {

@@ -11,6 +11,8 @@ import { Disco, tono } from '../jugador/piezas.tsx'
 import { Qr } from '../sala/Qr.tsx'
 import { Reglas } from '../sala/Reglas.tsx'
 import '../sala/sala.css'
+import { Victorias } from './Final.tsx'
+import { Decir, Globos } from './Saludos.tsx'
 import { aPantallaLlena, esCelular } from './pantalla.ts'
 
 /** Marca a quien manda en la sala. */
@@ -39,7 +41,7 @@ export function SalaLinea({ mesa, info, yo }: { mesa: MesaCelular; info: InfoSal
   const elegido = info.asientos.find(a => a.id === tocado)
   const persona = (a: typeof yoMismo & {}, tam: number) => (
     <button type="button" class={`silla${a.conectado ? '' : ' lejos'}${a.id === yo ? ' yo' : ''}`} style={tono(a)} disabled={a.id !== yo && !manda} aria-label={a.id === yo ? `${a.nombre}, tú. Cambiar personaje` : a.nombre} onClick={() => (a.id === yo ? setCambia(true) : setTocado(a.id))}>
-      <span class="silla-cara"><Disco a={a} tam={tam} />{a.id === yo && <i><Icono nombre="editar" tam={16} /></i>}</span><b>{a.id !== yo ? a.nombre : manda ? `${a.nombre} (tú)` : 'Tú'}</b>{!a.conectado && <small>Sin conexión</small>}
+      <span class="silla-cara" data-quien={a.id}><Disco a={a} tam={tam} />{a.id === yo && <i><Icono nombre="editar" tam={16} /></i>}{!!info.victorias?.[a.id] && <Victorias n={info.victorias[a.id]!} />}</span><b>{a.id !== yo ? a.nombre : manda ? `${a.nombre} (tú)` : 'Tú'}</b>{a.auto && <small>Auto</small>}{!a.conectado && <small>Sin conexión</small>}
     </button>
   )
   return (
@@ -54,21 +56,24 @@ export function SalaLinea({ mesa, info, yo }: { mesa: MesaCelular; info: InfoSal
         </div>
         <p class="sala-echa"><Icono nombre="girar" tam={26} /><span>Se juega con el celular <b>echado</b>. Gíralo antes de empezar.</span></p>
       </section>
-      <section class="sala-gente">
+      <section class="sala-gente"><Decir mesa={mesa} />
         <div class="sala-host">{anfitrion ? <><Corona tam={46} />{persona(anfitrion, 92)}<small>Anfitrión</small></> : <p>Eligiendo anfitrión</p>}</div>
         <ul>
           {otros.map(a => <li key={a.id}>{persona(a, 58)}</li>)}
-          {Array.from({ length: Math.max(0, 7 - otros.length) }, (_, i) => <li key={`v${i}`} class="silla libre"><i aria-hidden="true" /><span>Libre</span></li>)}
+          {Array.from({ length: Math.max(0, 7 - otros.length) }, (_, i) => manda && i === 0
+            ? <li key="sumar"><button type="button" class="silla libre sumar" aria-label="Sumar un jugador automático" onClick={() => mesa.mandar({ que: 'sumar' })}><i><Icono nombre="mas" tam={24} /></i><span>Sumar</span></button></li>
+            : <li key={`v${i}`} class="silla libre"><i aria-hidden="true" /><span>Libre</span></li>)}
         </ul>
       </section>
       <footer class="sala-manda">
-        <p role="status">{error ?? (faltan ? 'Hacen falta dos para jugar' : manda ? `Están ${info.asientos.length}. El turno se sortea` : `Empieza ${anfitrion?.nombre ?? 'el anfitrión'}`)}</p>
+        <p role="status">{error ?? (faltan ? (manda ? 'Invita a alguien o suma un jugador automático' : 'Hacen falta dos para jugar') : manda ? `Están ${info.asientos.length}. El turno se sortea` : `Empieza ${anfitrion?.nombre ?? 'el anfitrión'}`)}</p>
         <button type="button" class="boton oscuro" onClick={() => setOpciones(true)}><Icono nombre="ajustes" tam={22} />Opciones</button>
         {manda ? <button type="button" class="boton accion" disabled={faltan > 0} onClick={() => { if (esCelular()) void aPantallaLlena(); mesa.mandar({ que: 'empezar' }) }}>Empezar</button>
           : <button type="button" class="boton oscuro" onClick={() => setCambia(true)}><Icono nombre="editar" tam={22} />Mi personaje</button>}
         <button type="button" class="boton contorno" onClick={() => { mesa.salir(); location.assign('/linea') }}>Salir</button>
       </footer>
 
+      <Globos mesa={mesa} asientos={info.asientos} />
       {opciones && <div class="velo velo-linea" onClick={e => { if (e.target === e.currentTarget) setOpciones(false) }}>
         <div class="hoja-reglas" role="dialog" aria-label="Opciones de la partida">
           <header><h2>{manda ? 'Opciones de la partida' : 'Así jugarán'}</h2>{!manda && <BotonGuia config={info.config} clase="boton oscuro" texto="Guía" />}<button type="button" class="redondo" aria-label="Cerrar" onClick={() => setOpciones(false)}><Icono nombre="cerrar" tam={22} /></button></header>
@@ -77,7 +82,7 @@ export function SalaLinea({ mesa, info, yo }: { mesa: MesaCelular; info: InfoSal
       {qr && <button type="button" class="velo velo-linea" aria-label="Cerrar" onClick={() => setQr(false)}><span class="hoja-qr"><Qr texto={url} titulo={`Código QR de la sala ${info.sala}`} /><b>{codigoLegible(info.sala)}</b></span></button>}
       {elegido && manda && <div class="velo velo-linea" onClick={e => { if (e.target === e.currentTarget) setTocado(null) }}><div class="hoja-silla" role="dialog" aria-label={elegido.nombre} style={tono(elegido)}>
         <Disco a={elegido} tam={84} /><h2>{elegido.nombre}</h2>
-        <button type="button" class="boton dinero" disabled={!elegido.conectado} onClick={() => { mesa.mandar({ que: 'ceder', asiento: elegido.id }); setTocado(null) }}>Hacer anfitrión</button>
+        {elegido.auto ? <p>Juega solo, con las mismas reglas que todos. Si llega alguien y la sala está llena, le deja su lugar.</p> : <button type="button" class="boton dinero" disabled={!elegido.conectado} onClick={() => { mesa.mandar({ que: 'ceder', asiento: elegido.id }); setTocado(null) }}>Hacer anfitrión</button>}
         <button type="button" class="boton contorno peligro" onClick={() => { mesa.mandar({ que: 'sacar', asiento: elegido.id }); setTocado(null) }}>Sacar de la sala</button>
         <button type="button" class="boton oscuro" onClick={() => setTocado(null)}>Volver</button></div></div>}
     </main>

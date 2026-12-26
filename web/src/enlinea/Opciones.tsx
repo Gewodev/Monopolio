@@ -14,7 +14,7 @@ type Pregunta = { texto: string; boton: string; hacer: () => void }
 export function Opciones({ mesa, info, yo, vista, alCerrar }: { mesa: MesaCelular; info: InfoSala; yo: string; vista: Vista; alCerrar: () => void }) {
   const a = ajustes.value, manda = info.anfitrion === yo, activo = vista.jugadores.find(j => j.id === yo)?.activo
   const [pregunta, setPregunta] = useState<Pregunta | null>(null)
-  const otros = info.asientos.filter(x => x.id !== yo && vista.jugadores.some(j => j.id === x.id && j.activo))
+  const otros = info.asientos.filter(x => x.id !== yo && !x.auto && vista.jugadores.some(j => j.id === x.id && j.activo))
   const anfitrion = info.asientos.find(x => x.id === info.anfitrion)
   if (pregunta) return (
     <div class="confirmar" role="alertdialog" aria-label="Confirmar"><p>{pregunta.texto}</p>
@@ -26,6 +26,7 @@ export function Opciones({ mesa, info, yo, vista, alCerrar }: { mesa: MesaCelula
       <div class="interruptores">
         <Interruptor etiqueta="Sonido" activo={a.sonido} onCambio={v => cambiarAjustes({ sonido: v })} />
         {puedeVibrar && <Interruptor etiqueta="Vibración" activo={a.vibracion} onCambio={v => cambiarAjustes({ vibracion: v })} />}
+        <Interruptor etiqueta="Frases de los demás" activo={a.frases} onCambio={v => cambiarAjustes({ frases: v })} />
         <Interruptor etiqueta="Menos movimiento" activo={a.movimiento} onCambio={v => cambiarAjustes({ movimiento: v })} />
         {puedeLlenar && <Interruptor etiqueta="Pantalla completa" activo={enPantallaLlena.value} onCambio={v => void aPantallaLlena(v)} />}
       </div>

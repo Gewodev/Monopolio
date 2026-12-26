@@ -21,7 +21,7 @@ const PASOS = {
   ],
   linea: [
     ['Crea la sala', 'Quien la crea es el anfitrión: elige las reglas y decide cuándo empezar.'],
-    ['Invita a tus amigos', 'Manda el enlace por WhatsApp o dicta los seis números. Pueden estar en cualquier lugar.'],
+    ['Invita a tus amigos', 'Manda el enlace por WhatsApp o dicta los seis números. Pueden estar en cualquier lugar. ¿Faltan jugadores? Suma automáticos.'],
     ['Echa tu celular', 'El tablero completo está en tu pantalla: se ve mejor en horizontal.'],
     ['Si se corta, vuelves', 'Tu lugar queda guardado. Si el anfitrión se va, otra persona toma su puesto y la partida sigue.'],
   ],

@@ -185,3 +185,9 @@ Para jugar cada quien en su casa. No hay pantalla grande: el tablero está dentr
 - **Ausentes.** Si le toca a alguien sin conexión, a los 45 s el juego decide por esa persona con prudencia; si sigue sin volver, a los 8 s. El asiento se conserva y se vuelve con el mismo enlace.
 - **Guardado.** La sala duerme al minuto de quedar vacía y se guarda 24 horas desde la última jugada; también sobrevive a un reinicio del servidor.
 - **Ritmo.** El resultado llega entero y cada celular lo cuenta en orden (dados, ficha, dinero, carta). Con jugadas en espera se apura; con el celular guardado se salta a lo último. Hasta que termina de contarse no se puede tocar lo siguiente.
+- **Automáticos.** El anfitrión completa la sala con jugadores que mueve el servidor, o practica solo. Las personas van primero: si llega alguien con la sala llena, uno le deja su lugar, y cede la ficha o el color que otro quiera. Nunca son anfitriones. Un trato entre dos se les acepta si les conviene; no insisten con un terreno negado hasta cuatro rondas después.
+- **Frases.** Ocho frases fijas con la pareja huanca, junto a la ficha de quien habla. No hay texto libre; cada quien puede dejar de verlas.
+- **Reloj.** En línea cada decisión tiene 90 s de entrada (en casa, sin apuro): sin nadie en la mesa para avisarle, un distraído detendría a todos. El de otro se ve cuando le quedan 30 s.
+- **Marcador.** La sala recuerda cuántas partidas ganó cada quien mientras dure.
+- **Botón atrás.** Durante la partida no saca del juego: cierra lo abierto o muestra las opciones.
+- **Sin pulso interno.** La mesa del servidor va con `sinPulso`: con el latido de las redes, una sala en silencio se daba por desconectada y perdía mensajes.

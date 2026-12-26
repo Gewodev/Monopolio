@@ -23,6 +23,7 @@ import { claveEscena, contar, miEstado, nombreDe } from '../jugador/util.ts'
 import { Centro } from './Centro.tsx'
 import type { Cola } from './cola.ts'
 import { Final } from './Final.tsx'
+import { Decir, Globos } from './Saludos.tsx'
 import { Opciones } from './Opciones.tsx'
 import { TableroChico, TableroVivo, type Talla } from './TableroVivo.tsx'
 
@@ -72,6 +73,7 @@ export function Partida({ mesa, cola, info, yo }: { mesa: MesaCelular; cola: Col
   const [delta, setDelta] = useState<{ id: number; monto: number } | null>(null)
   const [nuevas, setNuevas] = useState<number[]>([])
   const [tiro, setTiro] = useState(0)
+  const [historia, setHistoria] = useState<Hecho[]>([])
   const [hueco, talla] = useTalla()
   const reloj = useRef<ReturnType<typeof setTimeout>>(undefined)
   const avisar = (a: Aviso) => { setAviso(a); clearTimeout(reloj.current); reloj.current = setTimeout(() => setAviso(null), 3200) }
@@ -89,12 +91,33 @@ export function Partida({ mesa, cola, info, yo }: { mesa: MesaCelular; cola: Col
     const cierre = ev.tipo === 'tratoCerrado' && ev.como === 'aceptado' ? null : cierreDe(ev, v, yo)
     if (cierre) setCierres(c => [...c, cierre].slice(-2))
     const a = avisoDe(ev, yo, id => nombreDe(v, id, yo), v)
+    if (a && ev.tipo !== 'turno') setHistoria(h => [{ id: a.id, texto: a.texto, tono: a.tono, quien: 'jugador' in ev ? ev.jugador : ev.tipo === 'propiedad' ? ev.a : ev.tipo === 'dinero' ? yo : ev.tipo === 'subastaCierra' ? ev.ganador : ev.tipo === 'tratoPropuesto' || ev.tipo === 'tratoCerrado' ? ev.trato.de : null }, ...h].slice(0, 30))
     if (!a || ev.tipo === 'turno' || ev.tipo === 'dados' || (ev.tipo === 'tratoCerrado' && ev.como === 'aceptado')) return
     setNoticia(a.texto)
     // El centro del tablero ya cuenta los dados, la carta, el dinero y la compra
     if (!cierre && !a.deFondo && ev.tipo !== 'dinero' && ev.tipo !== 'tarjeta' && ev.tipo !== 'propiedad') avisar(a)
   }), [cola, yo])
   useEffect(() => mesa.alNegar(motivo => { sonar('error'); avisar({ id: Date.now(), texto: motivo, tono: 'mal' }) }), [mesa])
+
+  // El gesto o botón de volver no saca de la partida por accidente: cierra lo abierto o muestra las opciones
+  useEffect(() => {
+    history.pushState({ partida: true }, '')
+    const atras = () => {
+      history.pushState({ partida: true }, '')
+      setCarta(null); setObra(null); setBilletera(false); setVer(null)
+      setCajon(c => (c ? null : 'ajustes'))
+    }
+    addEventListener('popstate', atras)
+    return () => removeEventListener('popstate', atras)
+  }, [])
+  // Con la partida en otra pestaña o la app detrás, el título avisa
+  useEffect(() => {
+    const titulo = document.title
+    const poner = () => { document.title = document.hidden && mesa.esperando.value.includes(yo) ? '¡Te toca! PERUPOLY' : titulo }
+    const dejar = mesa.esperando.subscribe(poner)
+    document.addEventListener('visibilitychange', poner)
+    return () => { dejar(); document.removeEventListener('visibilitychange', poner); document.title = titulo }
+  }, [mesa, yo])
 
   const jugar = (a: Accion, gesto?: Gesto): Promise<boolean> => mesa.jugar(a, gesto).then(r => {
     if (!r.ok && a.tipo === 'pujar' && r.error?.startsWith('La puja mínima')) avisar({ id: Date.now(), texto: 'Ofrecieron antes que tú. Elige otro monto.', tono: 'neutro' })
@@ -139,9 +162,10 @@ export function Partida({ mesa, cola, info, yo }: { mesa: MesaCelular; cola: Col
   return (
     <main class={`juego linea${quien === yo ? ' mi-turno-linea' : ''}`} style={tono(asiento)}>
       <div class="linea-mesa" inert={ancha || !!carta || !!obra || billetera}>
-        <section class={`yo-linea${quien === yo ? ' juega' : ''}`} aria-label="Tú">
-          <Disco a={asiento} tam={52} /><p><b>{jugador?.nombre}</b><small>{ocupada ? (quien === yo ? 'Es tu turno' : 'Espera tu turno') : miEstado(vista, yo, esperando)}</small></p>
+        <section class={`yo-linea${quien === yo ? ' juega' : ''}`} aria-label="Tú" data-quien={yo}>
+          <Disco a={asiento} tam={52} /><p><b>{jugador?.nombre}</b><small>{ocupada ? (quien === yo ? 'Es tu turno' : 'Esperas tu turno') : miEstado(vista, yo, esperando)}</small></p>
           <span class="yo-tiene" aria-label={`${cuenta.terrenos} terrenos, ${cuenta.casas} casas y ${cuenta.hoteles} hoteles`}><span><Icono nombre="cartas" tam={16} />{cuenta.terrenos}</span><span><Casa alto={13} />{cuenta.casas}</span><span><Hotel alto={13} />{cuenta.hoteles}</span></span>
+          <Decir mesa={mesa} />
         </section>
         <Otros vista={vista} vivo={vivo.efectivo} turno={quien} yo={yo} asientos={asientos} anfitrion={info.anfitrion ?? null} alTocar={() => setCajon('jugadores')} />
         <div class="hueco" ref={hueco}>
@@ -166,6 +190,7 @@ export function Partida({ mesa, cola, info, yo }: { mesa: MesaCelular; cola: Col
         {cajon === 'cambios' && (jugador?.activo ? <><CambiosEnEspera menos={null} yo={yo} vista={vista} asientos={asientos} opciones={opciones} enviando={enviando} jugar={jugar} ver={id => { setCajon(null); setViendo(id) }} />
           <Cambiar vista={vista} opciones={opciones} yo={yo} asientos={asientos} borrador={borrador} setBorrador={setBorrador} /></> : <Fuera />)}
         {cajon === 'jugadores' && <Gente vista={vista} yo={yo} asientos={asientos} esperando={esperando} opciones={opciones} abrir={abrir} cambiarCon={id => setBorrador({ ...BORRADOR, con: id, abierto: true })} />}
+        {cajon === 'jugadores' && historia.length > 0 && <Historia hechos={historia} asientos={asientos} />}
         {cajon === 'ajustes' && <Opciones mesa={mesa} info={info} yo={yo} vista={vista} alCerrar={() => setCajon(null)} />}
       </CajonLateral>}
 
@@ -178,12 +203,20 @@ export function Partida({ mesa, cola, info, yo }: { mesa: MesaCelular; cola: Col
       {billetera && <Billetera efectivo={vivo.efectivo[yo] ?? 0} alCerrar={() => setBilletera(false)} />}
       {carta && <CartaAbierta {...carta} vista={vista} opciones={opciones} yo={yo} asientos={asientos} ocupado={enviando} jugar={jugar} cambiar={id => setCarta({ ...carta, id })} alCerrar={() => setCarta(null)} />}
       {cierres[0] && !momento && <VerCierre key={cierres[0].id} cierre={cierres[0]} asientos={asientos} alTerminar={() => setCierres(c => c.slice(1))} />}
+      <Globos mesa={mesa} asientos={asientos} />
       <p class={`aviso${aviso && !cierres[0] ? ` ${aviso.tono}` : ' nada'}`} role="status" aria-live="polite">{aviso?.texto}</p>
       {!ocupada && f.tipo === 'fin' && <Final fase={f} mesa={mesa} info={info} vista={vista} yo={yo} />}
       {info.pausada && <div class="pausa" role="alert"><Anfitrion pose="piensa" quien="ella" /><h2>Partida en pausa</h2>{info.anfitrion === yo ? <button type="button" class="boton accion" onClick={() => mesa.mandar({ que: 'pausar', si: false })}>Seguir jugando</button> : <p>Sigue cuando la reanude {asientos.find(a => a.id === info.anfitrion)?.nombre ?? 'el anfitrión'}.</p>}</div>}
     </main>
   )
 }
+
+interface Hecho { id: number; texto: string; tono: Aviso['tono']; quien: string | null }
+/** Lo último que pasó, por si no estabas mirando. */
+const Historia = ({ hechos, asientos }: { hechos: Hecho[]; asientos: Asiento[] }) => (
+  <section class="historia"><h3>Lo último que pasó</h3>
+    <ol>{hechos.map(h => <li key={h.id} class={h.tono}><Disco a={asientos.find(a => a.id === h.quien)} tam={26} /><span>{h.texto}</span></li>)}</ol></section>
+)
 
 const Fuera = () => <div class="aparte"><Anfitrion pose="saluda" quien="pareja" /><h2>Quedaste fuera</h2><p>Entregaste tu dinero y tus cartas. Mira cómo sigue la partida.</p></div>
 
@@ -194,7 +227,7 @@ function Otros({ vista, vivo, turno, yo, asientos, anfitrion, alTocar }: { vista
   return (
     <ul class={`otros-linea${orden.length > 4 ? ' muchos' : ''}`}>{orden.map(j => {
       const a = asientos.find(x => x.id === j.id), c = contar(vista, j.id)
-      return <li key={j.id}><button type="button" class={`${turno === j.id ? 'juega' : ''}${j.activo ? '' : ' quebro'}${a && !a.conectado ? ' sin-red' : ''}`} style={tono(a)} onClick={alTocar}>
+      return <li key={j.id} data-quien={j.id}><button type="button" class={`${turno === j.id ? 'juega' : ''}${j.activo ? '' : ' quebro'}${a && !a.conectado ? ' sin-red' : ''}`} style={tono(a)} onClick={alTocar}>
         <Disco a={a} tam={32} /><span><b>{j.nombre}{anfitrion === j.id && <span class="solo-lectores">, anfitrión</span>}</b><small>{!j.activo ? 'Quebró' : a && !a.conectado ? 'Sin conexión' : <><strong>{soles(vivo[j.id] ?? j.efectivo)}</strong><em><Icono nombre="cartas" tam={12} />{c.terrenos}</em></>}</small></span>
       </button></li>
     })}</ul>
