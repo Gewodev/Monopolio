@@ -134,3 +134,7 @@
   .modo { min-height: 0; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; padding: 12px 14px 18px; } .modo .icono { width: 30px; height: 30px; } .modo b { font-size: 1.1rem; } .modo small { font-size: .82rem; margin-top: 2px; }
   .portada-modo { gap: 10px; } .portada-modo h2 { font-size: 1.5rem; } .volver-modo { width: 48px; height: 48px; } .inicio { grid-template-columns: minmax(0, 1.5fr) minmax(0, .8fr); }
 }
+/* Celular chico echado: todo a la vista, sin desplazar */
+@media (orientation: landscape) and (max-width: 760px) and (max-height: 520px) {
+  .inicio { grid-template-columns: minmax(0, 1.9fr) minmax(0, .8fr); } .portada { gap: 9px; } .portada .logo { --logo: 2.6rem; } .inicio .lema { max-width: none; font-size: .95rem; } .modos { gap: 10px; } .modo { gap: 10px; padding: 9px 12px 15px; } .duraciones { gap: 6px; } .duraciones button { padding-inline: 11px; }
+}

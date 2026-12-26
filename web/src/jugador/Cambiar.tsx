@@ -70,13 +70,13 @@ export function TratoLlegado({ mesa, vista, opciones, yo, asientos, jugar, alVol
       </div>}
       {retirar && <button class="boton contorno" type="button" disabled={enviando} onClick={() => jugar(retirar)}>Retirar mi oferta</button>}
     </>}
-      alLado={<div class="mesa-cambio">
+      alLado={<p class="trato-final"><span>Tu dinero</span><s>{soles(saldo(vista, yo))}</s><Icono nombre="flecha" tam={18} /><b>{soles(queda)}</b>{pago > 0 && <small>Incluye {soles(pago)} al banco por recibir cartas hipotecadas.</small>}</p>}>
+      <div class="mesa-cambio">
         <Lado rotulo="Das" quien={mia} lote={doy} vista={vista} vacia="Nada" />
         {flechas(mia, a)}
         <Lado rotulo="Recibes" quien={a} lote={recibo} vista={vista} vacia="Nada" clase="recibe" />
-      </div>}>
+      </div>
       <div class="detalles"><Detalle lote={doy} vista={vista} /><Detalle lote={recibo} vista={vista} /></div>
-      <p class="trato-final"><span>Tu dinero</span><s>{soles(saldo(vista, yo))}</s><Icono nombre="flecha" tam={18} /><b>{soles(queda)}</b>{pago > 0 && <small>Incluye {soles(pago)} al banco por recibir cartas hipotecadas.</small>}</p>
     </Escena>
   )
 }

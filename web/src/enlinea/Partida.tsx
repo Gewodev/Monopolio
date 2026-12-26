@@ -17,7 +17,7 @@ import { cierreDe, VerCierre, type Cierre } from '../jugador/Cierres.tsx'
 import { Billetera } from '../jugador/Dinero.tsx'
 import { Construir, EscenaDe, textoEscena } from '../jugador/Escenas.tsx'
 import { Gente } from '../jugador/Gente.tsx'
-import { Disco, tono } from '../jugador/piezas.tsx'
+import { Disco, Tacos, tono } from '../jugador/piezas.tsx'
 import { sonidosDe } from '../jugador/sonidos.ts'
 import { claveEscena, contar, miEstado, nombreDe } from '../jugador/util.ts'
 import { Centro } from './Centro.tsx'
@@ -95,7 +95,8 @@ export function Partida({ mesa, cola, info, yo }: { mesa: MesaCelular; cola: Col
     if (!a || ev.tipo === 'turno' || ev.tipo === 'dados' || (ev.tipo === 'tratoCerrado' && ev.como === 'aceptado')) return
     setNoticia(a.texto)
     // El centro del tablero ya cuenta los dados, la carta, el dinero y la compra
-    if (!cierre && !a.deFondo && ev.tipo !== 'dinero' && ev.tipo !== 'tarjeta' && ev.tipo !== 'propiedad') avisar(a)
+    const paraMi = ev.tipo === 'tratoPropuesto' && ev.trato.para === yo && v.jugadores[v.turno]?.id === yo // en mi turno no se abre solo: que al menos se note
+    if (!cierre && (!a.deFondo || paraMi) && ev.tipo !== 'dinero' && ev.tipo !== 'tarjeta' && ev.tipo !== 'propiedad') avisar(a)
   }), [cola, yo])
   useEffect(() => mesa.alNegar(motivo => { sonar('error'); avisar({ id: Date.now(), texto: motivo, tono: 'mal' }) }), [mesa])
 
@@ -187,7 +188,7 @@ export function Partida({ mesa, cola, info, yo }: { mesa: MesaCelular; cola: Col
 
       {cajon && <CajonLateral titulo={LENGUETAS.find(l => l.id === cajon)!.texto} clase={`de-${cajon}`} alCerrar={() => setCajon(null)}>
         {cajon === 'propiedades' && (jugador?.activo ? <Archivador vista={vista} opciones={opciones} yo={yo} asientos={asientos} nuevas={nuevas} abrir={abrir} construir={setObra} pedir={pedir} /> : <Fuera />)}
-        {cajon === 'cambios' && (jugador?.activo ? <><CambiosEnEspera menos={null} yo={yo} vista={vista} asientos={asientos} opciones={opciones} enviando={enviando} jugar={jugar} ver={id => { setCajon(null); setViendo(id) }} />
+        {cajon === 'cambios' && (jugador?.activo ? <><CambiosEnEspera menos={null} contestado={contestado} yo={yo} vista={vista} asientos={asientos} opciones={opciones} enviando={enviando} jugar={jugar} ver={id => { setCajon(null); setViendo(id) }} />
           <Cambiar vista={vista} opciones={opciones} yo={yo} asientos={asientos} borrador={borrador} setBorrador={setBorrador} /></> : <Fuera />)}
         {cajon === 'jugadores' && <Gente vista={vista} yo={yo} asientos={asientos} esperando={esperando} opciones={opciones} abrir={abrir} cambiarCon={id => setBorrador({ ...BORRADOR, con: id, abierto: true })} />}
         {cajon === 'jugadores' && historia.length > 0 && <Historia hechos={historia} asientos={asientos} />}
@@ -225,10 +226,11 @@ function Otros({ vista, vivo, turno, yo, asientos, anfitrion, alTocar }: { vista
   const i = vista.jugadores.findIndex(j => j.id === yo), n = vista.jugadores.length
   const orden = Array.from({ length: n - 1 }, (_, k) => vista.jugadores[(i + 1 + k) % n]!)
   return (
-    <ul class={`otros-linea${orden.length > 4 ? ' muchos' : ''}`}>{orden.map(j => {
+    <ul class={`otros-linea${orden.length > 4 ? ' muchos' : orden.length < 4 ? ' pocos' : ''}`}>{orden.map(j => {
       const a = asientos.find(x => x.id === j.id), c = contar(vista, j.id)
       return <li key={j.id} data-quien={j.id}><button type="button" class={`${turno === j.id ? 'juega' : ''}${j.activo ? '' : ' quebro'}${a && !a.conectado ? ' sin-red' : ''}`} style={tono(a)} onClick={alTocar}>
         <Disco a={a} tam={32} /><span><b>{j.nombre}{anfitrion === j.id && <span class="solo-lectores">, anfitrión</span>}</b><small>{!j.activo ? 'Quebró' : a && !a.conectado ? 'Sin conexión' : <><strong>{soles(vivo[j.id] ?? j.efectivo)}</strong><em><Icono nombre="cartas" tam={12} />{c.terrenos}</em></>}</small></span>
+        {orden.length < 4 && j.activo && <Tacos vista={vista} de={j.id} />}
       </button></li>
     })}</ul>
   )

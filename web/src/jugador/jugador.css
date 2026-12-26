@@ -141,3 +141,5 @@
 /* En un celular chico no caben la pareja y los dos botones: manda lo que se puede hacer. */
 @media (max-height: 800px) and (orientation: portrait) { .sala-anfitrion { display: none !important; } }
 @media (max-height: 640px) and (orientation: portrait) { .codigo-sala:has(.espera-botones) > .huanca-caja { display: none; } }
+.vitrina > header { gap: 10px; } .vitrina > header span { white-space: nowrap; }
+@media (orientation: landscape) and (max-width: 760px) { .vitrina > header .logo { --logo: 1.25rem; } }
