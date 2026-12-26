@@ -20,7 +20,7 @@ import { armando, ArmarTrato, CambioEnEspera, Cambiar } from './Cambiar.tsx'
 import { CartaAbierta } from './CartaAbierta.tsx'
 import { cierreDe, VerCierre, type Cierre } from './Cierres.tsx'
 import { Billetera } from './Dinero.tsx'
-import { Entrada, CodigoSala } from './Entrada.tsx'
+import { Entrada, CodigoSala, Personaje } from './Entrada.tsx'
 import { Construir, EscenaDe, textoEscena } from './Escenas.tsx'
 import { vigilarFotos } from './fotos.ts'
 import { Gente } from './Gente.tsx'
@@ -115,7 +115,7 @@ export default function Jugador() {
   return (
     <div class="app">
       {conexion !== 'lista' && <Reconectando mesa={mesa} sala={info.sala} />}
-      {!yo ? <Entrada mesa={mesa} info={info} /> : !vista ? <SalaEspera info={info} pin={mesa.pin.value} yoId={yo} /> : <Juego mesa={mesa} vista={vista} yo={yo} info={info} />}
+      {!yo ? <Entrada mesa={mesa} info={info} /> : !vista ? <SalaEspera mesa={mesa} info={info} pin={mesa.pin.value} yoId={yo} /> : <Juego mesa={mesa} vista={vista} yo={yo} info={info} />}
     </div>
   )
 }
@@ -150,7 +150,7 @@ function Invitar({ sala }: { sala: string }) {
   return <button class="boton contorno" type="button" onClick={() => void invitar()}>{copiado ? 'Copiado' : 'Invitar'}</button>
 }
 
-function SalaEspera({ info, pin, yoId }: { info: InfoSala; pin: string | null; yoId: string }) {
+function SalaEspera({ mesa, info, pin, yoId }: { mesa: MesaCelular; info: InfoSala; pin: string | null; yoId: string }) {
   const yo = info.asientos.find(a => a.id === yoId)
   const otros = info.asientos.filter(a => a.id !== yoId)
   // Los dados se bajan mientras se espera, para que en el primer turno ya estén en la mano.
@@ -158,6 +158,8 @@ function SalaEspera({ info, pin, yoId }: { info: InfoSala; pin: string | null; y
     const t = setTimeout(() => { void import('./Dados3D.tsx').then(m => m.prepararDados()).catch(() => {}) }, 700)
     return () => clearTimeout(t)
   }, [])
+  const [cambia, setCambia] = useState(false)
+  if (cambia && yo) return <Personaje mesa={mesa} info={info} yo={yo} alCerrar={() => setCambia(false)} />
   return (
     <main class="pantalla sala-espera" style={tono(yo)}>
       <section class="mi-lugar">
@@ -165,6 +167,7 @@ function SalaEspera({ info, pin, yoId }: { info: InfoSala; pin: string | null; y
         <Disco a={yo} tam={132} />
         <h1>{yo?.nombre}</h1>
         <p>Ya tienes asiento en la mesa {info.sala}</p>
+        <button class="boton cambia-personaje" type="button" onClick={() => setCambia(true)}><Icono nombre="editar" tam={20} />Cambiar personaje</button>
       </section>
       <section class="sillas">
         <h2>{otros.length ? `En la mesa contigo` : 'Eres la primera persona en llegar'}</h2>

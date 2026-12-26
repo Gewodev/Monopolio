@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
-import type { Acabado, InfoSala, MesaCelular } from '../comun/contrato.ts'
+import type { Acabado, Asiento, InfoSala, MesaCelular } from '../comun/contrato.ts'
 import { ACABADOS, COLORES, FICHAS, colorDe, fichaDe } from '../comun/catalogo.ts'
 import { Anfitrion } from '../comun/Anfitrion.tsx'
 import { Logo } from '../comun/Logo.tsx'
@@ -56,9 +56,16 @@ export function CodigoSala({ error }: { error?: string }) {
   )
 }
 
-/** Entrada en una sola pantalla: mi ficha en grande, su color, su acabado y mi nombre. */
+/** Quien llega: elige y se sienta. Con la partida en marcha ya no se reparten asientos: solo se vuelve al propio. */
 export function Entrada({ mesa, info }: { mesa: MesaCelular; info: InfoSala }) {
-  const [antes] = useState(perfilRecordado)
+  if (info.etapa !== 'sala' || (pedido && info.asientos.length > 0)) return <Retomar mesa={mesa} info={info} alVolver={() => location.assign('/jugar?otra')} />
+  return <Personaje mesa={mesa} info={info} />
+}
+
+/** Mi personaje en una sola pantalla: la ficha en grande, su color, su acabado y mi nombre. Con `yo` cambia el que ya tengo, mientras no empiece la partida. */
+export function Personaje({ mesa, info: { asientos, sala, config }, yo, alCerrar }: { mesa: MesaCelular; info: InfoSala; yo?: Asiento | undefined; alCerrar?: () => void }) {
+  const info = { asientos: asientos.filter(a => a.id !== yo?.id), sala, config }
+  const [antes] = useState(() => yo ?? perfilRecordado())
   /** Lo que usó la última vez, si nadie lo tomó; si no, lo primero que quede. */
   const libre = <T extends { id: string }>(lista: readonly T[], campo: 'ficha' | 'color') => {
     const quedan = lista.filter(x => !info.asientos.some(a => a[campo] === x.id))
@@ -77,15 +84,13 @@ export function Entrada({ mesa, info }: { mesa: MesaCelular; info: InfoSala }) {
   useEffect(() => { if (tomada && !ocupado) setFicha(libre(FICHAS, 'ficha')) }, [tomada?.id, ocupado])
   useEffect(() => { if (tomado && !ocupado) setColor(libre(COLORES, 'color')) }, [tomado?.id, ocupado])
 
-  // Con la partida en marcha ya no se reparten asientos: solo se vuelve al propio.
-  if (info.etapa !== 'sala' || (pedido && info.asientos.length > 0)) return <Retomar mesa={mesa} info={info} alVolver={() => location.assign('/jugar?otra')} />
-
   async function entrar(): Promise<void> {
     setError(null)
     setOcupado(true)
-    const r = await mesa.entrar({ nombre: nombre.trim(), ficha, color, acabado })
+    const nuevo = { nombre: nombre.trim(), ficha, color, acabado }
+    const r = await (yo ? mesa.perfil(nuevo) : mesa.entrar(nuevo))
     setOcupado(false)
-    if (r.ok) recordarPerfil({ nombre: nombre.trim(), ficha, color, acabado })
+    if (r.ok) { recordarPerfil(nuevo); alCerrar?.() }
     else setError(r.motivo)
   }
   const falta = !nombre.trim() ? 'Escribe tu nombre' : tomada ? `${tomada.nombre} ya tiene esa ficha` : tomado ? `${tomado.nombre} ya usa ese color` : null
@@ -125,8 +130,8 @@ export function Entrada({ mesa, info }: { mesa: MesaCelular; info: InfoSala }) {
       </label>
       {(error ?? mesa.motivoFuera.value) && <p class="error" role="alert">{error ?? mesa.motivoFuera.value}</p>}
       <footer>
-        <button class="boton accion principal" type="submit" disabled={!!falta || ocupado}>{ocupado ? 'Entrando' : falta ?? 'Sentarme a jugar'}</button>
-        <BotonGuia config={info.config} clase="boton oscuro bajo" />
+        <button class="boton accion principal" type="submit" disabled={!!falta || ocupado}>{yo ? (ocupado ? 'Guardando' : falta ?? 'Listo, así voy') : ocupado ? 'Entrando' : falta ?? 'Sentarme a jugar'}</button>
+        {alCerrar ? <button class="boton oscuro bajo" type="button" onClick={alCerrar}>Volver sin cambiar</button> : <BotonGuia config={info.config} clase="boton oscuro bajo" />}
       </footer>
     </form>
   )
