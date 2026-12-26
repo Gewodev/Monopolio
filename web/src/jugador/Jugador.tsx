@@ -225,6 +225,7 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
     return () => clearTimeout(t)
   }, [])
   const reloj = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const armandoAhora = useRef(false)
 
   const ancho = useAncho(), echado = useEchado()
   // En una tablet el tablero ya está a la vista, al lado.
@@ -264,7 +265,8 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
     const cartas = eventos.flatMap(e => (e.tipo === 'propiedad' && e.a === yo ? [e.casilla] : []))
     if (cartas.length) {
       setNuevas(cartas)
-      setPestana('cartas')
+      // Otro cambio se cerró mientras armo uno: la carta se archiva, pero no me saca de lo que hago.
+      if (!armandoAhora.current) setPestana('cartas')
       setTimeout(() => setNuevas([]), ARCHIVAR + 100)
     }
     for (const [sonido, como] of sonidosDe(eventos, v, yo)) sonar(sonido, como)
@@ -325,6 +327,7 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
   const alFrente = escenaAbierta && f.tipo !== 'trato' ? clave : null // al contestar un trato se vuelve a lo que se armaba
   useEffect(() => { if (alFrente) setBorrador(b => (b.abierto && b.contra === null ? { ...b, abierto: false } : b)) }, [alFrente])
   const tratando = pestana === 'cambiar' && !escenaAbierta && armando(borrador, vista, yo)
+  armandoAhora.current = tratando
   const abierto = !tratando && !(escenaAbierta && f.tipo !== 'tirar') ? tratos.find(t => t.id === viendo && t.id !== contestado && (t.de === yo || t.para === yo)) : undefined
   const contraofertar = (id: number) => {
     const t = tratos.find(x => x.id === id)
@@ -361,7 +364,7 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
         <Cabecera asiento={asiento} nombre={jugador?.nombre ?? ''} estado={estado} toca={enJuego && miTurno} efectivo={visto} cuenta={cuenta} delta={paso ? null : delta} onAjustes={() => setCapa('ajustes')} onBilletera={() => setCapa('billetera')} />
         <div class={`contenido en-${pestana}`} role="region" aria-label={PESTANAS.find(p => p.id === pestana)?.texto}>
           {fuera && <div class="aparte"><Anfitrion pose="saluda" quien="pareja" /><h2>Quedaste fuera</h2><p>Entregaste tu dinero y tus cartas. {f.tipo === 'fin' ? 'La partida ya terminó.' : 'Mira cómo sigue la partida en Tablero y en Jugadores.'}</p></div>}
-          {enJuego && <CambiosEnEspera menos={escenaAbierta && f.tipo === 'trato' ? f.id : null} yo={yo} vista={vista} asientos={info.asientos} opciones={opciones} enviando={enviando} jugar={jugar} ver={setViendo} />}
+          {enJuego && <CambiosEnEspera menos={escenaAbierta && f.tipo === 'trato' ? f.id : null} contestado={contestado} yo={yo} vista={vista} asientos={info.asientos} opciones={opciones} enviando={enviando} jugar={jugar} ver={setViendo} />}
           {pestana !== 'cambiar' && <InvitaACambiar vista={vista} yo={yo} opciones={opciones} asientos={info.asientos} alIr={() => setPestana('cambiar')} />}
           {!fuera && pestana === 'cartas' && <Archivador vista={vista} opciones={opciones} yo={yo} asientos={info.asientos} nuevas={nuevas} abrir={abrir} construir={setObra}
             pedir={(a, casilla) => { setBorrador({ ...BORRADOR, con: a, abierto: true, recibo: { dinero: 0, casillas: [casilla], salvoconductos: 0 } }); setPestana('cambiar') }} />}

@@ -19,7 +19,6 @@ const MOTIVO: Partial<Record<Motivo, string>> = {
   hipoteca: 'por una hipoteca',
   levantarHipoteca: 'por levantar una hipoteca',
   interesHipoteca: 'de interés de hipoteca',
-  trato: 'de un trato',
   bancarrota: 'por la bancarrota',
 }
 
@@ -30,7 +29,8 @@ export function avisoDe(ev: Evento, yo: string, nombre: (id: string) => string, 
   const id = ++secuencia
   switch (ev.tipo) {
     case 'dinero': {
-      if (ev.de !== yo && ev.a !== yo) return null
+      // «¡Trato hecho!» ya lo cuenta, con el dinero volando: decirlo otra vez en rojo parecería un cobro.
+      if ((ev.de !== yo && ev.a !== yo) || ev.motivo === 'trato') return null
       const cobra = ev.a === yo
       const texto = cobra
         ? `${quien(ev.de)} te pagó ${soles(ev.monto)} ${motivo(ev.motivo)}`.replace(/\s+/g, ' ')
@@ -44,7 +44,7 @@ export function avisoDe(ev: Evento, yo: string, nombre: (id: string) => string, 
     case 'propiedad': {
       if (!ev.a) return null
       const nombreCasilla = casillas[ev.casilla]?.nombre ?? ''
-      return { id, texto: ev.a === yo ? `Compraste ${nombreCasilla}` : `${nombre(ev.a)} compró ${nombreCasilla}`, tono: ev.a === yo ? 'bien' : 'neutro', ...(ev.a === yo ? {} : { deFondo: true }) }
+      return { id, texto: ev.a === yo ? `${ev.de ? 'Recibiste' : 'Compraste'} ${nombreCasilla}` : `${nombre(ev.a)} ${ev.de ? 'recibió' : 'compró'} ${nombreCasilla}`, tono: ev.a === yo ? 'bien' : 'neutro', ...(ev.a === yo ? {} : { deFondo: true }) }
     }
     case 'construccion': {
       const dueno = vista?.titulos[ev.casilla]?.dueno
@@ -67,7 +67,7 @@ export function avisoDe(ev: Evento, yo: string, nombre: (id: string) => string, 
     case 'tratosPermitidos':
       return ev.jugador === yo ? { id, texto: 'Todos pueden proponer cambios en este turno', tono: 'bien' } : { id, texto: `${quien(ev.jugador)} permite intercambios: ¡propón el tuyo!`, tono: 'bien' }
     case 'tratoPropuesto':
-      return ev.trato.para === yo ? { id, texto: `${quien(ev.trato.de)} te propone un trato`, tono: 'neutro' } : null
+      return ev.trato.para === yo ? { id, texto: `${quien(ev.trato.de)} te propone un cambio`, tono: 'neutro', deFondo: true } : null
     case 'tratoCerrado':
       if (ev.trato.de !== yo && ev.trato.para !== yo && ev.como !== 'aceptado') return null
       if (ev.como === 'anulado') return { id, texto: `Se anuló tu cambio con ${quien(ev.trato.de === yo ? ev.trato.para : ev.trato.de)}: ya no se puede cumplir`, tono: 'neutro' }
