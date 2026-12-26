@@ -137,6 +137,10 @@ export interface Estado {
   /** Pila: manda la última. La primera es la del turno. */
   fases: Fase[]
   siguienteTrato: number
+  /** Quien tiene el turno dejó que todos propongan cambios hasta que termine. Solo hace falta si `config.tratosEnTurnoAjeno` está apagado. */
+  tratosPermitidos?: true
+  /** Tratos que esperan a que pase una subasta o una deuda: vuelven solos a la mesa. */
+  tratosEnEspera?: Trato[]
   tiempoAgotado: boolean
   /** Quiénes salieron, en orden. */
   eliminados: string[]
@@ -159,6 +163,7 @@ export type Evento =
   | { tipo: 'puja'; jugador: string; monto: number }
   | { tipo: 'seRetira'; jugador: string }
   | { tipo: 'subastaCierra'; objeto: ObjetoSubasta; ganador: string | null; monto: number }
+  | { tipo: 'tratosPermitidos'; jugador: string }
   | { tipo: 'tratoPropuesto'; trato: Trato }
   | { tipo: 'tratoCerrado'; trato: Trato; como: 'aceptado' | 'rechazado' | 'retirado' | 'anulado' }
   | { tipo: 'deuda'; deudor: string; partes: Parte[]; motivo: Motivo }

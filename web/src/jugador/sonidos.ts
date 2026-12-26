@@ -18,6 +18,7 @@ function suyo(ev: Evento, vista: Vista, yo: string): Sonido | null {
     case 'subastaAbre': return ev.enPie.includes(yo) ? 'subasta' : null
     case 'puja': return ev.jugador === yo ? null : 'puja'
     case 'subastaCierra': return ev.ganador === yo ? 'adjudicada' : null
+    case 'tratosPermitidos': return ev.jugador === yo ? null : 'propuesta'
     case 'tratoPropuesto': return ev.trato.para === yo ? 'propuesta' : null
     case 'tratoCerrado': return ev.trato.de !== yo && ev.trato.para !== yo ? null : ev.como === 'aceptado' ? 'trato' : ev.como === 'anulado' ? null : 'sintrato'
     case 'deuda': return ev.deudor === yo ? 'deuda' : null

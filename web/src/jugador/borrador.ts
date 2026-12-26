@@ -1,4 +1,4 @@
-import { cima, titulo, type Lote, type Vista } from '@soles/motor'
+import { titulo, tratosPendientes, type Lote, type Vista } from '@soles/motor'
 
 export const VACIO: Lote = { dinero: 0, casillas: [], salvoconductos: 0 }
 /** Lo que se está armando. Vive arriba para no perderse al mirar otra pestaña. */
@@ -10,8 +10,7 @@ export const BORRADOR: Borrador = { con: null, doy: VACIO, recibo: VACIO, contra
  * que ya cambiaron de dueño salen de la mesa.
  */
 export function borradorVigente(b: Borrador, v: Vista, yo: string): Borrador {
-  const f = cima(v)
-  if (b.contra !== null && !(f.tipo === 'trato' && f.id === b.contra && f.para === yo)) return BORRADOR
+  if (b.contra !== null && !tratosPendientes(v).some(t => t.id === b.contra && t.para === yo)) return BORRADOR
   if (b.con === null) return b
   if (!v.jugadores.some(j => j.id === b.con && j.activo)) return BORRADOR
   const queda = (l: Lote, de: string): Lote => {

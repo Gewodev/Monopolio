@@ -1,7 +1,7 @@
 import { signal, type ReadonlySignal } from '@preact/signals'
 import {
   acabarPartida, accionesPermitidas, accionPorDefecto, aplicar, avisarTiempo, cima, comprobarInvariantes, configInicial, crearPartida,
-  deTurno, esperandoA, faseDelTurno, tratoAparte, tratoDeOtros, type Trato, type Azar, type Config, type Estado, type Evento, recibir, type Resultado, retirarJugador, type Solicitud,
+  deTurno, esperandoA, faseDelTurno, admiteTratos, faseDe, faseMesa, tratoDeOtros, tratosPendientes, type Trato, type Azar, type Config, type Estado, type Evento, recibir, type Resultado, retirarJugador, type Solicitud,
   vistaPublica, type Vista,
 } from '@soles/motor'
 import { z } from 'zod'
@@ -46,8 +46,8 @@ const MIN_ASIENTOS = 2
 const TICK = 250
 /** Con reloj de remate, cada puja deja al menos este tiempo para responder. */
 const MINIMO_TRAS_PUJA = 10_000
-/** Lo que espera un trato entre otros dos antes de darse por rechazado: mientras tanto nadie más puede negociar. */
-const TOPE_TRATO_APARTE = 90_000
+/** Lo que espera un trato a quien ya puede contestarlo, antes de darse por rechazado. */
+const TOPE_TRATO_APARTE = 60_000
 /** Si el tablero se recargó hace menos de esto y sus celulares siguen ahí, la partida continúa sin preguntar. */
 const RECIEN = 15 * 60_000
 /** Lo más que espera el turno siguiente por cada cambio que se cuenta. */
@@ -181,8 +181,8 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
   let etapa: 'sala' | 'jugando' | 'fin' = 'sala'
   let decisionMs: number | null = null
   let partidaMs: number | null = null
-  /** Cuánto lleva esperando respuesta el trato que corre aparte del turno. */
-  let tratoEspera = { id: 0, ms: 0 }
+  /** Cuánto lleva esperando respuesta cada trato que corre aparte del turno. */
+  let tratoEspera = new Map<number, number>()
   let ultimoTick = reloj.ahora()
   let animacionesEnCurso = 0
   /** Lo último que los celulares ya pueden saber. Va detrás de `estadoSig` mientras el tablero anima. */
@@ -234,7 +234,7 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
     const e = estadoActual()
     if (!e) return []
     // Un trato aparte no detiene la mesa: solo cuenta si falta quien tiene el turno
-    return (tratoAparte(e) ? [deTurno(e).id] : esperandoA(vistaDe(e))).filter(id => !conectadoA(id))
+    return (admiteTratos(faseMesa(e)) ? [deTurno(e).id] : esperandoA(vistaDe(e))).filter(id => !conectadoA(id))
   }
   const seguro = (fn: () => void): void => { try { fn() } catch { /* un fallo del animador no detiene el juego */ } }
 
@@ -434,13 +434,13 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
     // Un trato entre dos que no tienen el turno se cierra sin quitarle la pantalla a quien juega
     let escena = eventos
     const cierre = eventos.find(ev => ev.tipo === 'tratoCerrado')
-    if (antes && nuevo.config.tratosEnTurnoAjeno !== false && tratoDeOtros(antes) && cierre?.tipo === 'tratoCerrado' && cierre.como === 'aceptado') {
+    if (antes && nuevo.config.tratosEnTurnoAjeno !== false && cierre?.tipo === 'tratoCerrado' && cierre.como === 'aceptado' && tratoDeOtros(antes, cierre.trato)) {
       callados.push(cierre.trato)
       escena = eventos.filter(ev => ev.tipo !== 'tratoCerrado' && ev.tipo !== 'propiedad' && ev.tipo !== 'dinero')
     }
     const cuenta = eventos.some(ev => ev.tipo === 'turno') ? callados.splice(0) : []
     // Negociar no le regala ni le quita tiempo a quien tiene el turno
-    const soloTrato = (eventos[0]?.tipo === 'tratoPropuesto' || eventos[0]?.tipo === 'tratoCerrado') && antes !== null
+    const soloTrato = (eventos[0]?.tipo === 'tratosPermitidos' || eventos[0]?.tipo === 'tratoPropuesto' || eventos[0]?.tipo === 'tratoCerrado') && antes !== null
       && JSON.stringify(faseDelTurno(antes)) === JSON.stringify(faseDelTurno(nuevo))
     if (!soloTrato) decisionMs = tiempoPara(nuevo, antes)
     relojAnunciado = decisionMs !== null
@@ -510,14 +510,16 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
     else alCambiar(nuevo, eventos)
   }
 
+  /** Quien está en su jugada, o contestando otro, todavía no puede verlo: su tiempo empieza cuando le toca. */
   function venceTratoAparte(dt: number): void {
     const e = estadoActual()
-    const f = e && cima(vistaDe(e))
-    if (!e || f?.tipo !== 'trato' || !tratoAparte(e)) return
-    tratoEspera = { id: f.id, ms: (tratoEspera.id === f.id ? tratoEspera.ms : 0) + dt }
-    if (tratoEspera.ms < TOPE_TRATO_APARTE) return
-    const r = aplicar(e, f.para, { tipo: 'rechazarTrato', trato: f.id }, azar)
-    if (r.ok) alCambiar(r.estado, r.eventos)
+    if (!e || !admiteTratos(faseMesa(e))) return
+    const turno = deTurno(e).id
+    const corren = tratosPendientes(e).filter(t => { const f = faseDe(e, t.para); return t.para !== turno && f.tipo === 'trato' && f.id === t.id })
+    tratoEspera = new Map(corren.map(t => [t.id, (tratoEspera.get(t.id) ?? 0) + dt]))
+    const vencido = corren.find(t => tratoEspera.get(t.id)! >= TOPE_TRATO_APARTE)
+    const r = vencido && aplicar(e, vencido.para, { tipo: 'rechazarTrato', trato: vencido.id }, azar)
+    if (r?.ok) alCambiar(r.estado, r.eventos)
   }
 
   function venceTiempo(): void {
