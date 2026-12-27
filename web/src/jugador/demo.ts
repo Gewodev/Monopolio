@@ -21,6 +21,10 @@ const PERSONAS = [
   { id: 'tito', nombre: 'Tito', ficha: 'cajon' },
 ]
 
+// `&n=8` llena la mesa, solo para el sorteo
+const OTROS = [['luis', 'Luis', 'sombrero', 'cantuta'], ['marisol', 'Marisol', 'mototaxi', 'turquesa'], ['beto', 'Beto', 'totora', 'naranja'], ['yola', 'Yola', 'gallito', 'morado']] as const
+for (const [id, nombre, ficha, color] of OTROS.slice(0, Math.max(0, +(new URLSearchParams(globalThis.location?.search ?? '').get('n') ?? 4) - 4))) { PERSONAS.push({ id, nombre, ficha }); COLOR_DE[id] = color }
+
 const idCasillas = propiedades.filter(p => p.tipo === 'predio').map(p => p.id)
 const primeraDe = (grupo: string): number => prediosDe(grupo as Parameters<typeof prediosDe>[0])[0]?.id ?? idCasillas[0]!
 

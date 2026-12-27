@@ -219,13 +219,14 @@ function Vuelve({ quedan }: { quedan: number }) {
 }
 
 /** Al empezar se tiran los dados para saber quién va primero. */
-function Orden({ m, asientos, vista, yo }: PropsCentro & { m: Extract<Momento, { tipo: 'orden' }> }) {
-  const primera = m.ev.rondas[0] ?? []
+function Orden({ m, vista, yo }: PropsCentro & { m: Extract<Momento, { tipo: 'orden' }> }) {
+  const i = m.ev.orden.indexOf(yo)
+  // El orden completo ya está en la fila de arriba
   return (
     <Placa clase="orden-linea" clave={m.id}>
       <Anfitrion pose="pututu" quien="pareja" />
-      <div><h2 aria-live="polite">{m.ev.orden[0] === yo ? 'Empiezas tú' : `Empieza ${nombreDe(vista, m.ev.orden[0]!, yo)}`}</h2>
-        <ol>{m.ev.orden.map((id, i) => { const r = primera.find(x => x.jugador === id); return <li key={id} style={{ ...tono(de(asientos, id)), '--i': i }}><Disco a={de(asientos, id)} tam={30} /><b>{nombreDe(vista, id, yo)}</b><span>{r ? r.dados[0] + r.dados[1] : ''}</span></li> })}</ol></div>
+      <div><h2 aria-live="polite">{i === 0 ? '¡Empiezas tú!' : `Empieza ${nombreDe(vista, m.ev.orden[0]!, yo)}`}</h2>
+        <p>{i > 0 && <>Tú vas <b>{i + 1}.º</b>. </>}Recibes <b>{soles(vista.config.inicial)}</b> para empezar.</p></div>
     </Placa>
   )
 }

@@ -155,7 +155,9 @@ export function colaSorteo(f: FaseSorteo): PuestoSorteo[] {
     const vale = (id: string): number | null => suma(g === lanzando ? f.ronda.find(t => t.jugador === id)?.dados : f.ultima[id])
     return [...g].sort((a, b) => (vale(b) ?? 0) - (vale(a) ?? 0)).map(id => {
       const falta = g === lanzando && vale(id) === null
-      return { id, suma: suma(f.ultima[id]), dados: f.ultima[id] ?? null, empatado: g.length > 1 && f.ultima[id] !== undefined && (falta || g !== lanzando) }
+      // Fuera del desempate en curso se ve la primera tirada: así los números bajan de izquierda a derecha
+      const primera = g === lanzando ? undefined : f.rondas[0]?.find(t => t.jugador === id)?.dados
+      return { id, suma: suma(primera ?? f.ultima[id]), dados: f.ultima[id] ?? null, empatado: g.length > 1 && f.ultima[id] !== undefined && (falta || g !== lanzando) }
     })
   })
 }

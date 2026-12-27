@@ -1,7 +1,7 @@
 import { memo } from 'preact/compat'
 import type { ComponentChildren } from 'preact'
 import { useEffect, useRef } from 'preact/hooks'
-import { casillas, cima, colaSorteo, esPropiedad, titulo, type Casilla, type Vista } from '@soles/motor'
+import { casillas, cima, colaSorteo, esPropiedad, titulo, type Casilla, type Evento, type Vista } from '@soles/motor'
 import type { Asiento } from '../comun/contrato.ts'
 import { colorDe, soles } from '../comun/catalogo.ts'
 import { Icono, type NombreIcono } from '../comun/Icono.tsx'
@@ -104,27 +104,32 @@ function acomodar(n: number): { sitios: [number, number][]; escala: number } {
   return { sitios: Array.from({ length: n }, (_, i) => [((i % cols) - (cols - 1) / 2) * (cols === 3 ? 0.31 : 0.4), (Math.floor(i / cols) - (filas - 1) / 2) * 0.34]), escala: cols === 3 ? 0.58 : 0.68 }
 }
 
+type Listo = Extract<Evento, { tipo: 'orden' }> | null
+
 /** Todos los jugadores, sobre el mapa y en el orden en que juegan. En el sorteo la fila se reordena con lo que saca cada quien. */
-function Puestos({ vista, vivo, yo, de }: { vista: Vista; vivo: Vivo; yo: string; de: Map<string, Asiento> }) {
-  const f = cima(vista), cola = f.tipo === 'sorteo' ? colaSorteo(f) : null
+function Puestos({ vista, vivo, yo, de, listo }: { vista: Vista; vivo: Vivo; yo: string; de: Map<string, Asiento>; listo: Listo }) {
+  const f = cima(vista)
+  // Al anunciar el orden, la vista aún no trae la última tirada: manda lo que dice el anuncio
+  const cola = listo ? listo.orden.map(id => { const d = listo.rondas[0]?.find(t => t.jugador === id)?.dados; return { id, suma: d ? d[0] + d[1] : null, empatado: false } }) : f.tipo === 'sorteo' ? colaSorteo(f) : null
+  const juega = listo ? listo.orden[0] : vivo.turno
   const orden = cola ? cola.map(p => p.id) : vista.jugadores.map(j => j.id)
-  // Más de cinco no caben con su nombre en una fila
-  const cols = orden.length > 5 ? Math.ceil(orden.length / 2) : orden.length
+  // Más de cinco no caben con su nombre en una fila; en el sorteo basta con la ficha y lo que sacó
+  const cols = orden.length > 5 && !cola ? Math.ceil(orden.length / 2) : orden.length
   // Siempre en el orden de los asientos: así cada quien camina a su puesto en vez de saltar
   return (
-    <ol class={`puestos${orden.length > 5 ? ' dos-filas' : orden.length > 3 ? ' muchos' : ''}`} style={{ '--n': cols }} aria-label={cola ? 'Orden del sorteo' : 'Jugadores'}>{[...de.values()].filter(a => orden.includes(a.id)).map(a => {
+    <ol class={`puestos${orden.length > 5 ? (cola ? ' muchos sin-nombre' : ' dos-filas') : orden.length > 3 ? ' muchos' : ''}`} style={{ '--n': cols }} aria-label={cola ? 'Orden del sorteo' : 'Jugadores'}>{[...de.values()].filter(a => orden.includes(a.id)).map(a => {
       const j = vista.jugadores.find(x => x.id === a.id)!, c = colorDe(a.color), tiro = cola?.find(p => p.id === a.id)
-      return <li key={a.id} class={`${vivo.turno === a.id ? 'juega' : ''}${j.activo ? '' : ' quebro'}${a.conectado ? '' : ' sin-red'}`} style={{ '--c': c.hex, '--t': c.tinta, '--i': orden.indexOf(a.id) % cols, '--y': Math.floor(orden.indexOf(a.id) / cols) }}>
+      return <li key={a.id} class={`${juega === a.id ? 'juega' : ''}${a.id === yo ? ' mio' : ''}${tiro?.empatado ? ' empata' : ''}${j.activo ? '' : ' quebro'}${a.conectado ? '' : ' sin-red'}`} style={{ '--c': c.hex, '--t': c.tinta, '--i': orden.indexOf(a.id) % cols, '--y': Math.floor(orden.indexOf(a.id) / cols) }}>
         <Retrato ficha={a.ficha} acabado={a.acabado} color={a.color} nombre={a.nombre} /><span><b>{a.id === yo ? 'Tú' : a.nombre}</b>
-          <small key={tiro ? `s${tiro.suma}` : 'd'}>{tiro ? (tiro.empatado ? 'Empate' : tiro.suma === null ? 'Falta' : <><i>Sacó </i>{tiro.suma}</>) : !j.activo ? 'Quebró' : !a.conectado ? 'Sin red' : soles(vivo.efectivo[a.id] ?? j.efectivo)}</small></span>
+          <small key={tiro ? `s${tiro.suma}` : 'd'}>{tiro ? (orden.length > 5 ? tiro.suma ?? '?' : tiro.empatado ? 'Empate' : tiro.suma === null ? 'Falta' : <><i>Sacó </i>{tiro.suma}</>) : !j.activo ? 'Quebró' : !a.conectado ? 'Sin red' : soles(vivo.efectivo[a.id] ?? j.efectivo)}</small></span>
       </li>
     })}</ol>
   )
 }
 
 /** El tablero desde lo alto: las 36 casillas se tocan, las fichas están de pie con su nombre y el centro es el escenario de lo que pasa. */
-export function TableroVivo({ vista, vivo, yo, asientos, talla, luz, alTocar, children }: {
-  vista: Vista; vivo: Vivo; yo: string; asientos: Asiento[]; talla: Talla; /** Casilla de la que se está hablando. */ luz: number | null; alTocar: (id: number) => void; children: ComponentChildren
+export function TableroVivo({ vista, vivo, yo, asientos, talla, luz, listo, alTocar, children }: {
+  vista: Vista; vivo: Vivo; yo: string; asientos: Asiento[]; talla: Talla; /** Casilla de la que se está hablando. */ luz: number | null; /** El orden recién sorteado, mientras se anuncia. */ listo: Listo; alTocar: (id: number) => void; children: ComponentChildren
 }) {
   const m = marco(talla), de = new Map(asientos.map(a => [a.id, a]))
   const activos = vista.jugadores.filter(j => j.activo && de.has(j.id))
@@ -143,7 +148,7 @@ export function TableroVivo({ vista, vivo, yo, asientos, talla, luz, alTocar, ch
           })}
           <div class="tv-mapa" />
         </div>
-        <div class="tv-centro" style={{ left: arriba.x, top: arriba.y, width: w - 2 * arriba.x, height: abajo.y - arriba.y }}><Puestos vista={vista} vivo={vivo} yo={yo} de={de} />{children}</div>
+        <div class="tv-centro" style={{ left: arriba.x, top: arriba.y, width: w - 2 * arriba.x, height: abajo.y - arriba.y }}><Puestos vista={vista} vivo={vivo} yo={yo} de={de} listo={listo} />{children}</div>
         {activos.map(j => {
           const casilla = vivo.casilla[j.id] ?? j.casilla, juntos = activos.filter(x => (vivo.casilla[x.id] ?? x.casilla) === casilla)
           const { sitios, escala } = acomodar(juntos.length), [dx, dy] = sitios[juntos.indexOf(j)]!, { x, y } = centroDe(casilla, talla)

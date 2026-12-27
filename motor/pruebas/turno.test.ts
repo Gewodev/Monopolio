@@ -35,6 +35,13 @@ describe('crear la partida', () => {
     expect(fin.at(-1)).toEqual({ tipo: 'turno', jugador: 'b' })
     expect(e.fases).toEqual([{ tipo: 'tirar' }])
   })
+  test('resuelto un desempate, la cola vuelve a mostrar la primera tirada', () => {
+    let e = crearPartida({ partida: 'X', jugadores: gente(4) }, semilla(1)).estado
+    const tira = (id: string, ...d: number[]) => { e = hacer(e, id, { tipo: 'tirar' }, dados(...d)).e }
+    tira('a', 5, 4); tira('b', 5, 4); tira('c', 1, 2); tira('d', 1, 2)
+    tira('a', 1, 1); tira('b', 6, 6)
+    expect(colaSorteo(cima(e) as FaseSorteo).map(p => p.id + p.suma + (p.empatado ? '=' : '')).join(' ')).toBe('b9 a9 c3= d3=')
+  })
   test('quien se va durante el sorteo no lo detiene', () => {
     let e = crearPartida({ partida: 'X', jugadores: gente(3) }, semilla(1)).estado
     e = hacer(e, 'a', { tipo: 'tirar' }, dados(1, 2)).e

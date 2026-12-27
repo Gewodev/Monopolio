@@ -165,7 +165,7 @@ export function Partida({ mesa, cola, info, yo }: { mesa: MesaCelular; cola: Col
           <Decir mesa={mesa} />
         </section>
         <div class="hueco" ref={hueco}>
-          {talla && <TableroVivo vista={vista} vivo={vivo} yo={yo} asientos={asientos} talla={talla} luz={hablando ?? null} alTocar={tocarCasilla}>
+          {talla && <TableroVivo vista={vista} vivo={vivo} yo={yo} asientos={asientos} talla={talla} luz={hablando ?? null} listo={momento?.tipo === 'orden' ? momento.ev : null} alTocar={tocarCasilla}>
             <Centro mesa={mesa} vista={vista} vivo={vivo} momento={momento} ocupada={ocupada} opciones={opciones} esperando={esperando} yo={yo} asientos={asientos} tiro={tiro} ver={ver} noticia={noticia} jugar={jugar}
               cerrarVer={() => setVer(null)} seguir={() => cola.seguir()} abrir={abrir} pedir={pedir} construir={setObra} volver={vuelve && { texto: vuelve.texto, alTocar: () => { setBorrador(BORRADOR); setCerrada(null) } }} />
           </TableroVivo>}
