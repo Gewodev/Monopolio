@@ -172,7 +172,7 @@ export function Partida({ mesa, cola, info, yo }: { mesa: MesaCelular; cola: Col
         <div class="hueco" ref={hueco}>
           {talla && <TableroVivo vista={vista} vivo={vivo} yo={yo} asientos={asientos} talla={talla} luz={hablando ?? null} alTocar={tocarCasilla}>
             <Centro mesa={mesa} vista={vista} vivo={vivo} momento={momento} ocupada={ocupada} opciones={opciones} esperando={esperando} yo={yo} asientos={asientos} tiro={tiro} ver={ver} noticia={noticia} jugar={jugar}
-              cerrarVer={() => setVer(null)} seguir={() => cola.seguir()} abrir={abrir} pedir={pedir} construir={setObra} irACambiar={() => setCajon('cambios')} volver={vuelve && { texto: vuelve.texto, alTocar: () => { setBorrador(BORRADOR); setCerrada(null) } }} />
+              cerrarVer={() => setVer(null)} seguir={() => cola.seguir()} abrir={abrir} pedir={pedir} construir={setObra} volver={vuelve && { texto: vuelve.texto, alTocar: () => { setBorrador(BORRADOR); setCerrada(null) } }} />
           </TableroVivo>}
         </div>
         <button type="button" class="plata-linea" aria-label={`Tu dinero: ${soles(vivo.efectivo[yo] ?? 0)}. Abrir la billetera`} onClick={() => setBilletera(true)}>
@@ -181,7 +181,7 @@ export function Partida({ mesa, cola, info, yo }: { mesa: MesaCelular; cola: Col
         </button>
         <nav class="lenguetas" aria-label="Lo tuyo y los demás">{LENGUETAS.map(l => (
           <button key={l.id} type="button" class={`de-${l.id}`} aria-expanded={cajon === l.id} onClick={() => setCajon(cajon === l.id ? null : l.id)}>
-            <Icono nombre={l.icono} tam={24} /><span>{l.texto}</span>{l.id === 'cambios' && mios > 0 && <i>{mios}</i>}{l.id === 'cambios' && !mios && vista.tratosPermitidos && <i class="punto" />}
+            <Icono nombre={l.icono} tam={24} /><span>{l.texto}</span>{l.id === 'cambios' && mios > 0 && <i>{mios}</i>}
           </button>
         ))}</nav>
       </div>

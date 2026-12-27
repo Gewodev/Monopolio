@@ -89,7 +89,7 @@ export function Turno({ config }: Props) {
       <h2>Si salen dobles</h2>
       <p>Juegas esa casilla y lanzas otra vez. Con tres dobles seguidos no avanzas: vas directo a la Comisaría y se acaba tu turno.</p>
       <h2>Quién empieza</h2>
-      <p>Al comenzar, el tablero lanza por cada persona. El número más alto va primero y los demás siguen de mayor a menor.</p>
+      <p>Al comenzar, cada persona lanza los dados desde su celular. El número más alto va primero y los demás siguen de mayor a menor. Si hay empate, solo los empatados vuelven a lanzar.</p>
     </>
   )
 }
@@ -334,7 +334,7 @@ export function Construir(_: Props) {
 
 // ───────────────────────────── 7. Los tratos
 
-export function Trato({ config }: Props) {
+export function Trato() {
   const [hecho, setHecho] = useState(false)
   const doy = propiedad(5), recibo = propiedad(8)
   return (
@@ -356,9 +356,9 @@ export function Trato({ config }: Props) {
         <Regla si="Se puede cambiar">terrenos, terminales, servicios, cartas de salir libre y dinero. El dinero lo pone uno solo de los dos.</Regla>
         <Regla si="Los dos dan algo.">No se regala ni se presta.</Regla>
         <Regla si="Responde la otra persona.">Puede aceptar, rechazar o proponer otra cosa. Mientras tanto puedes retirar tu oferta.</Regla>
-        <Regla si={config.tratosEnTurnoAjeno === false ? 'Propones en tu turno,' : 'En esta mesa puedes proponer en cualquier turno,'}>si no hay otra decisión pendiente. Son hasta {MAX_TRATOS_POR_TURNO} propuestas por persona en cada turno.{config.tratosEnTurnoAjeno === false && ' Quien tiene el turno puede tocar «Permitir intercambios», al lado de «Terminar mi turno», y todos negocian hasta que termine. Para que siempre se pueda, actívenlo en «Reglas» antes de empezar.'}</Regla>
+        <Regla si="Puedes proponer en cualquier turno,">también mientras juega otro, si no hay una subasta o una deuda por resolver. Son hasta {MAX_TRATOS_POR_TURNO} propuestas por persona en cada turno.</Regla>
         <Regla si="Puede haber varios tratos a la vez:">cada quien propone uno y espera la respuesta, o lo retira. Si se abre una subasta o alguien debe dinero, los tratos esperan y vuelven solos.</Regla>
-        <Regla si="Un trato no frena los dados:">quien tiene el turno lanza y compra primero, aunque el trato sea suyo.{config.tratosEnTurnoAjeno !== false && ' Si otros dos cierran uno mientras tanto, al terminar el turno la pantalla grande dice «¡Alto!», lo cuenta y recién empieza el siguiente.'}</Regla>
+        <Regla si="Un trato no frena los dados:">quien tiene el turno lanza y compra primero, aunque el trato sea suyo. Si otros dos cierran uno mientras tanto, al terminar el turno la pantalla grande dice «¡Alto!», lo cuenta y recién empieza el siguiente.</Regla>
         <Regla si="Un trato se anula solo">si nadie responde en un minuto y medio, si empieza una subasta o una deuda, o si a uno ya no le alcanza para cumplirlo.</Regla>
         <Regla si="Con casas no se cambia.">Si el grupo tiene casas u hotel, primero hay que venderlos.</Regla>
         <Regla si="Si recibes algo hipotecado,">pagas al banco el {economia.interesHipoteca * 100} % en ese momento y sigue hipotecado.</Regla>
@@ -523,7 +523,6 @@ export function Ganar({ config }: Props) {
           ['Dinero para empezar', soles(config.inicial)], ['Paga por vuelta', soles(config.vuelta)],
           ['Duración', config.limiteMinutos === null ? 'Hasta el final' : `${config.limiteMinutos} minutos`],
           ['Tiempo para decidir', config.segundosPorDecision === null ? 'Sin apuro' : `${config.segundosPorDecision} segundos`],
-          ['Cambios mientras juega otro', config.tratosEnTurnoAjeno === false ? 'No' : 'Sí'],
           ['Subastas', config.subastas ? 'Sí' : 'No'], ['Pozo del Mirador', config.pozoMirador ? 'Sí' : 'No'],
         ] as const).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
       </dl>

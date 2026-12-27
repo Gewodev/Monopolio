@@ -1,6 +1,6 @@
 import { computed, signal } from '@preact/signals'
 import {
-  accionesPermitidas, accionPorDefecto, aplicar, COMISARIA, configInicial, crearPartida, cima, esperandoA,
+  accionesPermitidas, accionPorDefecto, aplicar, COMISARIA, configInicial, crearPartida, sortearTurnos, cima, esperandoA,
   prediosDe, propiedad, propiedades, vistaPublica, type Accion, type Estado, type Evento, type Vista,
 } from '@soles/motor'
 import type { Acabado, Asiento, Gesto, InfoSala, MesaCelular, Perfil } from '../comun/contrato.ts'
@@ -9,7 +9,7 @@ import type { Acabado, Asiento, Gesto, InfoSala, MesaCelular, Perfil } from '../
  * Mesa de mentira para ver cada situación sin tablero: el motor real corre en memoria.
  * Solo se usa en desarrollo (`/jugar?demo=compra`). Jugador "yo" es quien mira; los demás juegan solos.
  */
-export const ESCENARIOS = ['compra', 'subasta', 'deuda', 'trato', 'comisaria', 'rica', 'sala', 'fin', 'segundo', 'empate', 'acabo', 'ultima', 'colocar', 'partida', 'cobro', 'pago', 'carta', 'espera', 'cambio', 'ideas', 'propio', 'peaje', 'debes', 'corto', 'puja', 'sinefectivo', 'truque', 'quiebra', 'cierres', 'corte', 'propuesto'] as const
+export const ESCENARIOS = ['sorteo', 'compra', 'subasta', 'deuda', 'trato', 'comisaria', 'rica', 'sala', 'fin', 'segundo', 'empate', 'acabo', 'ultima', 'colocar', 'partida', 'cobro', 'pago', 'carta', 'espera', 'cambio', 'ideas', 'propio', 'peaje', 'debes', 'corto', 'puja', 'sinefectivo', 'truque', 'quiebra', 'cierres', 'corte', 'propuesto'] as const
 export type Escenario = (typeof ESCENARIOS)[number]
 
 const COLOR_DE: Record<string, string> = { yo: 'carmin', rosa: 'anil', bruno: 'maiz', tito: 'hoja' }
@@ -172,8 +172,9 @@ export function crearMesaDemo(escenario: string): MesaCelular {
   const azar = Math.random
   let estado: Estado | null = null
   if (!enSala) {
-    const { estado: e } = crearPartida({ partida: 'DEMO', jugadores: PERSONAS, config: configInicial }, azar)
-    preparar(sel, e)
+    const nueva = crearPartida({ partida: 'DEMO', jugadores: PERSONAS, config: configInicial }, azar).estado
+    const e = sel === 'sorteo' ? nueva : sortearTurnos(nueva, azar).estado
+    if (sel !== 'sorteo') preparar(sel, e)
     estado = e
   }
 

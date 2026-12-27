@@ -61,7 +61,7 @@ const RECIEN = 15 * 60_000
 const TOPE_RELATO = 15_000
 const VERSION_GUARDADO = 1
 const CLAVE_GUARDADO = 'soles.partida.tablero'
-const ANIMADOS = new Set<Evento['tipo']>(['dados', 'mover', 'tarjeta', 'entraComisaria', 'fin'])
+const ANIMADOS = new Set<Evento['tipo']>(['sorteo', 'dados', 'mover', 'tarjeta', 'entraComisaria', 'fin'])
 const BASE62 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
 const DIGITOS = '0123456789'
 
@@ -81,12 +81,11 @@ const esquemaGuardado = z.strictObject({
   v: z.literal(VERSION_GUARDADO),
   sala: z.strictObject({ codigo: z.string(), clave: z.string() }).nullable(),
   siguiente: z.int().min(1),
-  config: z.strictObject({
+  config: z.object({ // las partidas guardadas pueden traer reglas que ya no existen
     inicial: z.number(),
     vuelta: z.number(),
     subastas: z.boolean(),
     pozoMirador: z.boolean(),
-    tratosEnTurnoAjeno: z.boolean().default(true), // no estaba en las partidas guardadas antes
     limiteMinutos: z.number().nullable(),
     segundosPorDecision: z.number().nullable(),
     segundosSubasta: z.number().nullable().default(configInicial.segundosSubasta), // no estaba en las partidas guardadas antes
@@ -149,7 +148,7 @@ function leerGuardado(texto: string): Guardado | null {
     if (d.partida !== null) {
       if (!objeto(d.partida) || !Array.isArray(d.partida.jugadores)) return null
       const p = d.partida as unknown as Estado
-      p.config = { ...configInicial, ...p.config, tratosEnTurnoAjeno: p.config.tratosEnTurnoAjeno ?? true } // reglas que aún no existían cuando se guardó: sigue como empezó
+      p.config = { ...configInicial, ...p.config } // reglas que aún no existían cuando se guardó: sigue como empezó
       comprobarInvariantes(p)
     }
     return { ...d, partida: d.partida as Estado | null }
@@ -443,13 +442,13 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
     // Un trato entre dos que no tienen el turno se cierra sin quitarle la pantalla a quien juega
     let escena = eventos
     const cierre = eventos.find(ev => ev.tipo === 'tratoCerrado')
-    if (antes && nuevo.config.tratosEnTurnoAjeno !== false && cierre?.tipo === 'tratoCerrado' && cierre.como === 'aceptado' && tratoDeOtros(antes, cierre.trato)) {
+    if (antes && cierre?.tipo === 'tratoCerrado' && cierre.como === 'aceptado' && tratoDeOtros(antes, cierre.trato)) {
       callados.push(cierre.trato)
       escena = eventos.filter(ev => ev.tipo !== 'tratoCerrado' && ev.tipo !== 'propiedad' && ev.tipo !== 'dinero')
     }
     const cuenta = eventos.some(ev => ev.tipo === 'turno') ? callados.splice(0) : []
     // Negociar no le regala ni le quita tiempo a quien tiene el turno
-    const soloTrato = (eventos[0]?.tipo === 'tratosPermitidos' || eventos[0]?.tipo === 'tratoPropuesto' || eventos[0]?.tipo === 'tratoCerrado') && antes !== null
+    const soloTrato = (eventos[0]?.tipo === 'tratoPropuesto' || eventos[0]?.tipo === 'tratoCerrado') && antes !== null
       && JSON.stringify(faseDelTurno(antes)) === JSON.stringify(faseDelTurno(nuevo))
     if (!soloTrato) decisionMs = tiempoPara(nuevo, antes)
     relojAnunciado = decisionMs !== null
@@ -488,7 +487,7 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
     const dt = Math.max(0, ahora - ultimoTick)
     ultimoTick = ahora
     // 30 minutos son 30 minutos: las animaciones cuentan, pero el aviso espera a que terminen
-    if (partidaMs !== null && jugandose()) partidaMs = Math.max(0, partidaMs - dt)
+    if (partidaMs !== null && jugandose() && cima(vistaDe(estadoActual()!)).tipo !== 'sorteo') partidaMs = Math.max(0, partidaMs - dt)
     if (corre()) {
       if (decisionMs !== null) decisionMs -= dt
       if (decisionMs !== null && decisionMs <= 0) venceDecision()
@@ -922,6 +921,7 @@ export function crearMesaTablero(op: OpcionesTablero = {}): MesaTableroRecuperab
       pausada = false
       etapa = 'jugando'
       estadoSig.value = creada.estado
+      mostrado.value = creada.estado
       seguro(() => animador.poner(creada.estado, info.value.asientos))
       alCambiar(creada.estado, creada.eventos)
       return null

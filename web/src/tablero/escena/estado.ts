@@ -28,6 +28,8 @@ export function ponerEstado(m: Mundo, e: Estado, asientos: Asiento[]): void {
     ficha.visible = j.activo
     ficha.pivote.visible = j.activo
     ficha.pivote.rotation.set(0, 0, 0)
+    ficha.cuerpo.rotation.set(0, 0, 0)
+    ficha.cuerpo.position.set(0, 0, 0)
     if (j.activo && !enRemate.includes(j.id)) porCasilla.set(j.casilla, [...(porCasilla.get(j.casilla) ?? []), j.id])
   }
   for (const [casilla, lista] of porCasilla)

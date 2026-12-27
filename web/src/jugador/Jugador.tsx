@@ -16,7 +16,7 @@ import { avisoDe, type Aviso } from './avisos.ts'
 import { Cabecera } from './Cabecera.tsx'
 import { ARCHIVAR, Archivar } from './Archivar.tsx'
 import { BORRADOR, borradorVigente, type Borrador } from './borrador.ts'
-import { armando, ArmarTrato, Cambiar, CambiosEnEspera, InvitaACambiar, PermitirCambios, TratoLlegado } from './Cambiar.tsx'
+import { armando, ArmarTrato, Cambiar, CambiosEnEspera, TratoLlegado } from './Cambiar.tsx'
 import { CartaAbierta } from './CartaAbierta.tsx'
 import { cierreDe, VerCierre, type Cierre } from './Cierres.tsx'
 import { Billetera } from './Dinero.tsx'
@@ -365,7 +365,6 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
         <div class={`contenido en-${pestana}`} role="region" aria-label={PESTANAS.find(p => p.id === pestana)?.texto}>
           {fuera && <div class="aparte"><Anfitrion pose="saluda" quien="pareja" /><h2>Quedaste fuera</h2><p>Entregaste tu dinero y tus cartas. {f.tipo === 'fin' ? 'La partida ya terminó.' : 'Mira cómo sigue la partida en Tablero y en Jugadores.'}</p></div>}
           {enJuego && <CambiosEnEspera menos={escenaAbierta && f.tipo === 'trato' ? f.id : null} contestado={contestado} yo={yo} vista={vista} asientos={info.asientos} opciones={opciones} enviando={enviando} jugar={jugar} ver={setViendo} />}
-          {pestana !== 'cambiar' && <InvitaACambiar vista={vista} yo={yo} opciones={opciones} asientos={info.asientos} alIr={() => setPestana('cambiar')} />}
           {!fuera && pestana === 'cartas' && <Archivador vista={vista} opciones={opciones} yo={yo} asientos={info.asientos} nuevas={nuevas} abrir={abrir} construir={setObra}
             pedir={(a, casilla) => { setBorrador({ ...BORRADOR, con: a, abierto: true, recibo: { dinero: 0, casillas: [casilla], salvoconductos: 0 } }); setPestana('cambiar') }} />}
           {enJuego && pestana === 'cartas' && <RecordarCodigo sala={info.sala} asiento={yo} pin={mesa.pin.value} />}
@@ -415,11 +414,8 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
       return esMio && f.tipo === 'tirar' ? <MiTurno texto={vista.dobles ? 'Sacaste dobles: lanzas otra vez.' : 'Todavía no lanzas los dados.'}>{boton}</MiTurno> : boton
     }
     if (animando === null && opcion(opciones, 'terminarTurno')) return (
-      <MiTurno texto={vista.tratosPermitidos ? 'Todos pueden negociar hasta que termines.' : 'Ya lanzaste. Construye, cambia o termina.'}>
-        <div class="cierre-turno">
-          <PermitirCambios opciones={opciones} enviando={enviando} jugar={jugar} />
-          <button class="boton accion principal" type="button" disabled={enviando} onClick={() => jugar({ tipo: 'terminarTurno' })}>Terminar mi turno<Reloj mesa={mesa} /></button>
-        </div>
+      <MiTurno texto="Ya lanzaste. Construye, cambia o termina.">
+        <button class="boton accion principal" type="button" disabled={enviando} onClick={() => jugar({ tipo: 'terminarTurno' })}>Terminar mi turno<Reloj mesa={mesa} /></button>
       </MiTurno>
     )
     // En la última ronda, a quien ya jugó no le vuelve a tocar

@@ -3,7 +3,7 @@
  * lo que la guía deja hacer, lo que cuesta y el motivo de cada «no» son los mismos de la partida.
  */
 import {
-  alquiler, aplicar, cima, configInicial, crearPartida, casillas, grupos, minimoPuja, prediosDe, propiedades, tarjetas,
+  alquiler, aplicar, cima, configInicial, crearPartida, sortearTurnos, casillas, grupos, minimoPuja, prediosDe, propiedades, tarjetas,
   type Accion, type Azar, type Config, type Estado, type Evento, type NombreGrupo,
 } from '@soles/motor'
 import { soles } from '../comun/catalogo.ts'
@@ -18,9 +18,9 @@ export const ELENCO: Record<string, { nombre: string; ficha: string; color: stri
 const medio: Azar = () => 0.5
 
 function base(cambiar: (e: Estado) => void, config: Partial<Config> = {}): Estado {
-  const { estado: e } = crearPartida({
+  const { estado: e } = sortearTurnos(crearPartida({
     partida: 'guia', jugadores: Object.entries(ELENCO).map(([id, x]) => ({ id, nombre: x.nombre, ficha: x.ficha })), config: { ...configInicial, ...config },
-  }, medio)
+  }, medio).estado, medio)
   e.turno = e.jugadores.findIndex(j => j.id === YO)
   cambiar(e)
   return e

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { configInicial, crearPartida, mazos, vistaPublica, type Estado } from '@soles/motor'
+import { configInicial, crearPartida, sortearTurnos, mazos, vistaPublica, type Estado } from '@soles/motor'
 import { avisoDe } from '../../src/jugador/avisos.ts'
 import { miEstado } from '../../src/jugador/util.ts'
 
 const partida = (): Estado => {
-  const { estado } = crearPartida({ partida: 'P', jugadores: [{ id: 'a', nombre: 'Ana', ficha: 'x' }, { id: 'b', nombre: 'Beto', ficha: 'y' }], config: configInicial }, () => 0.5)
+  const estado = sortearTurnos(crearPartida({ partida: 'P', jugadores: [{ id: 'a', nombre: 'Ana', ficha: 'x' }, { id: 'b', nombre: 'Beto', ficha: 'y' }], config: configInicial }, () => 0.5).estado, () => 0.5).estado
   estado.turno = estado.jugadores.findIndex(j => j.id === 'a')
   return estado
 }

@@ -1,6 +1,6 @@
 import '@fontsource-variable/archivo/wdth.css'
 import {
-  aplicar, cima, crearPartida, deTurno, esperandoA, jugador, minimoPuja, propiedad, sitiosPara,
+  aplicar, cima, crearPartida, sortearTurnos, deTurno, esperandoA, jugador, minimoPuja, propiedad, sitiosPara,
   type Accion, type Estado, type Evento,
 } from '@soles/motor'
 import { COLORES, FICHAS } from '../../comun/catalogo.ts'
@@ -34,10 +34,8 @@ export function nuevaPartida(semilla = 7): { estado: Estado; asientos: Asiento[]
     acabado: ACABADOS[i]!,
     conectado: true,
   }))
-  const { estado, eventos } = crearPartida(
-    { partida: 'demo', jugadores: asientos.map(a => ({ id: a.id, nombre: a.nombre, ficha: a.ficha })) },
-    azarSemilla(semilla),
-  )
+  const azar = azarSemilla(semilla)
+  const { estado, eventos } = sortearTurnos(crearPartida({ partida: 'demo', jugadores: asientos.map(a => ({ id: a.id, nombre: a.nombre, ficha: a.ficha })) }, azar).estado, azar)
   return { estado, asientos, eventos }
 }
 
@@ -108,7 +106,7 @@ function escenarios(e: Estado): Record<string, { eventos: Evento[]; despues: Est
   const propiedadLibre = 35
   const casa = 35
   return {
-    orden: { eventos: [{ tipo: 'orden', orden: e.jugadores.map(j => j.id), rondas: [e.jugadores.map((j, i) => ({ jugador: j.id, dados: [(i % 6) + 1, ((i + 2) % 6) + 1] as [number, number] }))] }], despues: e },
+    orden: { eventos: [{ tipo: 'sorteo', jugadores: e.jugadores.map(j => j.id) }, { tipo: 'orden', orden: e.jugadores.map(j => j.id), rondas: [] }], despues: e },
     dados: { eventos: [{ tipo: 'turno', jugador: turno.id }, { tipo: 'dados', jugador: turno.id, dados: [4, 6], doble: false }], despues: e },
     mover: {
       eventos: [{ tipo: 'mover', jugador: turno.id, desde: turno.casilla, hasta: (turno.casilla + 6) % 36, pasos: 6 }],

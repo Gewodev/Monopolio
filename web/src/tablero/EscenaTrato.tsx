@@ -64,15 +64,9 @@ function Franja({ titulo, texto, caras, clase = '' }: { titulo: ComponentChildre
   return <div class={`tq-alto ${clase}`} role="status">{caras.map(a => a && <Cara key={a.id} asiento={a} />)}<p><b>{titulo}</b><span>{texto}</span></p></div>
 }
 
-const T_HORA = 2300, T_HAY = 1400
+const T_HAY = 1400
 /** Más de cuatro mesas a la vez ya no se leen: las demás esperan su lugar. */
 const MESAS = 4
-
-/** Quien tiene el turno dejó que todos negocien. */
-export function HoraDeCambios({ asiento, alTerminar }: { asiento: Asiento | undefined; alTerminar: () => void }) {
-  useEffect(() => { sonar('trato'); const t = setTimeout(alTerminar, T_HORA); return () => clearTimeout(t) }, [])
-  return <Franja clase="cambio" titulo={<>¡Hora de<br />intercambios!</>} texto={`${asiento?.nombre ?? 'Quien juega'} permite que negocien entre ustedes. ¡Empiecen!`} caras={[asiento]} />
-}
 
 /** Los cambios que esperan respuesta. Los nuevos se anuncian; si hay varios, el tablero se divide. */
 export function MesaDeCambios({ tratos, asientos, estado, quedan, anunciados }: { tratos: Trato[]; estado: Estado; asientos: Asiento[]; quedan: number | null; anunciados: Set<string> }) {

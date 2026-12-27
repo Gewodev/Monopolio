@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'preact/hooks'
-import { casillas, type Estado } from '@soles/motor'
+import { casillas, cima, type Estado } from '@soles/motor'
 import { colorDe, soles } from '../comun/catalogo.ts'
 import type { Asiento } from '../comun/contrato.ts'
 import { Retrato } from '../comun/Retrato.tsx'
+import { Carrera, Empate, LanzaTurno, OrdenListo } from './Sorteo.tsx'
 import { TratoHecho } from './EscenaTrato.tsx'
 import { Disco } from './Placas.tsx'
 import type { Escena } from './escena/index.ts'
@@ -19,18 +20,26 @@ const PUNTOS: Record<number, [number, number][]> = {
 const Dado = ({ v }: { v: number }) => <svg class="dado" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="9" />{PUNTOS[v]!.map(([x, y]) => <circle key={`${x}${y}`} cx={x * 10} cy={y * 10} r="3.9" />)}</svg>
 
 /** Lo que el tablero dice con palabras mientras se anima: la suma, de quién es el turno, qué se cobra, y una sola línea de relato al pie. */
-export function Relato({ escena, estado, asientos, activo }: { escena: Escena; estado: Estado; asientos: Asiento[]; activo: boolean }) {
+export function Relato({ escena, estado, mostrado, asientos, activo }: { escena: Escena; estado: Estado; /** Hasta dónde llegó la animación. */ mostrado: Estado; asientos: Asiento[]; activo: boolean }) {
   const [anuncio, setAnuncio] = useState<Anuncio | null>(null)
   const [frase, setFrase] = useState<{ n: number; t: Trozo[] } | null>(null)
   useEffect(() => { escena.alAnunciar(setAnuncio, t => setFrase(f => ({ n: (f?.n ?? 0) + 1, t }))) }, [escena])
   const de = (id: string) => asientos.find(a => a.id === id)
   const tinte = (id: string) => { const c = colorDe(de(id)?.color ?? ''); return { '--c': c.hex, '--t': c.tinta } }
   const Cara = ({ id }: { id: string }) => { const a = de(id); return a ? <Retrato ficha={a.ficha} acabado={a.acabado} color={a.color} nombre={a.nombre} /> : null }
+  // El sorteo se ve hasta que la escena dice cómo quedó la cola: el dinero inicial ya se reparte sin él
+  const [sorteada, setSorteada] = useState<string | null>(null)
+  useEffect(() => { if (anuncio?.tipo === 'orden') setSorteada(mostrado.partida) }, [anuncio])
+  const sorteo = cima(mostrado), sorteando = sorteo.tipo === 'sorteo' && sorteada !== mostrado.partida && anuncio?.tipo !== 'orden'
   const cine = anuncio?.tipo === 'ultima' || anuncio?.tipo === 'acabo' || anuncio?.tipo === 'puesto'
   return (
     <>
       <div class={`cine${cine ? ' si' : ''}`} aria-hidden="true" />
       <div class={`bandas${activo ? ' si' : ''}`} aria-hidden="true" />
+      {sorteando && <Carrera fase={sorteo} lanza={mostrado.jugadores[mostrado.turno]!.id} asientos={asientos} />}
+      {sorteando && !activo && <LanzaTurno key={mostrado.version} asiento={de(mostrado.jugadores[mostrado.turno]!.id)} otraVez={sorteo.rondas.length > 0} />}
+      {anuncio?.tipo === 'empate' && <Empate asientos={anuncio.jugadores.flatMap(id => de(id) ?? [])} />}
+      {anuncio?.tipo === 'orden' && <OrdenListo asientos={anuncio.orden.flatMap(id => de(id) ?? [])} />}
       {anuncio?.tipo === 'turno' && <div class="rotulo-turno" >{de(anuncio.jugador) && <Disco asiento={de(anuncio.jugador)!} />}<p><small>{estado.tiempoAgotado ? 'Última ronda: juega' : 'Es el turno de'}</small><b>{de(anuncio.jugador)?.nombre}</b></p></div>}
       {anuncio?.tipo === 'suma' && (
         <div class={`rotulo-suma${anuncio.doble ? ' doble' : ''}${anuncio.enCamino ? ' en-camino' : ''}`} role="status">

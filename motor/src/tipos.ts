@@ -152,6 +152,8 @@ export interface Estado {
 
 /** Lo que el tablero anima, en orden. */
 export type Evento =
+  /** Empieza el sorteo de turnos. */
+  | { tipo: 'sorteo'; jugadores: string[] }
   /** Los que sacaron lo mismo en el sorteo y vuelven a lanzar. */
   | { tipo: 'empate'; jugadores: string[] }
   /** Terminó el sorteo: así quedan los turnos. */

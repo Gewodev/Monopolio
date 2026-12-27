@@ -11,7 +11,6 @@ import { Icono } from '../comun/Icono.tsx'
 import { Monton } from '../comun/Monton.tsx'
 import { Anfitrion } from '../comun/Anfitrion.tsx'
 import { decirLote } from '../comun/narrar.ts'
-import { InvitaACambiar, PermitirCambios } from '../jugador/Cambiar.tsx'
 import { billetesDe } from '../jugador/cuentas.ts'
 import { Contador } from '../jugador/Cabecera.tsx'
 import { QUE } from '../jugador/Mapa.tsx'
@@ -33,7 +32,6 @@ export interface PropsCentro {
   abrir: (id: number, entre: number[]) => void
   pedir: (a: string, casilla: number) => void
   construir: (clave: string) => void
-  irACambiar: () => void
   /** Vuelve a abrir la pantalla de lo que toca decidir, si se dejó a un lado. */
   volver: { texto: string; alTocar: () => void } | null
 }
@@ -106,7 +104,7 @@ function Turno(p: PropsCentro) {
   const linea = !libre ? noticia
     : ido ? quien === ido.quien ? 'Sin conexión, le esperamos' : `Esperamos a ${nombreDe(vista, ido.quien, yo)}`
     : toca ? (preso ? `Intento ${(j?.comisaria ?? 0) + 1} de 3: con dobles sales` : vista.dobles === 2 ? 'Un tercer doble te lleva a la Comisaría' : 'Desliza los dados o tócalos')
-    : termina ? (vista.tratosPermitidos ? 'Todos pueden negociar hasta que termines' : 'Construye, cambia o termina')
+    : termina ? 'Construye, cambia o termina'
     : esperando.includes(yo) ? 'Te toca decidir' : f.tipo === 'deuda' ? `${nombreDe(vista, f.deudor, yo)} junta ${soles(totalDeuda(f))}` : f.tipo === 'tirar' ? (vista.dobles ? 'Sacó dobles y lanza otra vez' : 'Va a lanzar los dados') : haciendo(f, vista).replace(/^./, x => x.toUpperCase())
   return (
     <div class={`turno-linea${mio ? ' mio' : ''}${toca ? ' toca' : ''}`} style={tono(de(asientos, quien))}>
@@ -116,9 +114,8 @@ function Turno(p: PropsCentro) {
         {toca && !lance && <Icono nombre="arriba" tam={30} />}</div>
       <footer>
         {toca && preso && <>{salvo && <Boton clase="oscuro" icono="llave" texto="Usar tarjeta" ocupado={enviando} alTocar={() => void jugar(salvo)} />}{fianza && <Boton clase="dinero" texto="Pagar fianza" monto={soles(economia.fianza)} ocupado={enviando} alTocar={() => void jugar(fianza)} />}</>}
-        {termina && <><PermitirCambios opciones={opciones} enviando={enviando} jugar={jugar} />{opcion(opciones, 'terminarTurno') && <button type="button" class="boton accion" disabled={enviando} onClick={() => void jugar({ tipo: 'terminarTurno' })}>Terminar turno</button>}</>}
+        {termina && opcion(opciones, 'terminarTurno') && <button type="button" class="boton accion" disabled={enviando} onClick={() => void jugar({ tipo: 'terminarTurno' })}>Terminar turno</button>}
         {libre && volver && <button type="button" class="boton accion" onClick={volver.alTocar}>{volver.texto}</button>}
-        {libre && !mio && !volver && <InvitaACambiar vista={vista} yo={yo} opciones={opciones} asientos={asientos} alIr={p.irACambiar} />}
       </footer>
     </div>
   )

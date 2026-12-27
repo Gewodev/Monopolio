@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { BANCO, configInicial, crearPartida, prediosDe, propiedades, vistaPublica, type Estado, type Evento } from '@soles/motor'
+import { BANCO, configInicial, crearPartida, sortearTurnos, prediosDe, propiedades, vistaPublica, type Estado, type Evento } from '@soles/motor'
 import { conPantalla, pasosDe, queSigue } from '../../src/jugador/pasos.ts'
 
 const casa = prediosDe('selva')[0]!.id
 const luz = propiedades.find(p => p.tipo === 'servicio')!.id
 const vista = (donde: number, cambiar: (e: Estado) => void = () => {}) => {
-  const { estado } = crearPartida({ partida: 'P', jugadores: [{ id: 'a', nombre: 'A', ficha: 'x' }, { id: 'b', nombre: 'B', ficha: 'y' }], config: configInicial }, () => 0.5)
+  const estado = sortearTurnos(crearPartida({ partida: 'P', jugadores: [{ id: 'a', nombre: 'A', ficha: 'x' }, { id: 'b', nombre: 'B', ficha: 'y' }], config: configInicial }, () => 0.5).estado, () => 0.5).estado
   estado.jugadores.find(j => j.id === 'a')!.casilla = donde
   cambiar(estado)
   return vistaPublica(estado)

@@ -16,6 +16,10 @@ export interface Destino {
 /** Lo que la escena cuenta con palabras mientras anima. La interfaz lo dibuja; la escena decide cuándo. */
 export type Anuncio =
   | { tipo: 'turno'; jugador: string }
+  /** Estos sacaron lo mismo al sortear los turnos y vuelven a lanzar. */
+  | { tipo: 'empate'; jugadores: string[] }
+  /** Terminó el sorteo: la cola, del primero al último. */
+  | { tipo: 'orden'; orden: string[] }
   /** Lo que salió en los dados y, si la ficha va a avanzar, dónde cae y cómo le va. Sin dados, el viaje lo manda una carta. */
   | { tipo: 'suma'; jugador: string; dados: [number, number] | null; doble: boolean; destino: Destino | null; enCamino: boolean }
   | { tipo: 'cobro'; de: string; a: string; casilla: number; monto: number; detalle: string }
@@ -50,7 +54,7 @@ export function detalleAlquiler(e: Estado, casilla: number, monto?: number): str
 /** La frase que resume lo que está pasando; `null` si no hay nada que contar. Solo hechos, sin adelantar nada. */
 export function relatar(ev: Evento): Trozo[] | null {
   switch (ev.tipo) {
-    case 'orden': return ['Se sortea quién empieza']
+    case 'sorteo': return ['A lanzar: el número más alto empieza']
     case 'dados': return ev.doble ? [{ jugador: ev.jugador }, ` sacó doble ${ev.dados[0]}`] : [{ jugador: ev.jugador }, ` sacó ${ev.dados[0] + ev.dados[1]}`]
     case 'mover': return [{ jugador: ev.jugador }, ` ${ev.pasos < 0 ? 'retrocede' : 'va'} a ${nombreDe(ev.hasta)}`]
     case 'entraComisaria': return [{ jugador: ev.jugador }, ' va a la Comisaría']
@@ -117,4 +121,4 @@ export const relatarLlegada = (jugador: string, casilla: number, dueno: string, 
   : [{ jugador }, ` cayó en ${nombreDe(casilla)}, de `, { jugador: dueno }, hipotecada ? ': hipotecado, no cobra' : '']
 
 /** Índice del último evento que mueve a alguien o le da una carta; -1 si no hay ninguno. Si la partida acaba, es el final: antes contaría quién ganó. */
-export const ultimaLlegada = (eventos: Evento[]): number => eventos.findLastIndex(e => e.tipo === 'fin') >= 0 ? eventos.findLastIndex(e => e.tipo === 'fin') : eventos.findLastIndex(e => e.tipo === 'dados' || e.tipo === 'mover' || e.tipo === 'tarjeta' || e.tipo === 'entraComisaria')
+export const ultimaLlegada = (eventos: Evento[]): number => eventos.findLastIndex(e => e.tipo === 'fin') >= 0 ? eventos.findLastIndex(e => e.tipo === 'fin') : eventos.findLastIndex(e => e.tipo === 'dados' || e.tipo === 'mover' || e.tipo === 'tarjeta' || e.tipo === 'entraComisaria' || e.tipo === 'orden')

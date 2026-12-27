@@ -1,11 +1,11 @@
-import { crearPartida, vistaPublica, type Estado, type Trato } from '@soles/motor'
+import { crearPartida, sortearTurnos, vistaPublica, type Estado, type Trato } from '@soles/motor'
 import { expect, test } from 'vitest'
 import { BORRADOR, borradorVigente, type Borrador } from '../../src/jugador/borrador.ts'
 
 const nada = { dinero: 0, casillas: [], salvoconductos: 0 }
 const TRATO: Trato = { id: 4, de: 'b', para: 'a', doy: { ...nada, dinero: 50 }, recibo: { ...nada, casillas: [1] } }
 function mesa(): Estado {
-  const e = crearPartida({ partida: 'p', jugadores: ['a', 'b', 'c'].map(id => ({ id, nombre: id, ficha: id })) }, () => 0.3).estado
+  const e = sortearTurnos(crearPartida({ partida: 'p', jugadores: ['a', 'b', 'c'].map(id => ({ id, nombre: id, ficha: id })) }, () => 0.3).estado, () => 0.5).estado
   e.titulos[1]!.dueno = 'a'
   e.titulos[3]!.dueno = 'b'
   return e

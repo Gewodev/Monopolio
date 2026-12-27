@@ -14,6 +14,7 @@ import { Placas } from './Placas.tsx'
 import { Relato } from './Relato.tsx'
 import './tablero.css'
 import './final.css'
+import './sorteo.css'
 
 let mesa: MesaTableroRecuperable | null = null
 const laMesa = () => (mesa ??= demo ?? crearMesaTablero())
@@ -115,7 +116,7 @@ export default function Tablero() {
         <>
           <Placas mesa={alDia} estado={estado} />
           <Avisos mesa={m} estado={estado} />
-          {escena && <Relato escena={escena} estado={estado} asientos={asientos} activo={m.animando.value && !m.porContar.value.length} />}
+          {escena && <Relato escena={escena} estado={estado} mostrado={visto?.partida === estado.partida ? visto : estado} asientos={asientos} activo={m.animando.value && !m.porContar.value.length} />}
           {etapa === 'jugando' && <Entrada mesa={m} />}
           <button class="boton-menu" onClick={() => setMenu(true)} aria-label="Abrir el menú de la mesa">
             <Icono nombre="ajustes" tam={28} />

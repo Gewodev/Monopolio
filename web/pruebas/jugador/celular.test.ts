@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { configInicial, crearPartida, prediosDe, vistaPublica, type Estado } from '@soles/motor'
+import { configInicial, crearPartida, sortearTurnos, prediosDe, vistaPublica, type Estado } from '@soles/motor'
 import { gestoDe } from '../../src/jugador/gesto.ts'
 import { claveEscena, cobraHoy, contar, filaAlquiler, misSeries, tintaSobre, turnosHasta } from '../../src/jugador/util.ts'
 import { piezas } from '../../src/jugador/piezasDinero.ts'
 
 const partida = (cambiar: (e: Estado) => void = () => {}) => {
-  const { estado } = crearPartida({ partida: 'P', jugadores: [{ id: 'a', nombre: 'A', ficha: 'x' }, { id: 'b', nombre: 'B', ficha: 'y' }, { id: 'c', nombre: 'C', ficha: 'z' }], config: configInicial }, () => 0.5)
+  const estado = sortearTurnos(crearPartida({ partida: 'P', jugadores: [{ id: 'a', nombre: 'A', ficha: 'x' }, { id: 'b', nombre: 'B', ficha: 'y' }, { id: 'c', nombre: 'C', ficha: 'z' }], config: configInicial }, () => 0.5).estado, () => 0.5).estado
   estado.jugadores.sort((x, y) => x.id.localeCompare(y.id))
   estado.turno = 0
   cambiar(estado)

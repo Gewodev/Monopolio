@@ -670,7 +670,7 @@ export function crearPartida(opciones: OpcionesPartida, azar: Azar): { estado: E
     casasBanco: economia.casasBanco, hotelesBanco: economia.hotelesBanco, banco: 0, pozo: 0,
     fases: [{ tipo: 'sorteo', grupos: [jugadores.map(j => j.id)], ronda: [], ultima: {}, rondas: [] }], siguienteTrato: 1, tiempoAgotado: false, eliminados: [],
   }
-  return { estado: e, eventos: [] }
+  return { estado: e, eventos: [{ tipo: 'sorteo', jugadores: jugadores.map(j => j.id) }] }
 }
 
 function barajar<T>(xs: T[], azar: Azar): T[] {

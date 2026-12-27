@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { accionesPermitidas, aplicar, configInicial, crearPartida, prediosDe, vistaPublica, type Estado, type FaseDeuda } from '@soles/motor'
+import { accionesPermitidas, aplicar, configInicial, crearPartida, sortearTurnos, prediosDe, vistaPublica, type Estado, type FaseDeuda } from '@soles/motor'
 import { soles } from '../../src/comun/catalogo.ts'
 import { costoDe, entregaDe, formasDeJuntar, ofertas } from '../../src/jugador/cuentas.ts'
 
 const partida = (cambiar: (e: Estado) => void) => {
-  const { estado } = crearPartida({ partida: 'P', jugadores: ['a', 'b', 'c'].map(id => ({ id, nombre: id.toUpperCase(), ficha: id })), config: configInicial }, () => 0.5)
+  const estado = sortearTurnos(crearPartida({ partida: 'P', jugadores: ['a', 'b', 'c'].map(id => ({ id, nombre: id.toUpperCase(), ficha: id })), config: configInicial }, () => 0.5).estado, () => 0.5).estado
   estado.jugadores.sort((x, y) => x.id.localeCompare(y.id))
   estado.turno = 0
   cambiar(estado)
