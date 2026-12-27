@@ -1,13 +1,13 @@
 import type { Accion } from './acciones.ts'
 import { esquemaSolicitud } from './acciones.ts'
 import {
-  activos, admiteTratos, alquiler, bajada, cima, costoLevantarDe, deTurno, faseMesa, HOTEL, interes, jugador, MAX_INTENTOS_COMISARIA, minimoPuja, nivelesDe,
+  activos, admiteTratos, alquiler, bajada, cima, costoLevantarDe, deTurno, faseMesa, HOTEL, interes, jugador, lanzanAhora, MAX_INTENTOS_COMISARIA, minimoPuja, nivelesDe,
   liquidable, patrimonio, precioVenta, propiedadesDe, sitiosPara, titulo, tratosPendientes,
 } from './consultas.ts'
 import { casillas, COMISARIA, economia, esPropiedad, grupos, mazoDe, mazos, prediosDe, propiedad, propiedades, tarjetas } from './datos.ts'
 import {
   BANCO, POZO,
-  type Azar, type Config, type Construccion, type Cuenta, type Efecto, type Estado, type Evento, type Fase, type FaseDeuda, type FaseSubasta,
+  type Azar, type Config, type Construccion, type Cuenta, type Efecto, type Estado, type Evento, type Fase, type FaseDeuda, type FaseSorteo, type FaseSubasta,
   type Jugador, type Lote, type Motivo, type MotivoFin, type NombreMazo, type ObjetoSubasta, type Parte, type Trato, type Vista,
 } from './tipos.ts'
 import { revisar, revisarTrato } from './validar.ts'
@@ -294,6 +294,49 @@ function cobrarIntereses(c: Jugada, id: string, recibidas: number[]): void {
   exigir(c, id, [{ a: BANCO, monto }], 'interesHipoteca')
 }
 
+// ───────────────────────────── Sorteo de turnos
+
+/** Tras tantos desempates se acepta el orden que haya. */
+const MAX_RONDAS_SORTEO = 20
+
+function tirarSorteo(c: Jugada, f: FaseSorteo): void {
+  const jugador = deTurno(c.e).id
+  const d = lanzar(c.azar)
+  c.e.dados = d
+  f.ronda.push({ jugador, dados: d })
+  f.ultima[jugador] = d
+  c.ev.push({ tipo: 'dados', jugador, dados: d, doble: false, sorteo: true })
+}
+/** Le toca al siguiente. Al cerrar una ronda separa por lo que sacó cada uno; los empatados vuelven a lanzar. `true`: hay que esperar una tirada. */
+function seguirSorteo(c: Jugada, f: FaseSorteo): boolean {
+  const { e } = c
+  const [sigue] = lanzanAhora(f)
+  if (sigue !== undefined) { e.turno = e.jugadores.findIndex(j => j.id === sigue); return true }
+  const i = f.grupos.findIndex(g => g.length > 1)
+  if (i >= 0 && f.rondas.length < MAX_RONDAS_SORTEO) {
+    const suma = (id: string): number => { const [a, b] = f.ultima[id]!; return a + b }
+    const valores = [...new Set(f.grupos[i]!.map(suma))].sort((a, b) => b - a)
+    const partes = valores.map(v => f.grupos[i]!.filter(id => suma(id) === v))
+    f.grupos.splice(i, 1, ...partes)
+    f.rondas.push(f.ronda)
+    f.ronda = []
+    const empatados = f.grupos.find(g => g.length > 1)
+    if (empatados) c.ev.push({ tipo: 'empate', jugadores: [...empatados] })
+    return false
+  }
+  // Quien se fue durante el sorteo queda al final, fuera de la cola
+  const orden = f.grupos.flat()
+  const lugar = (id: string): number => (orden.includes(id) ? orden.indexOf(id) : orden.length)
+  e.jugadores.sort((a, b) => lugar(a.id) - lugar(b.id))
+  e.turno = 0
+  e.dados = null
+  e.fases = [{ tipo: 'tirar' }]
+  c.ev.push({ tipo: 'orden', rondas: f.rondas, orden })
+  for (const id of orden) pagar(c, BANCO, id, e.config.inicial, 'inicio')
+  c.ev.push({ tipo: 'turno', jugador: deTurno(e).id })
+  return false
+}
+
 // ───────────────────────────── Bancarrota y final
 
 function eliminar(c: Jugada, id: string, partes: Parte[]): void {
@@ -338,6 +381,7 @@ function limpiarFases(c: Jugada, id: string): void {
   const esTurno = deTurno(c.e).id === id
   const quedan = activos(c.e).map(j => j.id)
   c.e.fases = c.e.fases.flatMap((f, i): Fase[] => {
+    if (f.tipo === 'sorteo') return [{ ...f, grupos: f.grupos.map(g => g.filter(x => x !== id)).filter(g => g.length), ronda: f.ronda.filter(t => t.jugador !== id) }]
     if (i === 0) return [esTurno ? { tipo: 'pasarTurno' } : f]
     switch (f.tipo) {
       case 'decidirCompra': case 'avanzar': return esTurno ? [] : [f]
@@ -398,7 +442,6 @@ function pasarTurno(c: Jugada): void {
   e.numeroTurno++
   e.dobles = 0
   for (const j of e.jugadores) j.tratosEnTurno = 0
-  delete e.tratosPermitidos
   e.fases = [{ tipo: 'tirar' }]
   c.ev.push({ tipo: 'turno', jugador: deTurno(e).id })
 }
@@ -410,6 +453,9 @@ function continuar(c: Jugada): void {
     if (f.tipo === 'fin') return
     if (activos(c.e).length === 1) return terminar(c, 'bancarrota')
     switch (f.tipo) {
+      case 'sorteo':
+        if (seguirSorteo(c, f)) return
+        break
       case 'avanzar':
         c.e.fases.pop()
         mover(c, f.pasos)
@@ -438,7 +484,7 @@ function ejecutar(c: Jugada, id: string, a: Accion): void {
   const { e } = c
   const f = cima(e)
   switch (a.tipo) {
-    case 'tirar': return tirar(c)
+    case 'tirar': return f.tipo === 'sorteo' ? tirarSorteo(c, f) : tirar(c)
     case 'pagarFianza':
       pagar(c, id, cajaMultas(e), economia.fianza, 'fianza')
       return salirComisaria(c, 'fianza')
@@ -490,10 +536,6 @@ function ejecutar(c: Jugada, id: string, a: Accion): void {
       c.ev.push({ tipo: 'hipoteca', casilla: a.casilla, hipotecada })
       return hipotecada ? pagar(c, BANCO, id, p.hipoteca, 'hipoteca') : pagar(c, id, BANCO, costo, 'levantarHipoteca')
     }
-    case 'permitirTratos':
-      e.tratosPermitidos = true
-      c.ev.push({ tipo: 'tratosPermitidos', jugador: id })
-      return
     case 'proponerTrato': return proponer(c, id, a.para, a.doy, a.recibo)
     case 'contraofertar':
       if (f.tipo !== 'trato') return
@@ -598,7 +640,7 @@ export interface OpcionesPartida {
   config?: Partial<Config>
 }
 export const configInicial: Config = {
-  inicial: economia.inicial, vuelta: economia.vuelta, subastas: true, pozoMirador: false, tratosEnTurnoAjeno: false, limiteMinutos: null, segundosPorDecision: null,
+  inicial: economia.inicial, vuelta: economia.vuelta, subastas: true, pozoMirador: false, limiteMinutos: null, segundosPorDecision: null,
   segundosSubasta: 20,
 }
 
@@ -617,23 +659,18 @@ export function crearPartida(opciones: OpcionesPartida, azar: Azar): { estado: E
   if (config.segundosSubasta !== null && !entre(config.segundosSubasta, 10, 120)) throw new Error('El reloj del remate debe ir de 10 a 120 segundos.')
 
   const ordenMazos = { chasqui: barajar(mazos.chasqui.map(t => t.id), azar), feria: barajar(mazos.feria.map(t => t.id), azar) }
-  const { orden, rondas } = sortearOrden(jugadores.map(j => j.id), azar)
   const e: Estado = {
     partida, version: 0, config,
-    jugadores: orden.map(id => {
-      const { nombre, ficha } = jugadores.find(j => j.id === id)!
-      return { id, nombre, ficha, efectivo: 0, casilla: 0, comisaria: null, salvoconductos: [], activo: true, tratosEnTurno: 0, ultimaVersion: 0, solicitudes: [] }
-    }),
+    // En el orden en que se sentaron; el sorteo los acomoda
+    jugadores: jugadores.map(({ id, nombre, ficha }) =>
+      ({ id, nombre, ficha, efectivo: 0, casilla: 0, comisaria: null, salvoconductos: [], activo: true, tratosEnTurno: 0, ultimaVersion: 0, solicitudes: [] })),
     turno: 0, numeroTurno: 1, ronda: 1, dobles: 0, dados: null,
     titulos: Object.fromEntries(propiedades.map(p => [p.id, { dueno: null, hipotecada: false, nivel: 0 }])),
     mazos: ordenMazos,
     casasBanco: economia.casasBanco, hotelesBanco: economia.hotelesBanco, banco: 0, pozo: 0,
-    fases: [{ tipo: 'tirar' }], siguienteTrato: 1, tiempoAgotado: false, eliminados: [],
+    fases: [{ tipo: 'sorteo', grupos: [jugadores.map(j => j.id)], ronda: [], ultima: {}, rondas: [] }], siguienteTrato: 1, tiempoAgotado: false, eliminados: [],
   }
-  const c: Jugada = { e, ev: [{ tipo: 'orden', rondas, orden }], azar }
-  for (const id of orden) pagar(c, BANCO, id, config.inicial, 'inicio')
-  c.ev.push({ tipo: 'turno', jugador: deTurno(e).id })
-  return { estado: e, eventos: c.ev }
+  return { estado: e, eventos: [] }
 }
 
 function barajar<T>(xs: T[], azar: Azar): T[] {
@@ -644,18 +681,16 @@ function barajar<T>(xs: T[], azar: Azar): T[] {
   }
   return r
 }
-/** Cada uno tira; el mayor empieza. Los empatados vuelven a tirar entre ellos. */
-function sortearOrden(ids: string[], azar: Azar) {
-  const rondas: { jugador: string; dados: [number, number] }[][] = []
-  const ordenar = (grupo: string[], intento: number): string[] => {
-    if (grupo.length < 2 || intento > 20) return grupo
-    const tiradas = grupo.map(jugador => ({ jugador, dados: lanzar(azar) }))
-    rondas.push(tiradas)
-    const suma = (t: (typeof tiradas)[number]) => t.dados[0] + t.dados[1]
-    const valores = [...new Set(tiradas.map(suma))].sort((a, b) => b - a)
-    return valores.flatMap(v => ordenar(tiradas.filter(t => suma(t) === v).map(t => t.jugador), intento + 1))
+/** Hace el sorteo de una vez, sin esperar a nadie: para prácticas, demostraciones y pruebas. */
+export function sortearTurnos(estado: Estado, azar: Azar): { estado: Estado; eventos: Evento[] } {
+  const eventos: Evento[] = []
+  while (cima(estado).tipo === 'sorteo') {
+    const r = aplicar(estado, deTurno(estado).id, { tipo: 'tirar' }, azar)
+    if (!r.ok) throw new Error(r.error)
+    estado = r.estado
+    eventos.push(...r.eventos)
   }
-  return { orden: ordenar(ids, 1), rondas }
+  return { estado, eventos }
 }
 
 export function vistaPublica(e: Estado): Vista {

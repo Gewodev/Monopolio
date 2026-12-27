@@ -1,23 +1,49 @@
 import { describe, expect, test } from 'vitest'
-import { comprobarInvariantes, crearPartida } from '../src/index.ts'
+import { colaSorteo, comprobarInvariantes, crearPartida, esperandoA, type FaseSorteo, retirarJugador, sortearTurnos } from '../src/index.ts'
 import { cima, dados, dar, darGrupo, efectivo, encima, falla, hacer, jug, nivelar, pagos, partida, semilla } from './ayuda.ts'
 
 const gente = (n: number) => [...'abcdefghi'].slice(0, n).map(id => ({ id, nombre: id, ficha: `f${id}` }))
 
 describe('crear la partida', () => {
   test('reparte el dinero inicial desde el banco y arranca en la Plaza', () => {
-    const { estado } = crearPartida({ partida: 'X', jugadores: gente(4) }, semilla(1))
+    const { estado } = sortearTurnos(crearPartida({ partida: 'X', jugadores: gente(4) }, semilla(1)).estado, semilla(1))
     expect(estado.jugadores.map(j => [j.efectivo, j.casilla])).toEqual(Array(4).fill([1600, 0]))
     expect(estado.banco).toBe(-6400)
     expect(estado.fases).toEqual([{ tipo: 'tirar' }])
     comprobarInvariantes(estado)
   })
-  test('el orden sale de la tirada y los empates se vuelven a tirar', () => {
-    // Las 22 primeras tiradas barajan los dos mazos.
-    const baraja = Array(22).fill(1)
-    const { estado, eventos } = crearPartida({ partida: 'X', jugadores: gente(3) }, dados(...baraja, 2, 3, 6, 6, 1, 4, 5, 5, 1, 1))
-    expect(estado.jugadores.map(j => j.id)).toEqual(['b', 'a', 'c'])
-    expect(eventos[0]).toMatchObject({ tipo: 'orden', orden: ['b', 'a', 'c'], rondas: [{ length: 3 }, { length: 2 }] })
+  test('cada quien lanza por su orden y los empatados vuelven a lanzar', () => {
+    let e = crearPartida({ partida: 'X', jugadores: gente(3) }, semilla(1)).estado
+    comprobarInvariantes(e)
+    const tira = (id: string, ...d: number[]) => { const r = hacer(e, id, { tipo: 'tirar' }, dados(...d)); e = r.e; return r.ev }
+    const cola = () => colaSorteo(cima(e) as FaseSorteo).map(p => p.id + (p.suma ?? '') + (p.empatado ? '=' : '')).join(' ')
+    expect(esperandoA(e)).toEqual(['a'])
+    falla(e, 'b', { tipo: 'tirar' }, /turno/)
+    falla(e, 'a', { tipo: 'terminarTurno' }, /tirar|pendiente/)
+    expect(tira('a', 2, 3)).toEqual([{ tipo: 'dados', jugador: 'a', dados: [2, 3], doble: false, sorteo: true }])
+    expect(cola()).toBe('a5 b c')
+    tira('b', 6, 6)
+    expect(cola()).toBe('b12 a5 c')
+    expect(tira('c', 1, 4).at(-1)).toEqual({ tipo: 'empate', jugadores: ['a', 'c'] })
+    expect(cola()).toBe('b12 a5= c5=')
+    expect(esperandoA(e)).toEqual(['a'])
+    tira('a', 1, 1)
+    expect(cola()).toBe('b12 a2 c5=')
+    const fin = tira('c', 5, 5)
+    expect(e.jugadores.map(j => j.id)).toEqual(['b', 'c', 'a'])
+    expect(fin[1]).toMatchObject({ tipo: 'orden', orden: ['b', 'c', 'a'], rondas: [{ length: 3 }, { length: 2 }] })
+    expect(fin.at(-1)).toEqual({ tipo: 'turno', jugador: 'b' })
+    expect(e.fases).toEqual([{ tipo: 'tirar' }])
+  })
+  test('quien se va durante el sorteo no lo detiene', () => {
+    let e = crearPartida({ partida: 'X', jugadores: gente(3) }, semilla(1)).estado
+    e = hacer(e, 'a', { tipo: 'tirar' }, dados(1, 2)).e
+    const r = retirarJugador(e, 'b')
+    if (!r.ok) throw new Error(r.error)
+    comprobarInvariantes(r.estado)
+    e = hacer(r.estado, 'c', { tipo: 'tirar' }, dados(6, 2)).e
+    expect(e.jugadores.map(j => j.id)).toEqual(['c', 'a', 'b'])
+    expect(jug(e, 'b')).toMatchObject({ activo: false, efectivo: 0 })
   })
   test.each([
     ['un solo jugador', { partida: 'X', jugadores: gente(1) }, /2 a 8/],
