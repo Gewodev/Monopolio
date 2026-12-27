@@ -21,7 +21,7 @@ import { Subasta } from './Subasta.tsx'
 import { Fin } from './Fin.tsx'
 
 /** El módulo de los dados se carga aparte para que la entrada pese poco. */
-const Dados3D = diferido(() => import('./Dados3D.tsx').then(m => m.Dados3D), <div class="dados-mano" />)
+export const Dados3D = diferido(() => import('./Dados3D.tsx').then(m => m.Dados3D), <div class="dados-mano" />)
 
 export interface PropsEscena {
   mesa: MesaCelular

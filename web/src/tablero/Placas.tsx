@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { casillas, faseDe, esperandoA, MAX_INTENTOS_COMISARIA, patrimonio, propiedadesDe, tratoAparte, type Estado, type Jugador } from '@soles/motor'
+import { casillas, cima, faseDe, esperandoA, MAX_INTENTOS_COMISARIA, patrimonio, propiedadesDe, tratoAparte, type Estado, type Jugador } from '@soles/motor'
 import { colorDe, soles } from '../comun/catalogo.ts'
 import type { Asiento, MesaTablero } from '../comun/contrato.ts'
 import { Casa, Hotel } from '../comun/Obra.tsx'
@@ -75,7 +75,7 @@ export function Placas({ mesa, estado }: { mesa: MesaTablero; estado: Estado }) 
   const mitad = Math.ceil(e.jugadores.length / 2)
   const niveles = (id: string) => Object.values(e.titulos).reduce((n, t) => (t.dueno === id ? { casas: n.casas + (t.nivel < 5 ? t.nivel : 0), hoteles: n.hoteles + (t.nivel === 5 ? 1 : 0) } : n), { casas: 0, hoteles: 0 })
   // El orden se está sorteando: las placas entran cuando ya se sabe quién va primero.
-  if (mesa.animando.value && !alDia) return null
+  if (cima(e).tipo === 'sorteo') return null
   return (
     <>
       {[e.jugadores.slice(0, mitad), e.jugadores.slice(mitad)].map((lado, k) => (

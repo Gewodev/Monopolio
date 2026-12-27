@@ -1,9 +1,9 @@
 import { memo } from 'preact/compat'
 import type { ComponentChildren } from 'preact'
 import { useEffect, useRef } from 'preact/hooks'
-import { casillas, esPropiedad, titulo, type Casilla, type Vista } from '@soles/motor'
+import { casillas, cima, colaSorteo, esPropiedad, titulo, type Casilla, type Evento, type Vista } from '@soles/motor'
 import type { Asiento } from '../comun/contrato.ts'
-import { colorDe } from '../comun/catalogo.ts'
+import { colorDe, soles } from '../comun/catalogo.ts'
 import { Icono, type NombreIcono } from '../comun/Icono.tsx'
 import { Retrato } from '../comun/Retrato.tsx'
 import { sitio } from '../jugador/Mapa.tsx'
@@ -33,6 +33,28 @@ export function centroDe(id: number, t: Talla): { x: number; y: number } {
   return { x: eje(c, t.ancho, m.lado, m.paso), y: eje(f, t.alto, m.fondo, m.piso) }
 }
 
+/** El tablero se mira desde lo alto, un poco inclinado hacia quien juega: lo de adelante se ve algo más grande. */
+const INCLINA = 24, SENO = Math.sin((INCLINA * Math.PI) / 180), COSENO = Math.cos((INCLINA * Math.PI) / 180)
+/** Distancia de la cámara, en altos de tablero. */
+const DISTANCIA = 2.4
+const ESCALA = (y: number) => 1 / (1 - (y * SENO) / DISTANCIA)
+/** Cuánto ocupa el tablero inclinado respecto a su tamaño plano. */
+export const OCUPA = { ancho: ESCALA(0.5), alto: (COSENO * (ESCALA(0.5) + ESCALA(-0.5))) / 2 }
+/** Dónde se ve en pantalla un punto del tablero plano. */
+export function proyectar(x: number, y: number, t: Talla): { x: number; y: number; s: number } {
+  const dy = y / t.alto - 0.5, s = ESCALA(dy)
+  return { x: (x - t.ancho / 2) * s + (t.ancho * OCUPA.ancho) / 2, y: t.alto * (dy * s + 0.5 * ESCALA(-0.5)) * COSENO, s }
+}
+/** Cuánto se acerca la cámara a la ficha que avanza. */
+const ACERCA = 1.32
+function camara(foco: number | null, t: Talla): string {
+  if (foco === null || ajustes.value.movimiento) return 'none'
+  const c = centroDe(foco, t), p = proyectar(c.x, c.y, t), w = t.ancho * OCUPA.ancho, h = t.alto * OCUPA.alto
+  // Sin pasarse del borde: nunca se ve más allá del tablero
+  const lleva = (de: number, total: number) => { const tope = ((ACERCA - 1) * total) / 2; return Math.max(-tope, Math.min(tope, (total / 2 - de) * ACERCA * 0.8)) }
+  return `translate(${lleva(p.x, w).toFixed(1)}px, ${lleva(p.y, h).toFixed(1)}px) scale(${ACERCA})`
+}
+
 interface PropsCasilla {
   c: Casilla; talla: Talla; color: string | null; tinta: string | null; mia: boolean; nivel: number; hipotecada: boolean
   luz: boolean; aqui: boolean; dicho: string; alTocar: (id: number) => void
@@ -57,7 +79,7 @@ const UnaCasilla = memo(function UnaCasilla({ c, talla, color, tinta, mia, nivel
 })
 
 /** Una ficha de pie sobre el tablero: salta de casilla en casilla. */
-function Ficha({ a, x, y, tam, yo, turno, casilla, lejos }: { a: Asiento; x: number; y: number; tam: number; yo: boolean; turno: boolean; casilla: number; lejos: boolean }) {
+function Ficha({ a, x, y, tam, yo, turno, casilla, lejos, nombre, abajo }: { a: Asiento; x: number; y: number; tam: number; yo: boolean; turno: boolean; casilla: number; lejos: boolean; /** Con la casilla llena solo se nombra a quien juega. */ nombre: string | null; abajo: boolean }) {
   const pie = useRef<HTMLSpanElement>(null), antes = useRef(casilla)
   useEffect(() => {
     const d = Math.abs(casilla - antes.current)
@@ -68,8 +90,8 @@ function Ficha({ a, x, y, tam, yo, turno, casilla, lejos }: { a: Asiento; x: num
     sonar('toque', { volumen: 0.5, tono: 0.9 + Math.random() * 0.25 })
   }, [casilla])
   return (
-    <span class={`tf${yo ? ' yo' : ''}${turno ? ' turno' : ''}${lejos ? ' lejos' : ''}`} style={{ '--f': `${tam}px`, '--c': colorDe(a.color).hex, transform: `translate(${x}px, ${y}px)`, zIndex: Math.round(y) + (yo ? 3 : 0) }} aria-hidden="true">
-      <i /><span ref={pie}><Retrato ficha={a.ficha} acabado={a.acabado} color={a.color} nombre={a.nombre} /></span>
+    <span class={`tf${yo ? ' yo' : ''}${turno ? ' turno' : ''}${lejos ? ' lejos' : ''}`} style={{ '--f': `${tam}px`, '--c': colorDe(a.color).hex, '--t': colorDe(a.color).tinta, transform: `translate(${x}px, ${y}px)`, zIndex: Math.round(y) + (yo ? 3 : 0) }} aria-hidden="true">
+      <i /><span ref={pie} data-quien={a.id}><Retrato ficha={a.ficha} acabado={a.acabado} color={a.color} nombre={a.nombre} /></span>{nombre && <b class={abajo ? 'abajo' : ''}>{nombre}</b>}
     </span>
   )
 }
@@ -82,28 +104,60 @@ function acomodar(n: number): { sitios: [number, number][]; escala: number } {
   return { sitios: Array.from({ length: n }, (_, i) => [((i % cols) - (cols - 1) / 2) * (cols === 3 ? 0.31 : 0.4), (Math.floor(i / cols) - (filas - 1) / 2) * 0.34]), escala: cols === 3 ? 0.58 : 0.68 }
 }
 
-/** El tablero visto desde arriba: las 36 casillas se tocan y el centro es el escenario de lo que pasa. */
-export function TableroVivo({ vista, vivo, yo, asientos, talla, luz, alTocar, children }: {
-  vista: Vista; vivo: Vivo; yo: string; asientos: Asiento[]; talla: Talla; /** Casilla de la que se está hablando. */ luz: number | null; alTocar: (id: number) => void; children: ComponentChildren
+type Listo = Extract<Evento, { tipo: 'orden' }> | null
+
+/** Todos los jugadores, sobre el mapa y en el orden en que juegan. En el sorteo la fila se reordena con lo que saca cada quien. */
+function Puestos({ vista, vivo, yo, de, listo }: { vista: Vista; vivo: Vivo; yo: string; de: Map<string, Asiento>; listo: Listo }) {
+  const f = cima(vista)
+  // Al anunciar el orden, la vista aún no trae la última tirada: manda lo que dice el anuncio
+  const cola = listo ? listo.orden.map(id => { const d = listo.rondas[0]?.find(t => t.jugador === id)?.dados; return { id, suma: d ? d[0] + d[1] : null, empatado: false } }) : f.tipo === 'sorteo' ? colaSorteo(f) : null
+  const juega = listo ? listo.orden[0] : vivo.turno
+  const orden = cola ? cola.map(p => p.id) : vista.jugadores.map(j => j.id)
+  // Más de cinco no caben con su nombre en una fila; en el sorteo basta con la ficha y lo que sacó
+  const cols = orden.length > 5 && !cola ? Math.ceil(orden.length / 2) : orden.length
+  // Siempre en el orden de los asientos: así cada quien camina a su puesto en vez de saltar
+  return (
+    <ol class={`puestos${orden.length > 5 ? (cola ? ' muchos sin-nombre' : ' dos-filas') : orden.length > 3 ? ' muchos' : ''}`} style={{ '--n': cols }} aria-label={cola ? 'Orden del sorteo' : 'Jugadores'}>{[...de.values()].filter(a => orden.includes(a.id)).map(a => {
+      const j = vista.jugadores.find(x => x.id === a.id)!, c = colorDe(a.color), tiro = cola?.find(p => p.id === a.id)
+      return <li key={a.id} class={`${juega === a.id ? 'juega' : ''}${a.id === yo ? ' mio' : ''}${tiro?.empatado ? ' empata' : ''}${j.activo ? '' : ' quebro'}${a.conectado ? '' : ' sin-red'}`} style={{ '--c': c.hex, '--t': c.tinta, '--i': orden.indexOf(a.id) % cols, '--y': Math.floor(orden.indexOf(a.id) / cols) }}>
+        <Retrato ficha={a.ficha} acabado={a.acabado} color={a.color} nombre={a.nombre} /><span><b>{a.id === yo ? 'Tú' : a.nombre}</b>
+          <small key={tiro ? `s${tiro.suma}` : 'd'}>{tiro ? (orden.length > 5 ? tiro.suma ?? '?' : tiro.empatado ? 'Empate' : tiro.suma === null ? 'Falta' : <><i>Sacó </i>{tiro.suma}</>) : !j.activo ? 'Quebró' : !a.conectado ? 'Sin red' : soles(vivo.efectivo[a.id] ?? j.efectivo)}</small></span>
+      </li>
+    })}</ol>
+  )
+}
+
+/** El tablero desde lo alto: las 36 casillas se tocan, las fichas están de pie con su nombre y el centro es el escenario de lo que pasa. */
+export function TableroVivo({ vista, vivo, yo, asientos, talla, luz, listo, alTocar, children }: {
+  vista: Vista; vivo: Vivo; yo: string; asientos: Asiento[]; talla: Talla; /** Casilla de la que se está hablando. */ luz: number | null; /** El orden recién sorteado, mientras se anuncia. */ listo: Listo; alTocar: (id: number) => void; children: ComponentChildren
 }) {
   const m = marco(talla), de = new Map(asientos.map(a => [a.id, a]))
   const activos = vista.jugadores.filter(j => j.activo && de.has(j.id))
-  const chica = Math.min(m.paso, m.fondo, m.lado) * (m.vertical ? 1.05 : 0.98)
+  const chica = Math.min(m.paso, m.fondo, m.lado) * (m.vertical ? 1.12 : 1.1)
+  // El centro no se inclina: ahí se lee y se toca. Ocupa lo que se ve del mapa
+  const arriba = proyectar(m.lado, m.fondo, talla), abajo = proyectar(m.lado, talla.alto - m.fondo, talla), w = talla.ancho * OCUPA.ancho
   return (
-    <div class={`tv${m.vertical ? ' vertical' : ''}`} style={{ width: talla.ancho, height: talla.alto, gridTemplate: `${m.fondo}px repeat(${LADO - 1}, minmax(0, 1fr)) ${m.fondo}px / ${m.lado}px repeat(${LADO - 1}, minmax(0, 1fr)) ${m.lado}px` }}>
-      {casillas.map(c => {
-        const dueno = vivo.dueno[c.id] ?? null, a = dueno ? de.get(dueno) : undefined, tono = a ? colorDe(a.color) : null
-        const hipotecada = esPropiedad(c) && titulo(vista, c.id).hipotecada
-        return <UnaCasilla key={c.id} c={c} talla={talla} color={tono?.hex ?? null} tinta={tono?.tinta ?? null} mia={dueno === yo} nivel={vivo.nivel[c.id] ?? 0} hipotecada={hipotecada} luz={luz === c.id} aqui={vivo.casilla[yo] === c.id}
-          dicho={`${c.nombre}${esPropiedad(c) ? (dueno ? `, de ${nombreDe(vista, dueno, yo)}` : ', libre') : ''}`} alTocar={alTocar} />
-      })}
-      <div class="tv-centro">{children}</div>
-      {activos.map(j => {
-        const casilla = vivo.casilla[j.id] ?? j.casilla, juntos = activos.filter(x => (vivo.casilla[x.id] ?? x.casilla) === casilla)
-        const { sitios, escala } = acomodar(juntos.length), [dx, dy] = sitios[juntos.indexOf(j)]!, { x, y } = centroDe(casilla, talla)
-        const { gridColumn: c, gridRow: f } = sitio(casilla), w = c === 1 || c === LADO + 1 ? m.lado : m.paso, h = f === 1 || f === LADO + 1 ? m.fondo : m.piso
-        return <Ficha key={j.id} a={de.get(j.id)!} x={x + dx * Math.max(w, chica)} y={y + dy * Math.max(h, chica)} tam={chica * escala} yo={j.id === yo} turno={vivo.turno === j.id} casilla={casilla} lejos={!de.get(j.id)!.conectado} />
-      })}
+    <div class={`tv${m.vertical ? ' vertical' : ''}${vivo.foco !== null ? ' de-cerca' : ''}`} style={{ width: w, height: talla.alto * OCUPA.alto }}>
+      <div class="tv-camara" style={{ transform: camara(vivo.foco, talla) }}>
+        <div class="tv-plano" style={{ width: talla.ancho, height: talla.alto, left: (w - talla.ancho) / 2, top: proyectar(0, talla.alto / 2, talla).y - talla.alto / 2, transform: `perspective(${talla.alto * DISTANCIA}px) rotateX(${INCLINA}deg)`, gridTemplate: `${m.fondo}px repeat(${LADO - 1}, minmax(0, 1fr)) ${m.fondo}px / ${m.lado}px repeat(${LADO - 1}, minmax(0, 1fr)) ${m.lado}px` }}>
+          {casillas.map(c => {
+            const dueno = vivo.dueno[c.id] ?? null, a = dueno ? de.get(dueno) : undefined, tono = a ? colorDe(a.color) : null
+            const hipotecada = esPropiedad(c) && titulo(vista, c.id).hipotecada
+            return <UnaCasilla key={c.id} c={c} talla={talla} color={tono?.hex ?? null} tinta={tono?.tinta ?? null} mia={dueno === yo} nivel={vivo.nivel[c.id] ?? 0} hipotecada={hipotecada} luz={luz === c.id} aqui={vivo.casilla[yo] === c.id}
+              dicho={`${c.nombre}${esPropiedad(c) ? (dueno ? `, de ${nombreDe(vista, dueno, yo)}` : ', libre') : ''}`} alTocar={alTocar} />
+          })}
+          <div class="tv-mapa" />
+        </div>
+        <div class="tv-centro" style={{ left: arriba.x, top: arriba.y, width: w - 2 * arriba.x, height: abajo.y - arriba.y }}><Puestos vista={vista} vivo={vivo} yo={yo} de={de} listo={listo} />{children}</div>
+        {activos.map(j => {
+          const casilla = vivo.casilla[j.id] ?? j.casilla, juntos = activos.filter(x => (vivo.casilla[x.id] ?? x.casilla) === casilla)
+          const { sitios, escala } = acomodar(juntos.length), [dx, dy] = sitios[juntos.indexOf(j)]!, { x, y } = centroDe(casilla, talla)
+          const { gridColumn: c, gridRow: f } = sitio(casilla), ancho = c === 1 || c === LADO + 1 ? m.lado : m.paso, alto = f === 1 || f === LADO + 1 ? m.fondo : m.piso
+          const p = proyectar(x + dx * Math.max(ancho, chica), y + dy * Math.max(alto, chica), talla), turno = vivo.turno === j.id
+          return <Ficha key={j.id} a={de.get(j.id)!} x={p.x} y={p.y} tam={chica * escala * p.s} yo={j.id === yo} turno={turno} casilla={casilla} lejos={!de.get(j.id)!.conectado} abajo={f === 1}
+            nombre={turno || juntos.length < 3 ? (j.id === yo ? 'Tú' : de.get(j.id)!.nombre) : null} />
+        })}
+      </div>
     </div>
   )
 }

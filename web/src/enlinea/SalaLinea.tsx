@@ -70,7 +70,7 @@ export function SalaLinea({ mesa, info, yo }: { mesa: MesaCelular; info: InfoSal
         <button type="button" class="boton oscuro" onClick={() => setOpciones(true)}><Icono nombre="ajustes" tam={22} />Opciones</button>
         {manda ? <button type="button" class="boton accion" disabled={faltan > 0} onClick={() => { if (esCelular()) void aPantallaLlena(); mesa.mandar({ que: 'empezar' }) }}>Empezar</button>
           : <button type="button" class="boton oscuro" onClick={() => setCambia(true)}><Icono nombre="editar" tam={22} />Mi personaje</button>}
-        <button type="button" class="boton contorno" onClick={() => { mesa.salir(); location.assign('/linea') }}>Salir</button>
+        <button type="button" class="boton contorno" onClick={() => { mesa.salir(); location.assign('/') }}>Salir</button>
       </footer>
 
       <Globos mesa={mesa} asientos={info.asientos} />

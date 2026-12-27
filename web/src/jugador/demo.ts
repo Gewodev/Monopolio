@@ -1,6 +1,6 @@
 import { computed, signal } from '@preact/signals'
 import {
-  accionesPermitidas, accionPorDefecto, aplicar, COMISARIA, configInicial, crearPartida, cima, esperandoA,
+  accionesPermitidas, accionPorDefecto, aplicar, COMISARIA, configInicial, crearPartida, sortearTurnos, cima, esperandoA,
   prediosDe, propiedad, propiedades, vistaPublica, type Accion, type Estado, type Evento, type Vista,
 } from '@soles/motor'
 import type { Acabado, Asiento, Gesto, InfoSala, MesaCelular, Perfil } from '../comun/contrato.ts'
@@ -9,7 +9,7 @@ import type { Acabado, Asiento, Gesto, InfoSala, MesaCelular, Perfil } from '../
  * Mesa de mentira para ver cada situación sin tablero: el motor real corre en memoria.
  * Solo se usa en desarrollo (`/jugar?demo=compra`). Jugador "yo" es quien mira; los demás juegan solos.
  */
-export const ESCENARIOS = ['compra', 'subasta', 'deuda', 'trato', 'comisaria', 'rica', 'sala', 'fin', 'segundo', 'empate', 'acabo', 'ultima', 'colocar', 'partida', 'cobro', 'pago', 'carta', 'espera', 'cambio', 'ideas', 'propio', 'peaje', 'debes', 'corto', 'puja', 'sinefectivo', 'truque', 'quiebra', 'cierres', 'corte', 'propuesto'] as const
+export const ESCENARIOS = ['sorteo', 'compra', 'subasta', 'deuda', 'trato', 'comisaria', 'rica', 'sala', 'fin', 'segundo', 'acabo', 'ultima', 'colocar', 'partida', 'cobro', 'pago', 'carta', 'espera', 'cambio', 'ideas', 'propio', 'peaje', 'debes', 'corto', 'puja', 'sinefectivo', 'truque', 'quiebra', 'cierres', 'corte', 'propuesto'] as const
 export type Escenario = (typeof ESCENARIOS)[number]
 
 const COLOR_DE: Record<string, string> = { yo: 'carmin', rosa: 'anil', bruno: 'maiz', tito: 'hoja' }
@@ -20,6 +20,10 @@ const PERSONAS = [
   { id: 'bruno', nombre: 'Bruno', ficha: 'torito' },
   { id: 'tito', nombre: 'Tito', ficha: 'cajon' },
 ]
+
+// `&n=8` llena la mesa, solo para el sorteo
+const OTROS = [['luis', 'Luis', 'sombrero', 'cantuta'], ['marisol', 'Marisol', 'mototaxi', 'turquesa'], ['beto', 'Beto', 'totora', 'naranja'], ['yola', 'Yola', 'gallito', 'morado']] as const
+for (const [id, nombre, ficha, color] of OTROS.slice(0, Math.max(0, +(new URLSearchParams(globalThis.location?.search ?? '').get('n') ?? 4) - 4))) { PERSONAS.push({ id, nombre, ficha }); COLOR_DE[id] = color }
 
 const idCasillas = propiedades.filter(p => p.tipo === 'predio').map(p => p.id)
 const primeraDe = (grupo: string): number => prediosDe(grupo as Parameters<typeof prediosDe>[0])[0]?.id ?? idCasillas[0]!
@@ -151,12 +155,12 @@ function preparar(escenario: Escenario, e: Estado): void {
       ;[e.jugadores[idx('yo')], e.jugadores[e.turno]] = [e.jugadores[e.turno]!, yo]
       e.fases = [{ tipo: 'tirar' }]
       break
-    case 'fin': case 'segundo': case 'empate': {
+    case 'fin': case 'segundo': {
       const orden = escenario === 'segundo' ? ['rosa', 'yo', 'bruno', 'tito'] : ['yo', 'rosa', 'bruno', 'tito']
       poseer(orden[0]!, prediosDe('imperial').map(p => p.id), 3); poseer(orden[0]!, [idCasillas[0]!]); poseer(orden[1]!, prediosDe('norte').map(p => p.id), 1)
       e.jugadores.forEach(j => { j.efectivo = { [orden[0]!]: 1240, [orden[1]!]: 865, bruno: 410 }[j.id] ?? 0 })
       Object.assign(e.jugadores[idx('tito')]!, { activo: false }); e.eliminados = ['tito']
-      e.fases = [{ tipo: 'fin', motivo: 'tiempo', ganadores: orden.slice(0, escenario === 'empate' ? 2 : 1), clasificacion: orden }]
+      e.fases = [{ tipo: 'fin', motivo: 'tiempo', ganadores: [orden[0]!], clasificacion: orden }]
       break
     }
     default:
@@ -172,8 +176,9 @@ export function crearMesaDemo(escenario: string): MesaCelular {
   const azar = Math.random
   let estado: Estado | null = null
   if (!enSala) {
-    const { estado: e } = crearPartida({ partida: 'DEMO', jugadores: PERSONAS, config: configInicial }, azar)
-    preparar(sel, e)
+    const nueva = crearPartida({ partida: 'DEMO', jugadores: PERSONAS, config: configInicial }, azar).estado
+    const e = sel === 'sorteo' ? nueva : sortearTurnos(nueva, azar).estado
+    if (sel !== 'sorteo') preparar(sel, e)
     estado = e
   }
 

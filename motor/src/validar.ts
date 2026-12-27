@@ -1,7 +1,7 @@
 import type { Accion } from './acciones.ts'
 import {
   activos, admiteTratos, bajada, costoLevantarDe, deTurno, faseDe, grupoConstruido, HOTEL, interes, jugador, liquidable, MAX_TRATOS_POR_TURNO,
-  faseMesa, minimoPuja, nivelesDe, propiedadesDe, sitiosPara, tieneGrupo, titulo, tratosLibres, tratosPendientes,
+  faseMesa, minimoPuja, nivelesDe, propiedadesDe, sitiosPara, tieneGrupo, titulo, tratosPendientes,
 } from './consultas.ts'
 import { casillas, economia, esPropiedad, grupos, nombresGrupos, propiedad } from './datos.ts'
 import type { Construccion, FaseDeuda, Lote, Propiedad, Vista } from './tipos.ts'
@@ -32,7 +32,6 @@ export function puedeProponer(e: Vista, id: string): string | null {
   const f = faseMesa(e), pendientes = tratosPendientes(e)
   const momento = admiteTratos(f) || (f.tipo === 'deuda' && f.deudor === id && !pendientes.length)
   if (!momento) return 'Ahora no es momento de negociar.'
-  if (!tratosLibres(e) && deTurno(e).id !== id && f.tipo !== 'deuda') return `En esta mesa se propone en tu turno, o cuando ${deTurno(e).nombre} permita intercambios.`
   if (pendientes.some(t => t.de === id)) return 'Espera la respuesta a tu cambio, o retíralo.'
   return tope(e, id)
 }
@@ -104,7 +103,7 @@ export function revisar(e: Vista, id: string, a: Accion): string | null {
   switch (a.tipo) {
     case 'tirar':
       if (!esTurno) return 'No es tu turno.'
-      return f.tipo === 'tirar' ? null : 'Ahora no toca tirar.'
+      return f.tipo === 'tirar' || f.tipo === 'sorteo' ? null : 'Ahora no toca tirar.'
     case 'pagarFianza':
     case 'usarSalvoconducto':
       if (!esTurno) return 'No es tu turno.'
@@ -168,11 +167,6 @@ export function revisar(e: Vista, id: string, a: Accion): string | null {
       if (!titulo(e, a.casilla).hipotecada) return 'No está hipotecada.'
       return j.efectivo >= costoLevantarDe(e, a.casilla) ? null : SIN_EFECTIVO
     }
-    case 'permitirTratos': {
-      const no = turnoLibre(e, id)
-      if (no) return no
-      return tratosLibres(e) ? 'Los intercambios ya están permitidos.' : null
-    }
     case 'proponerTrato':
       return puedeProponer(e, id) ?? (yaPropuso(e, a.para, id) ? `${jugador(e, a.para).nombre} ya te propuso un cambio. Respóndele primero.` : revisarTrato(e, id, a.para, a.doy, a.recibo))
     case 'contraofertar':
@@ -223,7 +217,7 @@ export function accionesPermitidas(e: Vista, id: string): Opcion[] {
     { tipo: 'comprar' }, { tipo: 'rechazarCompra' }, { tipo: 'retirarse' },
     { tipo: 'pagarDeuda' }, { tipo: 'declararBancarrota' },
     ...tratos.flatMap(({ id: trato }): AccionLista[] => [{ tipo: 'aceptarTrato', trato }, { tipo: 'rechazarTrato', trato }, { tipo: 'retirarTrato', trato }]),
-    { tipo: 'permitirTratos' }, { tipo: 'terminarTurno' },
+    { tipo: 'terminarTurno' },
     ...mias.flatMap((casilla): AccionLista[] => [
       { tipo: 'colocar', casilla }, { tipo: 'construir', casilla }, { tipo: 'venderConstruccion', casilla },
       { tipo: 'hipotecar', casilla }, { tipo: 'levantarHipoteca', casilla },
@@ -244,7 +238,7 @@ export function accionesPermitidas(e: Vista, id: string): Opcion[] {
 export function accionPorDefecto(e: Vista, id: string): Accion | null {
   const f = faseDe(e, id)
   switch (f.tipo) {
-    case 'tirar': return deTurno(e).id === id ? { tipo: 'tirar' } : null
+    case 'sorteo': case 'tirar': return deTurno(e).id === id ? { tipo: 'tirar' } : null
     case 'administrar': return deTurno(e).id === id ? { tipo: 'terminarTurno' } : null
     case 'decidirCompra': return deTurno(e).id === id ? { tipo: 'rechazarCompra' } : null
     case 'subasta': return f.enPie.includes(id) && f.lider !== id ? { tipo: 'retirarse' } : null

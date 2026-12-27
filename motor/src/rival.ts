@@ -88,6 +88,7 @@ export function decidir(v: Vista, id: string, pide: (casilla: number) => boolean
   }
 
   switch (f.tipo) {
+    case 'sorteo': return de('tirar')
     case 'tirar': {
       if (yo.comisaria !== null) {
         if (yo.salvoconductos.length > 0 && tiene('usarSalvoconducto')) return { tipo: 'usarSalvoconducto' }

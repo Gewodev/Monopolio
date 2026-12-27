@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { faseDe, tratosPendientes, type Accion, type Vista } from '@soles/motor'
 import { Anfitrion } from '../comun/Anfitrion.tsx'
 import type { Asiento, Gesto, InfoSala, MesaCelular } from '../comun/contrato.ts'
+import { useAtras } from '../comun/aplicacion.ts'
 import { soles } from '../comun/catalogo.ts'
 import { Casa, Hotel } from '../comun/Obra.tsx'
 import { Icono, type NombreIcono } from '../comun/Icono.tsx'
@@ -17,7 +18,7 @@ import { cierreDe, VerCierre, type Cierre } from '../jugador/Cierres.tsx'
 import { Billetera } from '../jugador/Dinero.tsx'
 import { Construir, EscenaDe, textoEscena } from '../jugador/Escenas.tsx'
 import { Gente } from '../jugador/Gente.tsx'
-import { Disco, Tacos, tono } from '../jugador/piezas.tsx'
+import { Disco, tono } from '../jugador/piezas.tsx'
 import { sonidosDe } from '../jugador/sonidos.ts'
 import { claveEscena, contar, miEstado, nombreDe } from '../jugador/util.ts'
 import { Centro } from './Centro.tsx'
@@ -25,7 +26,7 @@ import type { Cola } from './cola.ts'
 import { Final } from './Final.tsx'
 import { Decir, Globos } from './Saludos.tsx'
 import { Opciones } from './Opciones.tsx'
-import { TableroChico, TableroVivo, type Talla } from './TableroVivo.tsx'
+import { OCUPA, TableroChico, TableroVivo, type Talla } from './TableroVivo.tsx'
 
 type Cajon = 'propiedades' | 'cambios' | 'jugadores' | 'ajustes'
 const LENGUETAS: { id: Cajon; texto: string; icono: NombreIcono }[] = [
@@ -45,7 +46,7 @@ function useTalla(): [(el: HTMLElement | null) => void, Talla | null] {
     const medir = () => {
       const w = el.clientWidth, h = el.clientHeight
       if (w < 100 || h < 100) return
-      const alto = Math.floor(Math.min(h, w / (w < 440 ? 0.86 : 0.98))), ancho = Math.floor(Math.min(w, alto * 1.38))
+      const cabe = w / OCUPA.ancho, alto = Math.floor(Math.min(h / OCUPA.alto, cabe / (w < 440 ? 0.8 : 0.98))), ancho = Math.floor(Math.min(cabe, alto * 1.5))
       setTalla(t => (t && t.ancho === ancho && t.alto === alto ? t : { ancho, alto }))
     }
     medir()
@@ -101,16 +102,11 @@ export function Partida({ mesa, cola, info, yo }: { mesa: MesaCelular; cola: Col
   useEffect(() => mesa.alNegar(motivo => { sonar('error'); avisar({ id: Date.now(), texto: motivo, tono: 'mal' }) }), [mesa])
 
   // El gesto o botón de volver no saca de la partida por accidente: cierra lo abierto o muestra las opciones
-  useEffect(() => {
-    history.pushState({ partida: true }, '')
-    const atras = () => {
-      history.pushState({ partida: true }, '')
-      setCarta(null); setObra(null); setBilletera(false); setVer(null)
-      setCajon(c => (c ? null : 'ajustes'))
-    }
-    addEventListener('popstate', atras)
-    return () => removeEventListener('popstate', atras)
-  }, [])
+  useAtras(() => {
+    const algo = !!carta || !!obra || billetera || ver !== null
+    setCarta(null); setObra(null); setBilletera(false); setVer(null)
+    setCajon(c => (c || algo ? null : 'ajustes'))
+  })
   // Con la partida en otra pestaña o la app detrás, el título avisa
   useEffect(() => {
     const titulo = document.title
@@ -163,25 +159,25 @@ export function Partida({ mesa, cola, info, yo }: { mesa: MesaCelular; cola: Col
   return (
     <main class={`juego linea${quien === yo ? ' mi-turno-linea' : ''}`} style={tono(asiento)}>
       <div class="linea-mesa" inert={ancha || !!carta || !!obra || billetera}>
-        <section class={`yo-linea${quien === yo ? ' juega' : ''}`} aria-label="Tú" data-quien={yo}>
+        <section class={`yo-linea${quien === yo ? ' juega' : ''}`} aria-label="Tú">
           <Disco a={asiento} tam={52} /><p><b>{jugador?.nombre}</b><small>{ocupada ? (quien === yo ? 'Es tu turno' : 'Esperas tu turno') : miEstado(vista, yo, esperando)}</small></p>
           <span class="yo-tiene" aria-label={`${cuenta.terrenos} terrenos, ${cuenta.casas} casas y ${cuenta.hoteles} hoteles`}><span><Icono nombre="cartas" tam={16} />{cuenta.terrenos}</span><span><Casa alto={13} />{cuenta.casas}</span><span><Hotel alto={13} />{cuenta.hoteles}</span></span>
           <Decir mesa={mesa} />
         </section>
-        <Otros vista={vista} vivo={vivo.efectivo} turno={quien} yo={yo} asientos={asientos} anfitrion={info.anfitrion ?? null} alTocar={() => setCajon('jugadores')} />
         <div class="hueco" ref={hueco}>
-          {talla && <TableroVivo vista={vista} vivo={vivo} yo={yo} asientos={asientos} talla={talla} luz={hablando ?? null} alTocar={tocarCasilla}>
+          {talla && <TableroVivo vista={vista} vivo={vivo} yo={yo} asientos={asientos} talla={talla} luz={hablando ?? null} listo={momento?.tipo === 'orden' ? momento.ev : null} alTocar={tocarCasilla}>
             <Centro mesa={mesa} vista={vista} vivo={vivo} momento={momento} ocupada={ocupada} opciones={opciones} esperando={esperando} yo={yo} asientos={asientos} tiro={tiro} ver={ver} noticia={noticia} jugar={jugar}
-              cerrarVer={() => setVer(null)} seguir={() => cola.seguir()} abrir={abrir} pedir={pedir} construir={setObra} irACambiar={() => setCajon('cambios')} volver={vuelve && { texto: vuelve.texto, alTocar: () => { setBorrador(BORRADOR); setCerrada(null) } }} />
+              cerrarVer={() => setVer(null)} seguir={() => cola.seguir()} abrir={abrir} pedir={pedir} construir={setObra} volver={vuelve && { texto: vuelve.texto, alTocar: () => { setBorrador(BORRADOR); setCerrada(null) } }} />
           </TableroVivo>}
         </div>
         <button type="button" class="plata-linea" aria-label={`Tu dinero: ${soles(vivo.efectivo[yo] ?? 0)}. Abrir la billetera`} onClick={() => setBilletera(true)}>
           <small>Tu dinero</small><b><Contador valor={vivo.efectivo[yo] ?? 0} /></b>
           {delta && <span key={delta.id} class={`delta-linea ${delta.monto > 0 ? 'sube' : 'baja'}`} aria-hidden="true">{delta.monto > 0 ? '+' : '−'} {soles(Math.abs(delta.monto))}</span>}
         </button>
+        <ol class="reciente" aria-hidden="true">{historia.slice(0, 5).map(h => <li key={h.id} class={h.tono} style={tono(asientos.find(a => a.id === h.quien))}>{h.texto}</li>)}</ol>
         <nav class="lenguetas" aria-label="Lo tuyo y los demás">{LENGUETAS.map(l => (
           <button key={l.id} type="button" class={`de-${l.id}`} aria-expanded={cajon === l.id} onClick={() => setCajon(cajon === l.id ? null : l.id)}>
-            <Icono nombre={l.icono} tam={24} /><span>{l.texto}</span>{l.id === 'cambios' && mios > 0 && <i>{mios}</i>}{l.id === 'cambios' && !mios && vista.tratosPermitidos && <i class="punto" />}
+            <Icono nombre={l.icono} tam={24} /><span>{l.texto}</span>{l.id === 'cambios' && mios > 0 && <i>{mios}</i>}
           </button>
         ))}</nav>
       </div>
@@ -220,21 +216,6 @@ const Historia = ({ hechos, asientos }: { hechos: Hecho[]; asientos: Asiento[] }
 )
 
 const Fuera = () => <div class="aparte"><Anfitrion pose="saluda" quien="pareja" /><h2>Quedaste fuera</h2><p>Entregaste tu dinero y tus cartas. Mira cómo sigue la partida.</p></div>
-
-/** Los demás, en el orden en que juegan: su dinero y cuánto tienen. */
-function Otros({ vista, vivo, turno, yo, asientos, anfitrion, alTocar }: { vista: Vista; vivo: Record<string, number>; turno: string; yo: string; asientos: Asiento[]; anfitrion: string | null; alTocar: () => void }) {
-  const i = vista.jugadores.findIndex(j => j.id === yo), n = vista.jugadores.length
-  const orden = Array.from({ length: n - 1 }, (_, k) => vista.jugadores[(i + 1 + k) % n]!)
-  return (
-    <ul class={`otros-linea${orden.length > 4 ? ' muchos' : orden.length < 4 ? ' pocos' : ''}`}>{orden.map(j => {
-      const a = asientos.find(x => x.id === j.id), c = contar(vista, j.id)
-      return <li key={j.id} data-quien={j.id}><button type="button" class={`${turno === j.id ? 'juega' : ''}${j.activo ? '' : ' quebro'}${a && !a.conectado ? ' sin-red' : ''}`} style={tono(a)} onClick={alTocar}>
-        <Disco a={a} tam={32} /><span><b>{j.nombre}{anfitrion === j.id && <span class="solo-lectores">, anfitrión</span>}</b><small>{!j.activo ? 'Quebró' : a && !a.conectado ? 'Sin conexión' : <><strong>{soles(vivo[j.id] ?? j.efectivo)}</strong><em><Icono nombre="cartas" tam={12} />{c.terrenos}</em></>}</small></span>
-        {orden.length < 4 && j.activo && <Tacos vista={vista} de={j.id} />}
-      </button></li>
-    })}</ul>
-  )
-}
 
 function CajonLateral({ titulo, clase, alCerrar, children }: { titulo: string; clase: string; alCerrar: () => void; children: ComponentChildren }) {
   const raiz = useRef<HTMLElement>(null)

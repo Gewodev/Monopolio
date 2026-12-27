@@ -40,8 +40,6 @@ export interface Config {
   subastas: boolean
   /** Las multas e impuestos se juntan y se los lleva quien cae en el Mirador. */
   pozoMirador: boolean
-  /** Si está apagado, solo propone quien tiene el turno (o quien junta dinero para una deuda). */
-  tratosEnTurnoAjeno: boolean
   /** Lo mide el tablero; al cumplirse llama a `avisarTiempo`. */
   limiteMinutos: number | null
   /** Lo mide el tablero; al cumplirse juega `accionPorDefecto`. */
@@ -93,6 +91,13 @@ export type ObjetoSubasta =
   /** Última casa u hotel del banco: la pidió `solicitante` para `casilla`. */
   | { clase: Construccion; casilla: number; solicitante: string }
 
+/**
+ * Antes de empezar, cada quien lanza para saber el orden. `grupos` va del primer lugar al último: quienes siguen juntos
+ * están empatados (al comienzo, todos) y el primer grupo de varios es el que lanza. `ronda` son sus tiradas de ahora;
+ * `ultima`, lo último que sacó cada uno; `rondas`, las ya cerradas.
+ */
+export type FaseSorteo = { tipo: 'sorteo'; grupos: string[][]; ronda: Tiro[]; ultima: Record<string, [number, number]>; rondas: Tiro[][] }
+export interface Tiro { jugador: string; dados: [number, number] }
 export type FaseSubasta = { tipo: 'subasta'; objeto: ObjetoSubasta; enPie: string[]; lider: string | null; puja: number }
 export type FaseDeuda = { tipo: 'deuda'; deudor: string; partes: Parte[]; motivo: Motivo }
 /** `acuerdo`: la mesa decidió parar y contar. */
@@ -100,6 +105,7 @@ export type MotivoFin = 'bancarrota' | 'tiempo' | 'acuerdo'
 export type FaseFin = { tipo: 'fin'; motivo: MotivoFin; ganadores: string[]; clasificacion: string[] }
 /** Fases que esperan a alguien. */
 export type FaseDeEspera =
+  | FaseSorteo
   | { tipo: 'tirar' }
   | { tipo: 'administrar' }
   | { tipo: 'decidirCompra'; casilla: number }
@@ -137,8 +143,6 @@ export interface Estado {
   /** Pila: manda la última. La primera es la del turno. */
   fases: Fase[]
   siguienteTrato: number
-  /** Quien tiene el turno dejó que todos propongan cambios hasta que termine. Solo hace falta si `config.tratosEnTurnoAjeno` está apagado. */
-  tratosPermitidos?: true
   /** Tratos que esperan a que pase una subasta o una deuda: vuelven solos a la mesa. */
   tratosEnEspera?: Trato[]
   tiempoAgotado: boolean
@@ -148,9 +152,14 @@ export interface Estado {
 
 /** Lo que el tablero anima, en orden. */
 export type Evento =
-  | { tipo: 'orden'; rondas: { jugador: string; dados: [number, number] }[][]; orden: string[] }
+  /** Empieza el sorteo de turnos. */
+  | { tipo: 'sorteo'; jugadores: string[] }
+  /** Los que sacaron lo mismo en el sorteo y vuelven a lanzar. */
+  | { tipo: 'empate'; jugadores: string[] }
+  /** Terminó el sorteo: así quedan los turnos. */
+  | { tipo: 'orden'; rondas: Tiro[][]; orden: string[] }
   | { tipo: 'turno'; jugador: string }
-  | { tipo: 'dados'; jugador: string; dados: [number, number]; doble: boolean }
+  | { tipo: 'dados'; jugador: string; dados: [number, number]; doble: boolean; /** Es para el orden de los turnos: no mueve la ficha. */ sorteo?: true }
   | { tipo: 'mover'; jugador: string; desde: number; hasta: number; pasos: number }
   | { tipo: 'entraComisaria'; jugador: string; desde: number }
   | { tipo: 'saleComisaria'; jugador: string; como: 'dobles' | 'fianza' | 'salvoconducto' }
@@ -163,7 +172,6 @@ export type Evento =
   | { tipo: 'puja'; jugador: string; monto: number }
   | { tipo: 'seRetira'; jugador: string }
   | { tipo: 'subastaCierra'; objeto: ObjetoSubasta; ganador: string | null; monto: number }
-  | { tipo: 'tratosPermitidos'; jugador: string }
   | { tipo: 'tratoPropuesto'; trato: Trato }
   | { tipo: 'tratoCerrado'; trato: Trato; como: 'aceptado' | 'rechazado' | 'retirado' | 'anulado' }
   | { tipo: 'deuda'; deudor: string; partes: Parte[]; motivo: Motivo }

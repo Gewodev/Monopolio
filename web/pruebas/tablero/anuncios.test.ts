@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { crearPartida, HOTEL, type Evento } from '@soles/motor'
+import { crearPartida, sortearTurnos, HOTEL, type Evento } from '@soles/motor'
 import { soles } from '../../src/comun/catalogo.ts'
 import { destinoDe, detalleAlquiler, relatar, relatarLlegada, ultimaLlegada } from '../../src/tablero/escena/anuncios.ts'
 
-const partida = () => crearPartida({ partida: 'p', jugadores: [{ id: 'a', nombre: 'A', ficha: 'x' }, { id: 'b', nombre: 'B', ficha: 'y' }] }, () => 0.5).estado
+const partida = () => sortearTurnos(crearPartida({ partida: 'p', jugadores: [{ id: 'a', nombre: 'A', ficha: 'x' }, { id: 'b', nombre: 'B', ficha: 'y' }] }, () => 0.5).estado, () => 0.5).estado
 const ponerDueno = (e: ReturnType<typeof partida>, casillas: number[], nivel = 0) => { for (const c of casillas) Object.assign(e.titulos[c]!, { dueno: 'a', nivel }) }
 
 describe('lo que el tablero cuenta con palabras', () => {

@@ -1,10 +1,11 @@
 import { balance, type Fase } from '@soles/motor'
 import { Anfitrion } from '../comun/Anfitrion.tsx'
 import { soles } from '../comun/catalogo.ts'
+import { porQueGano } from '../comun/desempate.ts'
 import type { Asiento } from '../comun/contrato.ts'
 import type { PropsEscena } from './Escenas.tsx'
 import { Disco, Escena, tono } from './piezas.tsx'
-import { nombreDe, unir } from './util.ts'
+import { nombreDe } from './util.ts'
 import './fin.css'
 
 /** Mientras la pantalla grande cuenta y arma el podio: se acabó, sin adelantar quién ganó. */
@@ -24,11 +25,11 @@ export function Fin({ vista, yo, asientos, alVolver, fase }: PropsEscena & { fas
   const de = (id: string) => asientos.find(a => a.id === id)
   const filas = fase.clasificacion.map((id, i) => {
     const b = balance(vista, id)
-    return { id, b, puesto: fase.ganadores.includes(id) ? 1 : i + 1, quebro: vista.eliminados.includes(id), total: b.dinero + b.terrenos + b.obras }
+    return { id, b, puesto: i + 1, quebro: vista.eliminados.includes(id), total: b.dinero + b.terrenos + b.obras }
   })
-  const mia = filas.find(f => f.id === yo), gane = mia?.puesto === 1, empate = fase.ganadores.length > 1
-  const rotulo = gane ? (empate ? '¡Empate en el primer puesto!' : '¡Ganaste!') : `${empate ? 'Empatan' : 'Ganó'} ${unir(fase.ganadores.map(id => nombreDe(vista, id, yo)))}`
-  const [primero, segundo] = filas, desempate = !!primero && !!segundo && segundo.puesto > 1 && !segundo.quebro && segundo.total === primero.total
+  const mia = filas.find(f => f.id === yo), gane = mia?.puesto === 1
+  const rotulo = gane ? '¡Ganaste!' : `Ganó ${nombreDe(vista, fase.clasificacion[0]!, yo)}`
+  const [primero, segundo] = filas, desempate = primero && segundo && !segundo.quebro ? porQueGano(vista, primero.id, segundo.id) : null
   const partes = mia ? [['Dinero', mia.b.dinero], ['Terrenos', mia.b.terrenos], ['Construcciones', mia.b.obras]] as const : []
   return (
     <Escena titulo={rotulo} clase="fin" pie={<button class="boton oscuro" type="button" onClick={alVolver}>Ver mis cartas</button>}
@@ -40,7 +41,7 @@ export function Fin({ vista, yo, asientos, alVolver, fase }: PropsEscena & { fas
         <h2>{gane ? 'Tu patrimonio' : mia.quebro ? `Quebraste: ${mia.puesto}.º puesto` : `Quedaste en el ${mia.puesto}.º puesto`}</h2>
         {!mia.quebro && <><strong>{soles(mia.total)}</strong><dl>{partes.map(([n, v]) => <div key={n}><dt>{n}</dt><dd>{soles(v)}</dd></div>)}</dl></>}
       </section>}
-      {desempate && <p class="fin-desempate">Mismo total: gana quien tiene más dinero.</p>}
+      {desempate && <p class="fin-desempate">{desempate}</p>}
       <ol class="clasificacion">{filas.map(f => (
         <li key={f.id} class={f.id === yo ? 'yo' : ''}><b>{f.puesto}</b><Disco a={de(f.id)} tam={40} /><span>{nombreDe(vista, f.id, yo)}</span><strong>{f.quebro ? 'Quebró' : soles(f.total)}</strong></li>
       ))}</ol>

@@ -105,19 +105,6 @@ export function CambiosEnEspera({ vista, yo, menos, contestado = null, asientos,
   })}</>
 }
 
-/** Quien tiene el turno deja que todos negocien hasta que termine. Va al lado de «Terminar», con menos peso. Nada si ya se puede. */
-export function PermitirCambios({ opciones, enviando, jugar }: { opciones: Opcion[]; enviando: boolean; jugar: PropsEscena['jugar'] }) {
-  const permitir = opcion(opciones, 'permitirTratos')
-  return permitir ? <button type="button" class="boton contorno permitir" disabled={enviando} onClick={() => void jugar(permitir)}><Icono nombre="tratos" tam={22} />Permitir intercambios</button> : null
-}
-
-/** Me avisa que otra persona permitió negociar en su turno. */
-export function InvitaACambiar({ vista, yo, opciones, asientos, alIr }: { vista: Vista; yo: string; opciones: Opcion[]; asientos: Asiento[]; alIr: () => void }) {
-  const dueno = vista.jugadores[vista.turno]!
-  if (!vista.tratosPermitidos || dueno.id === yo || !opcion(opciones, 'proponerTrato')) return null
-  return <section class="en-espera invita"><Ficha a={asientos.find(a => a.id === dueno.id)} /><p><b>¡Hora de intercambios!</b><small>{dueno.nombre} deja negociar en su turno</small></p><button type="button" class="boton oscuro" onClick={alIr}>Negociar</button></section>
-}
-
 /** La pestaña: con quién quieres tratar y lo que tienes para poner en la mesa. Lo que quedó a medias se retoma al tocarlo. */
 export function Cambiar({ vista, yo, asientos, borrador, setBorrador }: PropsCambiar) {
   const { con, doy, recibo } = borrador

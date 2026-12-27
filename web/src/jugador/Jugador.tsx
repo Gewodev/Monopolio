@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { faltanPorJugar, faseDe, tratosPendientes, type Accion, type Vista } from '@soles/motor'
 import type { Asiento, EstadoConexion, Gesto, InfoSala, MesaCelular } from '../comun/contrato.ts'
 import { ajustes } from '../comun/ajustes.ts'
+import { useAtras } from '../comun/aplicacion.ts'
 import { Anfitrion, type Pose } from '../comun/Anfitrion.tsx'
 import { Logo } from '../comun/Logo.tsx'
 import { iniciarSonido, sonar, vibrar } from '../comun/sonido.ts'
@@ -16,7 +17,7 @@ import { avisoDe, type Aviso } from './avisos.ts'
 import { Cabecera } from './Cabecera.tsx'
 import { ARCHIVAR, Archivar } from './Archivar.tsx'
 import { BORRADOR, borradorVigente, type Borrador } from './borrador.ts'
-import { armando, ArmarTrato, Cambiar, CambiosEnEspera, InvitaACambiar, PermitirCambios, TratoLlegado } from './Cambiar.tsx'
+import { armando, ArmarTrato, Cambiar, CambiosEnEspera, TratoLlegado } from './Cambiar.tsx'
 import { CartaAbierta } from './CartaAbierta.tsx'
 import { cierreDe, VerCierre, type Cierre } from './Cierres.tsx'
 import { Billetera } from './Dinero.tsx'
@@ -35,6 +36,8 @@ import { Vuelos, type Vuelo } from './Vuelos.tsx'
 import { RecordarCodigo, CodigoRegreso } from './CodigoRegreso.tsx'
 import { Reconectando } from './Reconectando.tsx'
 import { SeAcabo } from './Fin.tsx'
+import { useSorteo } from './Sorteo.tsx'
+import { AlInicio, Atras, Salir } from './Salir.tsx'
 import { EmpiezaTurno, MiTurno, QuienJuega } from './Turno.tsx'
 import './jugador.css'
 import './escenas.css'
@@ -80,6 +83,9 @@ export default function Jugador() {
     return () => { document.removeEventListener('visibilitychange', pedir); void seguro?.release() }
   }, [mesa])
 
+  const sorteo = useSorteo(mesa)
+  const [saliendo, setSaliendo] = useState(false)
+
   if (!mesa) return <CodigoSala />
 
   const conexion: EstadoConexion | 'sinTablero' | 'salaNoExiste' | 'lleno' | 'fuera' = mesa.conexion.value
@@ -106,16 +112,19 @@ export default function Jugador() {
         <div class="espera-botones">
           {conexion !== 'lleno' && <button class="boton accion principal" type="button" onClick={() => mesa.reintentar()}>{conexion === 'fuera' ? 'Volver a entrar' : 'Buscar ahora'}</button>}
           <a class="boton contorno" href="/jugar?otra">Entrar a otra mesa</a>
+          <a class="boton contorno" href="/">Ir al inicio</a>
         </div>
       </Pantalla>
     )
   }
-  if (!info) return <Pantalla pose="pututu"><h1>Buscando la mesa {sala}</h1><span class="cargando" role="status" aria-label="Conectando" /></Pantalla>
+  if (!info) return <Pantalla pose="pututu"><AlInicio /><h1>Buscando la mesa {sala}</h1><span class="cargando" role="status" aria-label="Conectando" /></Pantalla>
 
   return (
     <div class="app">
       {conexion !== 'lista' && <Reconectando mesa={mesa} sala={info.sala} />}
-      {!yo ? <Entrada mesa={mesa} info={info} /> : !vista ? <SalaEspera mesa={mesa} info={info} pin={mesa.pin.value} yoId={yo} /> : <Juego mesa={mesa} vista={vista} yo={yo} info={info} />}
+      {!yo ? <Entrada mesa={mesa} info={info} /> : !vista ? <SalaEspera mesa={mesa} info={info} pin={mesa.pin.value} yoId={yo} /> : sorteo ?? <Juego mesa={mesa} vista={vista} yo={yo} info={info} alSalir={() => setSaliendo(true)} />}
+      {yo && (!vista || sorteo) && <Atras hacer={() => setSaliendo(s => !s)} />}
+      {saliendo && yo && <Salir mesa={mesa} jugando={!!vista} alQuedarse={() => setSaliendo(false)} />}
     </div>
   )
 }
@@ -195,7 +204,7 @@ function useAncho(): boolean {
 }
 
 /** Todo lo que pasa en la partida: panel, pestañas y, encima, la pantalla de lo que toca decidir. */
-function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo: string; info: InfoSala }) {
+function Juego({ mesa, vista, yo, info, alSalir }: { mesa: MesaCelular; vista: Vista; yo: string; info: InfoSala; /** Pregunta si de verdad se va, o deja de preguntar. */ alSalir: () => void }) {
   const [elegida, setPestana] = useState<Pestana>('cartas')
   const [cerrada, setCerrada] = useState<string | null>(null)
   const [carta, setCarta] = useState<{ id: number; entre: number[] } | null>(null)
@@ -300,6 +309,17 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
     }
   }), [mesa, yo])
 
+  // Volver cierra lo que esté abierto encima; sin nada abierto, pregunta si se sale
+  useAtras(() => {
+    if (carta) setCarta(null)
+    else if (obra) setObra(null)
+    else if (capa) setCapa(null)
+    else if (borrador.abierto) setBorrador(b => ({ ...b, abierto: false }))
+    else if (viendo !== null) setViendo(null)
+    else if (pestana !== 'cartas') setPestana('cartas')
+    else alSalir()
+  })
+
   const opciones = mesa.opciones.value, esperando = mesa.esperando.value, animando = mesa.animando.value, enviando = mesa.enviando.value
   const jugador = vista.jugadores.find(j => j.id === yo)
   const asiento = info.asientos.find(a => a.id === yo)
@@ -365,7 +385,6 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
         <div class={`contenido en-${pestana}`} role="region" aria-label={PESTANAS.find(p => p.id === pestana)?.texto}>
           {fuera && <div class="aparte"><Anfitrion pose="saluda" quien="pareja" /><h2>Quedaste fuera</h2><p>Entregaste tu dinero y tus cartas. {f.tipo === 'fin' ? 'La partida ya terminó.' : 'Mira cómo sigue la partida en Tablero y en Jugadores.'}</p></div>}
           {enJuego && <CambiosEnEspera menos={escenaAbierta && f.tipo === 'trato' ? f.id : null} contestado={contestado} yo={yo} vista={vista} asientos={info.asientos} opciones={opciones} enviando={enviando} jugar={jugar} ver={setViendo} />}
-          {pestana !== 'cambiar' && <InvitaACambiar vista={vista} yo={yo} opciones={opciones} asientos={info.asientos} alIr={() => setPestana('cambiar')} />}
           {!fuera && pestana === 'cartas' && <Archivador vista={vista} opciones={opciones} yo={yo} asientos={info.asientos} nuevas={nuevas} abrir={abrir} construir={setObra}
             pedir={(a, casilla) => { setBorrador({ ...BORRADOR, con: a, abierto: true, recibo: { dinero: 0, casillas: [casilla], salvoconductos: 0 } }); setPestana('cambiar') }} />}
           {enJuego && pestana === 'cartas' && <RecordarCodigo sala={info.sala} asiento={yo} pin={mesa.pin.value} />}
@@ -394,7 +413,7 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
       {tratando && <ArmarTrato key={borrador.con} mesa={mesa} vista={vista} opciones={opciones} yo={yo} asientos={info.asientos} borrador={borrador} setBorrador={setBorrador} jugar={jugar} />}
       {obra && <Construir clave={obra} mesa={mesa} vista={vista} opciones={opciones} yo={yo} jugar={jugar} alVolver={() => setObra(null)} />}
       {capa === 'billetera' && <Billetera efectivo={visto} alCerrar={() => setCapa(null)} />}
-      {capa === 'ajustes' && <Ajustes mesa={mesa} asiento={asiento} pin={mesa.pin.value} asientos={info.asientos} onCerrar={() => setCapa(null)} />}
+      {capa === 'ajustes' && <Ajustes mesa={mesa} asiento={asiento} pin={mesa.pin.value} asientos={info.asientos} onCerrar={() => setCapa(null)} alSalir={alSalir} />}
       {carta && <CartaAbierta {...carta} vista={vista} opciones={opciones} yo={yo} asientos={info.asientos} ocupado={enviando} jugar={jugar} cambiar={id => setCarta({ ...carta, id })} alCerrar={() => setCarta(null)} />}
       {paso && <VerPaso key={paso.id} paso={paso} asientos={info.asientos} yo={yo} efectivo={visto} sigue={queSigue(vista, yo)} alMover={() => setMovido(paso.id)} alSeguir={seguirPaso} />}
       {primero?.tipo === 'llega' && <Llegada key={primero.id} paso={primero} asientos={info.asientos} yo={yo} alSeguir={seguirPaso} />}
@@ -415,11 +434,8 @@ function Juego({ mesa, vista, yo, info }: { mesa: MesaCelular; vista: Vista; yo:
       return esMio && f.tipo === 'tirar' ? <MiTurno texto={vista.dobles ? 'Sacaste dobles: lanzas otra vez.' : 'Todavía no lanzas los dados.'}>{boton}</MiTurno> : boton
     }
     if (animando === null && opcion(opciones, 'terminarTurno')) return (
-      <MiTurno texto={vista.tratosPermitidos ? 'Todos pueden negociar hasta que termines.' : 'Ya lanzaste. Construye, cambia o termina.'}>
-        <div class="cierre-turno">
-          <PermitirCambios opciones={opciones} enviando={enviando} jugar={jugar} />
-          <button class="boton accion principal" type="button" disabled={enviando} onClick={() => jugar({ tipo: 'terminarTurno' })}>Terminar mi turno<Reloj mesa={mesa} /></button>
-        </div>
+      <MiTurno texto="Ya lanzaste. Construye, cambia o termina.">
+        <button class="boton accion principal" type="button" disabled={enviando} onClick={() => jugar({ tipo: 'terminarTurno' })}>Terminar mi turno<Reloj mesa={mesa} /></button>
       </MiTurno>
     )
     // En la última ronda, a quien ya jugó no le vuelve a tocar

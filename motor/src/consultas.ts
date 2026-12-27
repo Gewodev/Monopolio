@@ -1,5 +1,5 @@
 import { economia, grupos, prediosDe, propiedad, propiedades } from './datos.ts'
-import type { Construccion, Fase, FaseSubasta, Jugador, NombreGrupo, Propiedad, Titulo, Trato, Vista } from './tipos.ts'
+import type { Construccion, Fase, FaseSorteo, FaseSubasta, Jugador, NombreGrupo, Propiedad, Titulo, Trato, Vista } from './tipos.ts'
 
 export const HOTEL = 5
 export const MAX_TRATOS_POR_TURNO = 5
@@ -104,6 +104,26 @@ export function balance(e: Vista, id: string): Balance {
   return b
 }
 
+/**
+ * Quién va antes al contar: más patrimonio; si es igual, más dinero, luego más terrenos y al final quien
+ * jugaba más tarde en la ronda, que tuvo la desventaja de no empezar. Nunca da empate.
+ */
+const CRITERIOS = {
+  patrimonio: patrimonio,
+  dinero: (e: Vista, id: string) => jugador(e, id).efectivo,
+  terrenos: (e: Vista, id: string) => propiedadesDe(e, id).length,
+  turno: (e: Vista, id: string) => e.jugadores.findIndex(j => j.id === id),
+}
+export type Criterio = keyof typeof CRITERIOS
+const ORDEN: Criterio[] = ['patrimonio', 'dinero', 'terrenos', 'turno']
+/** Qué separa a dos jugadores en la cuenta final. */
+export const criterioEntre = (e: Vista, a: string, b: string): Criterio => ORDEN.find(c => CRITERIOS[c](e, a) !== CRITERIOS[c](e, b)) ?? 'turno'
+/** Negativo si `a` queda delante de `b`. */
+export const compararFinal = (e: Vista, a: string, b: string): number => {
+  const c = CRITERIOS[criterioEntre(e, a, b)]
+  return c(e, b) - c(e, a)
+}
+
 /** En la última ronda, a quiénes les falta jugar contando a quien tiene el turno. Vacía si todavía no es la última. Uno solo: es la última jugada. */
 export const faltanPorJugar = (e: Vista): string[] =>
   !e.tiempoAgotado || cima(e).tipo === 'fin' ? [] : e.jugadores.slice(e.turno).filter(j => j.activo).map(j => j.id)
@@ -121,6 +141,27 @@ export function sitiosPara(e: Vista, id: string, clase: Construccion): number[] 
   })
 }
 
+/** Quiénes faltan lanzar en esta ronda del sorteo, en orden; el primero es quien lanza ahora. */
+export function lanzanAhora(f: FaseSorteo): string[] {
+  const grupo = f.grupos.find(g => g.length > 1) ?? []
+  return grupo.filter(id => !f.ronda.some(t => t.jugador === id))
+}
+export interface PuestoSorteo { id: string; suma: number | null; dados: [number, number] | null; /** Sacó lo mismo que otro y vuelve a lanzar. */ empatado: boolean }
+/** Cómo va la cola del sorteo, del primero al último: los que ya lanzaron por lo que sacaron y detrás los que faltan. */
+export function colaSorteo(f: FaseSorteo): PuestoSorteo[] {
+  const suma = (d: [number, number] | undefined): number | null => (d ? d[0] + d[1] : null)
+  const lanzando = f.grupos.find(g => g.length > 1)
+  return f.grupos.flatMap(g => {
+    const vale = (id: string): number | null => suma(g === lanzando ? f.ronda.find(t => t.jugador === id)?.dados : f.ultima[id])
+    return [...g].sort((a, b) => (vale(b) ?? 0) - (vale(a) ?? 0)).map(id => {
+      const falta = g === lanzando && vale(id) === null
+      // Fuera del desempate en curso se ve la primera tirada: así los números bajan de izquierda a derecha
+      const primera = g === lanzando ? undefined : f.rondas[0]?.find(t => t.jugador === id)?.dados
+      return { id, suma: suma(primera ?? f.ultima[id]), dados: f.ultima[id] ?? null, empatado: g.length > 1 && f.ultima[id] !== undefined && (falta || g !== lanzando) }
+    })
+  })
+}
+
 /** Los tratos que esperan respuesta, del más antiguo al más nuevo. Van juntos al final de la pila. */
 export function tratosPendientes(e: Vista): (Trato & { tipo: 'trato' })[] {
   return e.fases.slice(e.fases.findLastIndex(f => f.tipo !== 'trato') + 1).filter(f => f.tipo === 'trato')
@@ -129,8 +170,6 @@ export function tratosPendientes(e: Vista): (Trato & { tipo: 'trato' })[] {
 export const faseMesa = (e: Vista): Fase => e.fases.findLast(f => f.tipo !== 'trato') ?? cima(e)
 /** En estos momentos se puede negociar, y los tratos corren sin detener el turno. */
 export const admiteTratos = (f: Fase): boolean => f.tipo === 'tirar' || f.tipo === 'administrar' || f.tipo === 'decidirCompra'
-/** ¿Ahora puede proponer cualquiera, o solo quien tiene el turno? */
-export const tratosLibres = (e: Vista): boolean => e.config.tratosEnTurnoAjeno !== false || e.tratosPermitidos === true
 
 /**
  * La fase que le toca a este jugador. Los tratos no detienen a quien tiene el turno: para él sigue valiendo
@@ -155,7 +194,7 @@ export const tratoDeOtros = (e: Vista, t: Trato): boolean => t.de !== deTurno(e)
 export function esperandoA(e: Vista): string[] {
   const f = cima(e)
   switch (f.tipo) {
-    case 'tirar': case 'administrar': case 'decidirCompra': return [deTurno(e).id]
+    case 'sorteo': case 'tirar': case 'administrar': case 'decidirCompra': return [deTurno(e).id]
     case 'subasta': return f.enPie.filter(id => id !== f.lider)
     case 'deuda': return [f.deudor]
     case 'trato': return admiteTratos(faseMesa(e)) ? [...new Set([deTurno(e).id, ...tratosPendientes(e).map(t => t.para)])] : [f.para]

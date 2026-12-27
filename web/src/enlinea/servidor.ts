@@ -41,13 +41,13 @@ const PAUSA_SALUDO = 1_200
 const asiento = z.string().max(32)
 const opcion = <T extends number | null>(...xs: T[]) => z.union(xs.map(x => z.literal(x)) as never) as unknown as z.ZodType<T>
 /** Solo valores que la sala ofrece: con otros, la partida podría no tener sentido. */
-const esquemaConfig = z.strictObject({
+const esquemaConfig = z.object({
   inicial: opcion(1000, 1300, 1600, 2000, 2500),
   vuelta: opcion(100, 150, 200, 300),
   segundosPorDecision: opcion(null, 30, 45, 60, 90),
   segundosSubasta: opcion(null, 15, 20, 30, 45),
   limiteMinutos: opcion(null, 30, 45, 60, 90, 120),
-  subastas: z.boolean(), pozoMirador: z.boolean(), tratosEnTurnoAjeno: z.boolean(),
+  subastas: z.boolean(), pozoMirador: z.boolean(),
 }).partial()
 const esquemaMando = z.discriminatedUnion('que', [
   z.strictObject({ que: z.literal('configurar'), cambios: esquemaConfig }),

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { configInicial, crearPartida, vistaPublica, type Evento } from '@soles/motor'
+import { configInicial, crearPartida, sortearTurnos, vistaPublica, type Evento } from '@soles/motor'
 import guia from '../../src/comun/sonidos/guia.json'
 import { variantes } from '../../src/comun/sonido.ts'
 import { sonidosDe } from '../../src/jugador/sonidos.ts'
 
-const { estado } = crearPartida({ partida: 'P', jugadores: [{ id: 'a', nombre: 'A', ficha: 'x' }, { id: 'b', nombre: 'B', ficha: 'y' }], config: configInicial }, () => 0.5)
+const estado = sortearTurnos(crearPartida({ partida: 'P', jugadores: [{ id: 'a', nombre: 'A', ficha: 'x' }, { id: 'b', nombre: 'B', ficha: 'y' }], config: configInicial }, () => 0.5).estado, () => 0.5).estado
 estado.titulos[1]!.dueno = 'a'
 const vista = vistaPublica(estado)
 const suena = (yo: string, ...ev: Evento[]) => sonidosDe(ev, vista, yo).map(([s]) => s)

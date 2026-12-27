@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import {
-  aplicar, BANCO, comprobarInvariantes, crearPartida, grupos, prediosDe,
+  aplicar, BANCO, comprobarInvariantes, crearPartida, grupos, prediosDe, sortearTurnos,
   type Accion, type Azar, type Config, type Estado, type Evento, type Fase, type NombreGrupo,
 } from '../src/index.ts'
 
@@ -29,10 +29,13 @@ const sinAzar = dados()
 /** Partida con jugadores a, b, c... en ese orden de turno y con el turno de «a». */
 export function partida(n = 3, config: Partial<Config> = {}): Estado {
   const ids = [...'abcdefgh'].slice(0, n)
-  const { estado } = crearPartida(
+  const azar = semilla(7)
+  const { estado } = sortearTurnos(crearPartida(
     { partida: 'P1', jugadores: ids.map(id => ({ id, nombre: id.toUpperCase(), ficha: `ficha-${id}` })), config },
-    semilla(7),
-  )
+    azar,
+  ).estado, azar)
+  estado.version = 0
+  for (const j of estado.jugadores) j.ultimaVersion = 0
   estado.jugadores.sort((x, y) => x.id.localeCompare(y.id))
   return estado
 }

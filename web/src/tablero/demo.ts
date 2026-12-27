@@ -1,12 +1,12 @@
 import { computed, signal } from '@preact/signals'
-import { acabarPartida, avisarTiempo, crearPartida, economia, propiedad, type Estado, type Evento, type FaseFin, type Trato } from '@soles/motor'
+import { acabarPartida, avisarTiempo, crearPartida, sortearTurnos, economia, propiedad, type Estado, type Evento, type FaseFin, type Trato } from '@soles/motor'
 import { ACABADOS, COLORES, FICHAS } from '../comun/catalogo.ts'
 import type { Animador, Asiento, InfoSala } from '../comun/contrato.ts'
 import type { MesaTableroRecuperable } from './anfitrion.ts'
 
 /**
  * Tablero sin red, solo en desarrollo: `/tablero?demo=<escena>&n=<jugadores>`.
- * Escenas: sala, turno, compra, pobre, subasta, trato, tratolleno, varios, hora, aparte, suceso, deuda, colocar, ultima, fin (`window.mesa.terminar(motivo, empate)` lo anima desde el principio). `window.mesa.jugada(eventos, cambiar)` anima lo que haga falta.
+ * Escenas: sala, turno, compra, pobre, subasta, trato, tratolleno, varios, sorteo, aparte, suceso, deuda, colocar, ultima, fin (`window.mesa.terminar(motivo, empate)` lo anima desde el principio). `window.mesa.jugada(eventos, cambiar)` anima lo que haga falta.
  */
 const NOMBRES = ['Gus', 'Rosa María', 'Luis', 'Marisol', 'Beto', 'Maximiliana P.', 'Julio', 'Yola']
 
@@ -18,7 +18,9 @@ export function crearMesaDemo(params: URLSearchParams): MesaTableroRecuperable {
   let semilla = 7
   const azar = () => { semilla = (semilla * 16807) % 2147483647; return semilla / 2147483647 }
   const mesaDe = (): Estado => {
-    const e = crearPartida({ partida: 'demo', jugadores: asientos.map(a => ({ id: a.id, nombre: a.nombre, ficha: a.ficha })) }, azar).estado
+    const nueva = crearPartida({ partida: 'demo', jugadores: asientos.map(a => ({ id: a.id, nombre: a.nombre, ficha: a.ficha })) }, azar).estado
+    if (escena === 'sorteo') return nueva
+    const e = sortearTurnos(nueva, azar).estado
     const id = (k: number) => e.jugadores[k % n]!.id
     const lote: [number, number, number][] = [[1, 0, 2], [3, 0, 2], [5, 1, 0], [6, 1, 0], [8, 1, 0], [12, 2, 0], [14, 2, 0], [19, 0, 5], [21, 0, 4], [22, 0, 4], [24, 3, 0], [31, 1, 0]]
     for (const [casilla, k, nivel] of lote) if (e.titulos[casilla]) Object.assign(e.titulos[casilla]!, { dueno: id(k), nivel, costo: k === 2 ? null : propiedad(casilla).precio + (casilla % 3) * 15 })
@@ -40,7 +42,6 @@ export function crearMesaDemo(params: URLSearchParams): MesaTableroRecuperable {
     if (escena.startsWith('ultima')) { e.tiempoAgotado = true; e.turno = Math.max(0, n - 2) }
     e.fases = fase ? [{ tipo: 'administrar' }, fase as Estado['fases'][number]] : [{ tipo: 'tirar' }]
     if (escena === 'aparte') e.fases.push({ tipo: 'trato', id: 1, de: otro.id, para: id(2), doy: { dinero: 120, casillas: [6], salvoconductos: 0 }, recibo: { dinero: 0, casillas: [12], salvoconductos: 0 } })
-    if (escena === 'hora') e.tratosPermitidos = true
     if (escena.startsWith('varios')) { // varios (dos), varios3, varios4: hacen falta 8 jugadores
       e.fases = [{ tipo: 'administrar' }, ...[[0, 1, 120, [], [6, 8]], [2, 3, 0, [1, 3], [12]], [4, 5, 300, [], [21]], [6, 7, 0, [14], [5]]].slice(0, Number(escena.at(-1)) || 2)
         .map(([de, para, dinero, doy, recibo], i) => ({ tipo: 'trato' as const, id: i + 1, de: id(de as number), para: id(para as number), doy: { dinero: dinero as number, casillas: doy as number[], salvoconductos: 0 }, recibo: { dinero: 0, casillas: recibo as number[], salvoconductos: 0 } }))]
@@ -51,7 +52,7 @@ export function crearMesaDemo(params: URLSearchParams): MesaTableroRecuperable {
   const enSala = escena === 'sala', estado = signal<Estado | null>(enSala ? null : mesaDe()), animando = signal(false), mostrado = signal(estado.value)
   const info = signal<InfoSala>({
     sala: 'KTRM', partida: enSala ? null : 'demo', etapa: enSala ? 'sala' : escena === 'fin' ? 'fin' : 'jugando', asientos, pausada: false,
-    config: { inicial: economia.inicial, vuelta: economia.vuelta, subastas: true, pozoMirador: false, tratosEnTurnoAjeno: false, limiteMinutos: null, segundosPorDecision: null } as InfoSala['config'],
+    config: { inicial: economia.inicial, vuelta: economia.vuelta, subastas: true, pozoMirador: false, limiteMinutos: null, segundosPorDecision: null } as InfoSala['config'],
   })
   // Tres ofertas de una misma negociación, para «¡Alto! Ocurrió algo mientras jugaban»
   const lote = (dinero: number, casillas: number[] = []) => ({ dinero, casillas, salvoconductos: 0 })
@@ -67,14 +68,14 @@ export function crearMesaDemo(params: URLSearchParams): MesaTableroRecuperable {
     /** Anima el aviso de última ronda. */
     async ultimaRonda() { const r = avisarTiempo({ ...estado.value!, tiempoAgotado: false }); if (r.ok) await mesa.jugada(r.eventos, e => Object.assign(e, r.estado)) },
     /** Anima el final completo. En «bancarrota» quiebran todos menos quien va primero. */
-    async terminar(motivo: FaseFin['motivo'] = 'tiempo', empate = false) {
+    async terminar(motivo: FaseFin['motivo'] = 'tiempo') {
       const e = structuredClone(estado.value!)
       e.fases = [{ tipo: 'administrar' }]
       const r = acabarPartida(e)
       const f = r.ok && r.estado.fases[0]
       if (!f || f.tipo !== 'fin') return
       const caen = motivo === 'bancarrota' ? f.clasificacion.slice(1) : []
-      const fin: FaseFin = { ...f, motivo, ganadores: f.clasificacion.slice(0, empate ? 2 : 1) }
+      const fin: FaseFin = { ...f, motivo }
       await mesa.jugada([...caen.slice(0, 1).map(jugador => ({ tipo: 'eliminado' as const, jugador, acreedor: fin.ganadores[0]! })), fin], x => { x.fases = [fin]; x.eliminados = [...caen].reverse(); for (const j of x.jugadores) if (caen.includes(j.id)) { j.activo = false; j.efectivo = 0 } })
     },
     /** Anima `eventos` y deja la mesa como la ponga `cambiar`. */

@@ -1,5 +1,6 @@
 import { balance, type Estado, type FaseFin } from '@soles/motor'
 import { colorDe, soles } from '../comun/catalogo.ts'
+import { porQueGano } from '../comun/desempate.ts'
 import { Retrato } from '../comun/Retrato.tsx'
 import type { MesaTablero } from '../comun/contrato.ts'
 import { titular } from './Relato.tsx'
@@ -15,19 +16,19 @@ export function Final({ mesa, estado, fin }: { mesa: MesaTablero; estado: Estado
   const de = (id: string) => asientos.find(a => a.id === id)
   const filas = fin.clasificacion.flatMap((id, i) => {
     const a = de(id), b = balance(estado, id)
-    return a ? [{ a, b, puesto: fin.ganadores.includes(id) ? 1 : i + 1, gana: fin.ganadores.includes(id), quebro: estado.eliminados.includes(id), total: b.dinero + b.terrenos + b.obras }] : []
+    return a ? [{ a, b, puesto: i + 1, gana: i === 0, quebro: estado.eliminados.includes(id), total: b.dinero + b.terrenos + b.obras }] : []
   })
   const primero = filas[0]
   if (!primero) return null
-  const segundo = filas[1], desempate = !!segundo && !segundo.gana && !segundo.quebro && segundo.total === primero.total
+  const segundo = filas[1], desempate = segundo && !segundo.quebro ? porQueGano(estado, primero.a.id, segundo.a.id) : null
   const partes = [['Dinero', primero.b.dinero, 'dinero'], ['Terrenos', primero.b.terrenos, 'terrenos'], ['Construcciones', primero.b.obras, 'obras']] as const
   return (
     <section class={`final${filas.length > 5 ? ' llena' : ''}`} role="dialog" aria-label="Fin de la partida">
       <header>
         <p>{MOTIVO[fin.motivo]} en la ronda {estado.ronda}</p>
-        <h1>{titular(fin.ganadores.map(id => de(id)?.nombre ?? ''))}</h1>
+        <h1>{titular(primero.a.nombre)}</h1>
         <output>{soles(primero.total)}</output>
-        {desempate && <p>Mismo total: gana quien tiene más dinero.</p>}
+        {desempate && <p>{desempate}</p>}
       </header>
       <div class="final-partes">
         <div class="final-barra" aria-hidden="true">{partes.map(([n, v, c]) => v > 0 && <i key={n} class={c} style={{ flexGrow: v }} />)}</div>

@@ -64,8 +64,6 @@ export function avisoDe(ev: Evento, yo: string, nombre: (id: string) => string, 
       const t = tarjetas.get(ev.tarjeta)
       return t ? { id, texto: t.texto, tono: 'neutro' } : null
     }
-    case 'tratosPermitidos':
-      return ev.jugador === yo ? { id, texto: 'Todos pueden proponer cambios en este turno', tono: 'bien' } : { id, texto: `${quien(ev.jugador)} permite intercambios: ¡propón el tuyo!`, tono: 'bien' }
     case 'tratoPropuesto':
       return ev.trato.para === yo ? { id, texto: `${quien(ev.trato.de)} te propone un cambio`, tono: 'neutro', deFondo: true } : null
     case 'tratoCerrado':

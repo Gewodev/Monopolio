@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import {
-  accionPorDefecto, aplicar, type Azar, comprobarInvariantes, cima, crearPartida, esperandoA, type Estado,
+  accionPorDefecto, aplicar, type Azar, comprobarInvariantes, cima, crearPartida, sortearTurnos, esperandoA, type Estado,
   nombresGrupos, type NombreGrupo, prediosDe, titulo, vistaPublica,
 } from '../src/index.ts'
 import { decidir } from '../src/rival.ts'
@@ -37,10 +37,10 @@ function semilla(n: number): Azar {
 export function jugarSimulada(n: number, seed: number): Resultado {
   const ids = Array.from({ length: n }, (_, i) => `j${i}`)
   const azar = semilla(seed * 131 + n)
-  let e: Estado = crearPartida({
+  let e: Estado = sortearTurnos(crearPartida({
     partida: `s${n}-${seed}`,
     jugadores: ids.map((id, i) => ({ id, nombre: id, ficha: FICHAS[i]! })),
-  }, azar).estado
+  }, azar).estado, azar).estado
 
   // Al terminar queda una sola persona con todo, así que se mira quién completó cada grupo primero.
   const primeros = new Map<NombreGrupo, number>()

@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
 import {
-  BANCO, casillas, economia, esPropiedad, faltanPorJugar, faseDe, POZO, propiedad, titulo, totalDeuda, tratosPendientes, type Accion, type Motivo, type Opcion, type Trato, type Vista,
+  BANCO, casillas, colaSorteo, economia, esPropiedad, faltanPorJugar, faseDe, POZO, propiedad, titulo, totalDeuda, tratosPendientes, type Accion, type Motivo, type Opcion, type Trato, type Vista,
 } from '@soles/motor'
 import { Billete, CartaMazo, DorsoMazo, Titulo, TituloReves } from '../comun/Cartas.tsx'
 import type { Asiento, Gesto, MesaCelular } from '../comun/contrato.ts'
@@ -11,7 +11,6 @@ import { Icono } from '../comun/Icono.tsx'
 import { Monton } from '../comun/Monton.tsx'
 import { Anfitrion } from '../comun/Anfitrion.tsx'
 import { decirLote } from '../comun/narrar.ts'
-import { InvitaACambiar, PermitirCambios } from '../jugador/Cambiar.tsx'
 import { billetesDe } from '../jugador/cuentas.ts'
 import { Contador } from '../jugador/Cabecera.tsx'
 import { QUE } from '../jugador/Mapa.tsx'
@@ -33,7 +32,6 @@ export interface PropsCentro {
   abrir: (id: number, entre: number[]) => void
   pedir: (a: string, casilla: number) => void
   construir: (clave: string) => void
-  irACambiar: () => void
   /** Vuelve a abrir la pantalla de lo que toca decidir, si se dejó a un lado. */
   volver: { texto: string; alTocar: () => void } | null
 }
@@ -43,6 +41,8 @@ const de = (asientos: Asiento[], id: string) => asientos.find(a => a.id === id)
 /** Lo que pasa ahora, en el centro del tablero: los dados, la decisión de quien juega, el dinero que se mueve y la carta que salió. */
 export function Centro(p: PropsCentro) {
   const { momento, vista, yo, ver, asientos } = p
+  if (momento?.tipo === 'sorteo') return <Placa clase="aviso-sorteo" clave={momento.id}><Anfitrion pose="pututu" quien="pareja" /><div><h2 aria-live="polite">¿Quién va primero?</h2><p>Cada persona lanza sus dados. El número más alto empieza.</p></div></Placa>
+  if (momento?.tipo === 'empate') return <Placa clase="aviso-sorteo empate" clave={momento.id}><h2 aria-live="polite">¡Empate!</h2><p class="empatan">{momento.jugadores.map(id => <span key={id}><Disco a={de(asientos, id)} tam={52} /><b>{nombreDe(vista, id, yo)}</b></span>)}</p><p>Sacaron lo mismo y vuelven a lanzar.</p></Placa>
   if (momento?.tipo === 'orden') return <Orden {...p} m={momento} />
   if (momento?.tipo === 'carta') return (
     <Placa clase="sale-carta" clave={momento.id}>
@@ -96,17 +96,20 @@ function Turno(p: PropsCentro) {
 
   const j = vista.jugadores.find(x => x.id === quien), preso = !!vivo.preso[quien]
   const salvo = opcion(opciones, 'usarSalvoconducto'), fianza = opcion(opciones, 'pagarFianza')
+  const sorteo = f.tipo === 'sorteo' ? colaSorteo(f) : null, desempata = !!sorteo?.find(p => p.id === quien)?.empatado
   const toca = libre && mio && !!tirar, termina = libre && mio && f.tipo === 'administrar'
-  const faltan = faltanPorJugar(vista), espero = !mio && libre && !faltan.length && vista.jugadores.find(x => x.id === yo)?.activo ? turnosHasta(vista, yo) : 0
+  const faltan = faltanPorJugar(vista), espero = !mio && libre && !faltan.length && !sorteo && vista.jugadores.find(x => x.id === yo)?.activo ? turnosHasta(vista, yo) : 0
   const conDados = momento?.tipo === 'dados' || toca || (lance && mio) || (!!vivo.dados && !termina)
   const rotulo = momento?.tipo === 'dados' && caida !== tirada ? (mio ? '¡Ahí van!' : `Lanza ${nombreDe(vista, momento.jugador, yo)}`)
     : momento?.tipo === 'dados' ? `${mio ? 'Sacaste' : `${nombreDe(vista, momento.jugador, yo)} sacó`} ${momento.dados[0] + momento.dados[1]}${momento.doble ? ', ¡dobles!' : ''}`
+    : sorteo ? (mio ? '¡Te toca lanzar!' : `Lanza ${nombreDe(vista, quien, yo)}`)
     : mio ? (toca ? (preso ? 'Estás en la Comisaría' : vista.dobles ? '¡Dobles! Lanzas otra vez' : '¡Te toca!') : 'Tu turno') : `Juega ${nombreDe(vista, quien, yo)}`
   const ido = libre && !esperando.includes(yo) ? mesa.info.value?.ausente : undefined
   const linea = !libre ? noticia
     : ido ? quien === ido.quien ? 'Sin conexión, le esperamos' : `Esperamos a ${nombreDe(vista, ido.quien, yo)}`
+    : sorteo ? (desempata ? 'Desempate: vuelven a lanzar' : 'El número más alto empieza')
     : toca ? (preso ? `Intento ${(j?.comisaria ?? 0) + 1} de 3: con dobles sales` : vista.dobles === 2 ? 'Un tercer doble te lleva a la Comisaría' : 'Desliza los dados o tócalos')
-    : termina ? (vista.tratosPermitidos ? 'Todos pueden negociar hasta que termines' : 'Construye, cambia o termina')
+    : termina ? 'Construye, cambia o termina'
     : esperando.includes(yo) ? 'Te toca decidir' : f.tipo === 'deuda' ? `${nombreDe(vista, f.deudor, yo)} junta ${soles(totalDeuda(f))}` : f.tipo === 'tirar' ? (vista.dobles ? 'Sacó dobles y lanza otra vez' : 'Va a lanzar los dados') : haciendo(f, vista).replace(/^./, x => x.toUpperCase())
   return (
     <div class={`turno-linea${mio ? ' mio' : ''}${toca ? ' toca' : ''}`} style={tono(de(asientos, quien))}>
@@ -116,9 +119,8 @@ function Turno(p: PropsCentro) {
         {toca && !lance && <Icono nombre="arriba" tam={30} />}</div>
       <footer>
         {toca && preso && <>{salvo && <Boton clase="oscuro" icono="llave" texto="Usar tarjeta" ocupado={enviando} alTocar={() => void jugar(salvo)} />}{fianza && <Boton clase="dinero" texto="Pagar fianza" monto={soles(economia.fianza)} ocupado={enviando} alTocar={() => void jugar(fianza)} />}</>}
-        {termina && <><PermitirCambios opciones={opciones} enviando={enviando} jugar={jugar} />{opcion(opciones, 'terminarTurno') && <button type="button" class="boton accion" disabled={enviando} onClick={() => void jugar({ tipo: 'terminarTurno' })}>Terminar turno</button>}</>}
+        {termina && opcion(opciones, 'terminarTurno') && <button type="button" class="boton accion" disabled={enviando} onClick={() => void jugar({ tipo: 'terminarTurno' })}>Terminar turno</button>}
         {libre && volver && <button type="button" class="boton accion" onClick={volver.alTocar}>{volver.texto}</button>}
-        {libre && !mio && !volver && <InvitaACambiar vista={vista} yo={yo} opciones={opciones} asientos={asientos} alIr={p.irACambiar} />}
       </footer>
     </div>
   )
@@ -217,13 +219,14 @@ function Vuelve({ quedan }: { quedan: number }) {
 }
 
 /** Al empezar se tiran los dados para saber quién va primero. */
-function Orden({ m, asientos, vista, yo }: PropsCentro & { m: Extract<Momento, { tipo: 'orden' }> }) {
-  const primera = m.ev.rondas[0] ?? []
+function Orden({ m, vista, yo }: PropsCentro & { m: Extract<Momento, { tipo: 'orden' }> }) {
+  const i = m.ev.orden.indexOf(yo)
+  // El orden completo ya está en la fila de arriba
   return (
     <Placa clase="orden-linea" clave={m.id}>
       <Anfitrion pose="pututu" quien="pareja" />
-      <div><h2 aria-live="polite">{m.ev.orden[0] === yo ? 'Empiezas tú' : `Empieza ${nombreDe(vista, m.ev.orden[0]!, yo)}`}</h2>
-        <ol>{m.ev.orden.map((id, i) => { const r = primera.find(x => x.jugador === id); return <li key={id} style={{ ...tono(de(asientos, id)), '--i': i }}><Disco a={de(asientos, id)} tam={30} /><b>{nombreDe(vista, id, yo)}</b><span>{r ? r.dados[0] + r.dados[1] : ''}</span></li> })}</ol></div>
+      <div><h2 aria-live="polite">{i === 0 ? '¡Empiezas tú!' : `Empieza ${nombreDe(vista, m.ev.orden[0]!, yo)}`}</h2>
+        <p>{i > 0 && <>Tú vas <b>{i + 1}.º</b>. </>}Recibes <b>{soles(vista.config.inicial)}</b> para empezar.</p></div>
     </Placa>
   )
 }

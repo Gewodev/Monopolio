@@ -1,14 +1,28 @@
 {
+  "id": "/",
   "name": "PERUPOLY",
   "short_name": "PERUPOLY",
+  "description": "Compra, alquila y negocia por todo el Perú. Un juego de mesa para jugar juntos o en línea.",
   "lang": "es-PE",
-  "start_url": "/jugar",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
   "background_color": "#161320",
   "theme_color": "#161320",
+  "categories": ["games"],
   "icons": [
-    { "src": "/icono.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" },
-    { "src": "/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+    { "src": "/icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "/captura-sorteo.webp", "sizes": "780x1560", "type": "image/webp", "form_factor": "narrow", "label": "Cada quien lanza para saber quién empieza" },
+    { "src": "/captura-dados.webp", "sizes": "780x1560", "type": "image/webp", "form_factor": "narrow", "label": "Lanza los dados desde tu celular" }
+  ],
+  "shortcuts": [
+    { "name": "Jugar en línea", "url": "/linea", "icons": [{ "src": "/icono-192.png", "sizes": "192x192" }] },
+    { "name": "Entrar a una mesa", "url": "/jugar?otra", "icons": [{ "src": "/icono-192.png", "sizes": "192x192" }] }
   ]
 }

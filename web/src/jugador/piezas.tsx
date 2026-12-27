@@ -103,7 +103,7 @@ export function Tacos({ vista, de }: { vista: Vista; de: string }) {
 export function Reloj({ mesa, callado = false }: { mesa: MesaCelular; callado?: boolean }) {
   const vence = mesa.vence.value
   const total = useRef(1)
-  const [quedan, setQuedan] = useState(0)
+  const [quedan, setQuedan] = useState(() => (vence === null ? 0 : Math.max(0, vence - Date.now())))
   useEffect(() => {
     if (vence === null) return
     total.current = Math.max(1, vence - Date.now())

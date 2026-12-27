@@ -108,7 +108,7 @@ export async function escenaFinal(m: Mundo, ev: Extract<Evento, { tipo: 'fin' }>
     await subirUno(m, e, n, altos[n]!, de, parar, () => m.anunciar({ tipo: 'puesto', puesto: e.puesto, jugadores: [{ id: e.id, total: cuanto(e.id) }] }))
   }
 
-  // ── Quien ganó (o quienes empataron): silencio, un plano pegado a los pies y la subida completa
+  // ── Quien ganó: silencio, un plano pegado a los pies y la subida completa
   const ganan = lista.flatMap((e, n) => (e.puesto === 1 ? [n] : []))
   const medio = ganan.reduce((s, n) => s + lista[n]!.x, 0) / ganan.length, juntos = ganan.length > 1
   m.anunciar({ tipo: 'puesto', puesto: 0, jugadores: [] })

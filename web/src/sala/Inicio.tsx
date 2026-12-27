@@ -9,7 +9,11 @@ import { codigoLegible, crearSala, LARGO_SALA, leerSala, rutaDeSala } from '../c
 import { ultimaMesa, ultimaSala } from '../comun/memoria.ts'
 import { irAMesa, leerRegreso } from '../comun/regreso.ts'
 import { LEMA } from '../comun/marca.ts'
+import { Retrato } from '../comun/Retrato.tsx'
+import { Descargar } from './Descargar.tsx'
+import { Configuracion, perfilPropio } from './MiPerfil.tsx'
 import './sala.css'
+import './inicio.css'
 
 const ORDEN = ['totora', 'torito', 'caballo', 'alpaca', 'gallito', 'mototaxi', 'cajon', 'sombrero']
 const PASOS = {
@@ -33,7 +37,8 @@ type Modo = 'local' | 'linea'
 export default function Inicio() {
   const [modo, setModo] = useState<Modo | null>(() => (location.pathname.startsWith('/linea') ? 'linea' : null))
   const [codigo, setCodigo] = useState('')
-  const [abierto, setAbierto] = useState<'unirse' | 'como' | 'creditos' | null>(null)
+  const [abierto, setAbierto] = useState<'unirse' | 'como' | 'creditos' | 'config' | null>(null)
+  const [perfil, setPerfil] = useState(perfilPropio)
   const [creando, setCreando] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [mesa] = useState(ultimaMesa)
@@ -61,18 +66,22 @@ export default function Inicio() {
   const abrir = (que: typeof abierto) => { setCodigo(''); setAbierto(que) }
   return (
     <main class="inicio">
+      <header class="barra-inicio">
+        <button type="button" class="mi-chapa" onClick={() => abrir('config')}><Retrato ficha={perfil.ficha} acabado={perfil.acabado} color={perfil.color} nombre={perfil.nombre} /><span><small>{perfil.nombre ? 'Juegas como' : 'Antes de jugar'}</small><b>{perfil.nombre || 'Pon tu nombre'}</b></span></button>
+        <button type="button" class="volver-modo" aria-label="Configuración" onClick={() => abrir('config')}><Icono nombre="ajustes" tam={26} /></button>
+      </header>
       <section class="portada">
         <h1><Logo /></h1>
         {!modo ? <>
           <p class="lema">{LEMA}. De 2 a 8 personas.</p>
+          {(mesa || sala) && <a class="sigue-partida" href={sala ? rutaDeSala(sala) : `/jugar?s=${mesa}`}><span><small>Tu partida te espera</small><b>{sala ? `Volver a la sala ${codigoLegible(sala)}` : `Volver a la mesa ${mesa}`}</b></span><Icono nombre="flecha" tam={28} /></a>}
           <div class="modos">
             <button type="button" class="modo de-local" onClick={() => elegir('local')}><Icono nombre="tablero" tam={40} /><span><b>Amigos en local</b><small>Juntos, con una pantalla de tablero y tu celular de billetera</small></span></button>
             <button type="button" class="modo de-linea" onClick={() => elegir('linea')}><Icono nombre="conexion" tam={40} /><span><b>Amigos en línea</b><small>Cada quien en su casa, con el tablero en su celular</small></span></button>
           </div>
           <div class="acciones">
-            {(mesa || sala) && <a class="boton" href={sala ? rutaDeSala(sala) : `/jugar?s=${mesa}`}>Volver a {sala ? `la sala ${codigoLegible(sala)}` : `la mesa ${mesa}`}</a>}
-            <BotonGuia clase="boton" />
-            <button class="enlace" onClick={() => abrir('creditos')}>Créditos</button>
+            <Descargar />
+            <BotonGuia clase="boton guia-inicio" />
           </div>
         </> : <div class="portada-modo" key={modo}>
           <header><button type="button" class="volver-modo" aria-label="Volver a elegir cómo jugar" onClick={() => elegir(null)}><Icono nombre="atras" tam={26} /></button>
@@ -98,7 +107,8 @@ export default function Inicio() {
       </section>
       <Anfitrion pose={enLinea ? 'saluda' : 'baile'} clase="portada-chuto" />
       <ul class="portada-fichas" aria-hidden="true">{ORDEN.map((id, i) => <li key={id} style={{ '--i': i }}><img src={retrato(id, (['oro', 'pintado', 'plata'] as const)[i % 3]!)} alt="" /></li>)}</ul>
-      {abierto && (
+      {abierto === 'config' && <Configuracion perfil={perfil} alCambiar={setPerfil} alCerrar={() => setAbierto(null)} alCreditos={() => setAbierto('creditos')} />}
+      {abierto && abierto !== 'config' && (
         <div class="velo" onClick={e => e.target === e.currentTarget && setAbierto(null)}>
           <section class="papel" role="dialog" aria-modal="true" aria-label={abierto === 'unirse' ? 'Entrar con código' : abierto === 'como' ? 'Cómo conectarse' : 'Créditos'}>
             {abierto === 'unirse' ? (
