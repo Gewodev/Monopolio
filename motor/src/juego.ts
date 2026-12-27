@@ -2,7 +2,7 @@ import type { Accion } from './acciones.ts'
 import { esquemaSolicitud } from './acciones.ts'
 import {
   activos, admiteTratos, alquiler, bajada, cima, costoLevantarDe, deTurno, faseMesa, HOTEL, interes, jugador, lanzanAhora, MAX_INTENTOS_COMISARIA, minimoPuja, nivelesDe,
-  liquidable, patrimonio, precioVenta, propiedadesDe, sitiosPara, titulo, tratosPendientes,
+  compararFinal, liquidable, precioVenta, propiedadesDe, sitiosPara, titulo, tratosPendientes,
 } from './consultas.ts'
 import { casillas, COMISARIA, economia, esPropiedad, grupos, mazoDe, mazos, prediosDe, propiedad, propiedades, tarjetas } from './datos.ts'
 import {
@@ -417,11 +417,10 @@ function devolverTarjeta(e: Estado, id: string): void {
 }
 
 function terminar(c: Jugada, motivo: MotivoFin): void {
-  const valor = new Map(activos(c.e).map(j => [j.id, patrimonio(c.e, j.id)]))
-  const orden = activos(c.e).sort((a, b) => (valor.get(b.id) ?? 0) - (valor.get(a.id) ?? 0) || b.efectivo - a.efectivo)
+  const orden = activos(c.e).sort((a, b) => compararFinal(c.e, a.id, b.id))
   const primero = orden[0]
   if (!primero) throw new Error('No queda nadie')
-  const ganadores = orden.filter(j => valor.get(j.id) === valor.get(primero.id) && j.efectivo === primero.efectivo).map(j => j.id)
+  const ganadores = [primero.id]
   const clasificacion = [...orden.map(j => j.id), ...[...c.e.eliminados].reverse()]
   c.e.fases = [{ tipo: 'fin', motivo, ganadores, clasificacion }]
   c.ev.push({ tipo: 'fin', ganadores, clasificacion, motivo })

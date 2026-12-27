@@ -104,6 +104,26 @@ export function balance(e: Vista, id: string): Balance {
   return b
 }
 
+/**
+ * Quién va antes al contar: más patrimonio; si es igual, más dinero, luego más terrenos y al final quien
+ * jugaba más tarde en la ronda, que tuvo la desventaja de no empezar. Nunca da empate.
+ */
+const CRITERIOS = {
+  patrimonio: patrimonio,
+  dinero: (e: Vista, id: string) => jugador(e, id).efectivo,
+  terrenos: (e: Vista, id: string) => propiedadesDe(e, id).length,
+  turno: (e: Vista, id: string) => e.jugadores.findIndex(j => j.id === id),
+}
+export type Criterio = keyof typeof CRITERIOS
+const ORDEN: Criterio[] = ['patrimonio', 'dinero', 'terrenos', 'turno']
+/** Qué separa a dos jugadores en la cuenta final. */
+export const criterioEntre = (e: Vista, a: string, b: string): Criterio => ORDEN.find(c => CRITERIOS[c](e, a) !== CRITERIOS[c](e, b)) ?? 'turno'
+/** Negativo si `a` queda delante de `b`. */
+export const compararFinal = (e: Vista, a: string, b: string): number => {
+  const c = CRITERIOS[criterioEntre(e, a, b)]
+  return c(e, b) - c(e, a)
+}
+
 /** En la última ronda, a quiénes les falta jugar contando a quien tiene el turno. Vacía si todavía no es la última. Uno solo: es la última jugada. */
 export const faltanPorJugar = (e: Vista): string[] =>
   !e.tiempoAgotado || cima(e).tipo === 'fin' ? [] : e.jugadores.slice(e.turno).filter(j => j.activo).map(j => j.id)

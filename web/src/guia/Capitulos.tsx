@@ -515,7 +515,7 @@ export function Ganar({ config }: Props) {
         ))}</ul>
         <figcaption><span class="d">Dinero</span><span class="t">Propiedades</span><span class="c">Casas y hoteles</span></figcaption>
       </figure>
-      <p>Tener más billetes no es ir ganando: en este ejemplo Bruno tiene más dinero que nadie y va último. Si hay empate, decide quien tenga más efectivo.</p>
+      <p>Tener más billetes no es ir ganando: en este ejemplo Bruno tiene más dinero que nadie y va último. Nunca hay empate al final: con el mismo total gana quien tenga más dinero; si también es igual, quien tenga más terrenos, y después quien jugaba más tarde en la ronda.</p>
       <h2>Las reglas de esta mesa</h2>
       <p>Se eligen en la pantalla grande antes de empezar.</p>
       <dl class="guia-mesa">

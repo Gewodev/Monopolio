@@ -11,7 +11,7 @@ const LARGO = 2.6
 
 export interface Escalon {
   id: string
-  /** 1, 2 o 3. En un empate, todos los que ganan llevan el 1. */
+  /** 1, 2 o 3. */
   puesto: number
   x: number
   z: number
@@ -22,11 +22,8 @@ export interface Escalon {
 }
 
 /** Quién va en cada escalón: gana quien está al centro y adelante; segundo a la izquierda y tercero a la derecha. */
-export function escalones(f: Pick<FaseFin, 'ganadores' | 'clasificacion'>): Escalon[] {
-  return f.clasificacion.slice(0, 3).map((id, n) => {
-    const gana = f.ganadores.includes(id), puesto = gana ? 1 : n + 1
-    return { id, puesto, x: [0, -1.64, 1.64][n]!, z: n === 0 ? 0.5 : gana ? 0.3 : 0, alto: ALTO[puesto - 1]!, escala: gana ? (n === 0 ? 2 : 1.7) : 1.65 }
-  })
+export function escalones(f: Pick<FaseFin, 'clasificacion'>): Escalon[] {
+  return f.clasificacion.slice(0, 3).map((id, n) => ({ id, puesto: n + 1, x: [0, -1.64, 1.64][n]!, z: n === 0 ? 0.5 : 0, alto: ALTO[n]!, escala: n === 0 ? 2 : 1.65 }))
 }
 
 /** El podio: un piso oscuro del tamaño del mapa y tres bloques que suben desde abajo con la ficha encima. */

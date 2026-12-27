@@ -9,8 +9,7 @@ import { Disco } from './Placas.tsx'
 import type { Escena } from './escena/index.ts'
 import type { Anuncio, Trozo } from './escena/anuncios.ts'
 
-/** «¡Ganó Rosa!» o, si hay empate, quiénes comparten el primer puesto. */
-export const titular = (nombres: string[]): string => nombres.length > 1 ? `Empatan ${nombres.slice(0, -1).join(', ')} y ${nombres.at(-1)}` : `¡Ganó ${nombres[0]}!`
+export const titular = (nombre: string): string => `¡Ganó ${nombre}!`
 
 /** Dado plano para el rótulo de la suma. */
 const PUNTOS: Record<number, [number, number][]> = {
@@ -67,7 +66,7 @@ export function Relato({ escena, estado, mostrado, asientos, activo }: { escena:
       {anuncio?.tipo === 'puesto' && anuncio.puesto > 0 && (
         <div class={`rotulo-puesto p${anuncio.puesto}`} key={anuncio.puesto} role="status">
           {anuncio.puesto > 1 && <b>{anuncio.puesto}.º</b>}
-          <p><strong>{anuncio.puesto === 1 ? titular(anuncio.jugadores.map(j => de(j.id)?.nombre ?? '')) : de(anuncio.jugadores[0]!.id)?.nombre}</strong>
+          <p><strong>{anuncio.puesto === 1 ? titular(de(anuncio.jugadores[0]!.id)?.nombre ?? '') : de(anuncio.jugadores[0]!.id)?.nombre}</strong>
             <span>{anuncio.jugadores[0]!.total === null ? 'Quebró' : soles(anuncio.jugadores[0]!.total)}</span></p>
         </div>
       )}

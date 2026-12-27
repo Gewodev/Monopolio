@@ -68,14 +68,14 @@ export function crearMesaDemo(params: URLSearchParams): MesaTableroRecuperable {
     /** Anima el aviso de última ronda. */
     async ultimaRonda() { const r = avisarTiempo({ ...estado.value!, tiempoAgotado: false }); if (r.ok) await mesa.jugada(r.eventos, e => Object.assign(e, r.estado)) },
     /** Anima el final completo. En «bancarrota» quiebran todos menos quien va primero. */
-    async terminar(motivo: FaseFin['motivo'] = 'tiempo', empate = false) {
+    async terminar(motivo: FaseFin['motivo'] = 'tiempo') {
       const e = structuredClone(estado.value!)
       e.fases = [{ tipo: 'administrar' }]
       const r = acabarPartida(e)
       const f = r.ok && r.estado.fases[0]
       if (!f || f.tipo !== 'fin') return
       const caen = motivo === 'bancarrota' ? f.clasificacion.slice(1) : []
-      const fin: FaseFin = { ...f, motivo, ganadores: f.clasificacion.slice(0, empate ? 2 : 1) }
+      const fin: FaseFin = { ...f, motivo }
       await mesa.jugada([...caen.slice(0, 1).map(jugador => ({ tipo: 'eliminado' as const, jugador, acreedor: fin.ganadores[0]! })), fin], x => { x.fases = [fin]; x.eliminados = [...caen].reverse(); for (const j of x.jugadores) if (caen.includes(j.id)) { j.activo = false; j.efectivo = 0 } })
     },
     /** Anima `eventos` y deja la mesa como la ponga `cambiar`. */

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import {
-  acabarPartida, accionesPermitidas, accionPorDefecto, avisarTiempo, balance, comprobarInvariantes, esperandoA, faltanPorJugar, patrimonio, recibir, retirarJugador,
+  acabarPartida, accionesPermitidas, accionPorDefecto, avisarTiempo, balance, comprobarInvariantes, criterioEntre, esperandoA, faltanPorJugar, patrimonio, propiedades, recibir, retirarJugador,
   type Estado, type Solicitud,
 } from '../src/index.ts'
 import { cima, dados, dar, darGrupo, efectivo, falla, hacer, jug, nivelar, pagos, partida, semilla } from './ayuda.ts'
@@ -115,6 +115,22 @@ describe('límite de tiempo', () => {
   test('si el último de la ronda ya quebró, la última jugada es de quien va antes', () => {
     const e = partida(); e.tiempoAgotado = true; e.turno = 1; e.jugadores[2]!.activo = false
     expect(faltanPorJugar(e)).toEqual(['b'])
+  })
+  test('nunca hay empate: decide el dinero, luego los terrenos y al final quien jugaba más tarde', () => {
+    const contar = (e: Estado) => { e.fases = [{ tipo: 'administrar' }]; const r = acabarPartida(e); if (!r.ok) throw new Error(r.error); return r.estado }
+    const orden = (e: Estado) => { const f = cima(contar(e)); if (f.tipo !== 'fin') throw new Error(f.tipo); expect(f.ganadores).toEqual([f.clasificacion[0]]); return f.clasificacion }
+    const e = partida()
+    expect(orden(e)).toEqual(['c', 'b', 'a'])
+    expect(criterioEntre(e, 'c', 'b')).toBe('turno')
+    // Igual total, a con menos dinero y más terrenos
+    dar(e, 'a', 35); jug(e, 'a').efectivo -= propiedades.find(p => p.id === 35)!.precio
+    expect(orden(e)).toEqual(['c', 'b', 'a'])
+    expect(criterioEntre(e, 'b', 'a')).toBe('dinero')
+    // Igual total e igual dinero: a tiene dos terrenos que valen lo mismo que el único de b
+    const [caro, x, y] = propiedades.flatMap(p => propiedades.flatMap(q => propiedades.filter(r => q.id < r.id && q.precio + r.precio === p.precio).map(r => [p.id, q.id, r.id] as const)))[0]!
+    const f = partida(); dar(f, 'b', caro); dar(f, 'a', x); dar(f, 'a', y)
+    expect(orden(f)).toEqual(['a', 'b', 'c'])
+    expect(criterioEntre(f, 'a', 'b')).toBe('terrenos')
   })
   test('la mesa puede parar y contar en cualquier momento', () => {
     const e = partida(); dar(e, 'b', 35); e.fases = [{ tipo: 'administrar' }, { tipo: 'deuda', deudor: 'a', partes: [{ a: 'banco', monto: 9000 }], motivo: 'pago' }]
