@@ -1,7 +1,7 @@
 import { casillas, type Evento } from '@soles/motor'
 
 /** Cuánto dura en pantalla cada cosa. Lo usan el tablero, para animar, y el servidor, para no correr el reloj de nadie mientras tanto. */
-export const DADOS = 1150, PASO = 170, SALTO = 620, CARTA = 3400, PAGO = 1500, COMPRA = 900, OBRA = 420, TRUEQUE = 3600, ORDEN = 2400
+export const DADOS = 1150, PASO = 170, SALTO = 620, CARTA = 3400, PAGO = 1500, COMPRA = 900, OBRA = 420, TRUEQUE = 3600, ORDEN = 3000, SORTEO = 2200, EMPATE = 2000
 /** Un recorrido largo se apura: nadie espera doce saltos iguales. */
 export const pasoDe = (pasos: number): number => (Math.abs(pasos) > 7 ? PASO * 0.78 : PASO)
 /** Lo que se paga cayendo en un lugar o por una carta merece verse; lo demás se nota en los saldos. */
@@ -17,6 +17,8 @@ export function recorrido(ev: Extract<Evento, { tipo: 'mover' }>): number[] {
 
 export function duraEvento(ev: Evento): number {
   switch (ev.tipo) {
+    case 'sorteo': return SORTEO
+    case 'empate': return EMPATE
     case 'orden': return ORDEN
     case 'dados': return DADOS
     case 'mover': return Math.abs(ev.pasos) * pasoDe(ev.pasos) + 220

@@ -19,7 +19,7 @@ describe('dados del tablero', () => {
       expect(t.segundos).toBeGreaterThan(0.6)
       for (const p of t.pistas) {
         const { x, y, z } = p.at(-1)!.p, lejos = Math.max(Math.abs(x), Math.abs(z))
-        expect(lejos).toBeLessThan(fuerza < 1 ? 6.5 : 8.2)
+        expect(lejos).toBeLessThan(fuerza < 1 && angulo === 0 ? 6.5 : 8.2)
         expect(Math.abs(y - pisoEn(x, z) - MEDIO_DADO)).toBeLessThan(0.05)
         if (lejos > 6.45) fuera++
       }

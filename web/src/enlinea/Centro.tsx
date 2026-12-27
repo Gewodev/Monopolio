@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
 import {
-  BANCO, casillas, economia, esPropiedad, faltanPorJugar, faseDe, POZO, propiedad, titulo, totalDeuda, tratosPendientes, type Accion, type Motivo, type Opcion, type Trato, type Vista,
+  BANCO, casillas, colaSorteo, economia, esPropiedad, faltanPorJugar, faseDe, POZO, propiedad, titulo, totalDeuda, tratosPendientes, type Accion, type Motivo, type Opcion, type Trato, type Vista,
 } from '@soles/motor'
 import { Billete, CartaMazo, DorsoMazo, Titulo, TituloReves } from '../comun/Cartas.tsx'
 import type { Asiento, Gesto, MesaCelular } from '../comun/contrato.ts'
@@ -41,6 +41,8 @@ const de = (asientos: Asiento[], id: string) => asientos.find(a => a.id === id)
 /** Lo que pasa ahora, en el centro del tablero: los dados, la decisión de quien juega, el dinero que se mueve y la carta que salió. */
 export function Centro(p: PropsCentro) {
   const { momento, vista, yo, ver, asientos } = p
+  if (momento?.tipo === 'sorteo') return <Placa clase="aviso-sorteo" clave={momento.id}><Anfitrion pose="pututu" quien="pareja" /><div><h2 aria-live="polite">¿Quién va primero?</h2><p>Cada persona lanza sus dados. El número más alto empieza.</p></div></Placa>
+  if (momento?.tipo === 'empate') return <Placa clase="aviso-sorteo empate" clave={momento.id}><h2 aria-live="polite">¡Empate!</h2><p class="empatan">{momento.jugadores.map(id => <span key={id}><Disco a={de(asientos, id)} tam={52} /><b>{nombreDe(vista, id, yo)}</b></span>)}</p><p>Sacaron lo mismo y vuelven a lanzar.</p></Placa>
   if (momento?.tipo === 'orden') return <Orden {...p} m={momento} />
   if (momento?.tipo === 'carta') return (
     <Placa clase="sale-carta" clave={momento.id}>
@@ -94,15 +96,18 @@ function Turno(p: PropsCentro) {
 
   const j = vista.jugadores.find(x => x.id === quien), preso = !!vivo.preso[quien]
   const salvo = opcion(opciones, 'usarSalvoconducto'), fianza = opcion(opciones, 'pagarFianza')
+  const sorteo = f.tipo === 'sorteo' ? colaSorteo(f) : null, desempata = !!sorteo?.find(p => p.id === quien)?.empatado
   const toca = libre && mio && !!tirar, termina = libre && mio && f.tipo === 'administrar'
-  const faltan = faltanPorJugar(vista), espero = !mio && libre && !faltan.length && vista.jugadores.find(x => x.id === yo)?.activo ? turnosHasta(vista, yo) : 0
+  const faltan = faltanPorJugar(vista), espero = !mio && libre && !faltan.length && !sorteo && vista.jugadores.find(x => x.id === yo)?.activo ? turnosHasta(vista, yo) : 0
   const conDados = momento?.tipo === 'dados' || toca || (lance && mio) || (!!vivo.dados && !termina)
   const rotulo = momento?.tipo === 'dados' && caida !== tirada ? (mio ? '¡Ahí van!' : `Lanza ${nombreDe(vista, momento.jugador, yo)}`)
     : momento?.tipo === 'dados' ? `${mio ? 'Sacaste' : `${nombreDe(vista, momento.jugador, yo)} sacó`} ${momento.dados[0] + momento.dados[1]}${momento.doble ? ', ¡dobles!' : ''}`
+    : sorteo ? (mio ? '¡Te toca lanzar!' : `Lanza ${nombreDe(vista, quien, yo)}`)
     : mio ? (toca ? (preso ? 'Estás en la Comisaría' : vista.dobles ? '¡Dobles! Lanzas otra vez' : '¡Te toca!') : 'Tu turno') : `Juega ${nombreDe(vista, quien, yo)}`
   const ido = libre && !esperando.includes(yo) ? mesa.info.value?.ausente : undefined
   const linea = !libre ? noticia
     : ido ? quien === ido.quien ? 'Sin conexión, le esperamos' : `Esperamos a ${nombreDe(vista, ido.quien, yo)}`
+    : sorteo ? (desempata ? 'Desempate: vuelven a lanzar' : 'El número más alto empieza')
     : toca ? (preso ? `Intento ${(j?.comisaria ?? 0) + 1} de 3: con dobles sales` : vista.dobles === 2 ? 'Un tercer doble te lleva a la Comisaría' : 'Desliza los dados o tócalos')
     : termina ? 'Construye, cambia o termina'
     : esperando.includes(yo) ? 'Te toca decidir' : f.tipo === 'deuda' ? `${nombreDe(vista, f.deudor, yo)} junta ${soles(totalDeuda(f))}` : f.tipo === 'tirar' ? (vista.dobles ? 'Sacó dobles y lanza otra vez' : 'Va a lanzar los dados') : haciendo(f, vista).replace(/^./, x => x.toUpperCase())

@@ -766,7 +766,7 @@ async function manejar(m: Mundo, ev: Evento, asientos: Asiento[], despues: Estad
     }
     case 'orden': {
       // La cola queda decidida: cada ficha salta cuando se la nombra
-      tomaCasilla(m, 0, { zoom: 0.46, theta: 0.98, phi: cercano(0.35, m.toma.phi), rapidez: 320 })
+      tomaCasilla(m, 0, { zoom: 0.46, theta: 0.98, phi: cercano(0.35, m.toma.phi), dy: -0.24, rapidez: 320 })
       m.anunciar({ tipo: 'orden', orden: ev.orden })
       m.sonido.reproducir('adjudicada')
       await Promise.all([...ev.orden.map(async (id, i) => {

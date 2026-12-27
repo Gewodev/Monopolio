@@ -3,6 +3,9 @@ import '@fontsource-variable/figtree/wght.css'
 import './estilos/tokens.css'
 import './estilos/base.css'
 import { render, type ComponentType } from 'preact'
+import { prepararAplicacion } from './comun/aplicacion.ts'
+
+prepararAplicacion()
 
 // Cada aparato descarga solo su parte: el celular nunca carga la escena del tablero.
 const ruta = location.pathname.replace(/\/+$/, '')

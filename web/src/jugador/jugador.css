@@ -143,3 +143,8 @@
 @media (max-height: 640px) and (orientation: portrait) { .codigo-sala:has(.espera-botones) > .huanca-caja { display: none; } }
 .vitrina > header { gap: 10px; } .vitrina > header span { white-space: nowrap; }
 @media (orientation: landscape) and (max-width: 760px) { .vitrina > header .logo { --logo: 1.25rem; } }
+
+/* Salir: siempre a la vista y siempre con pregunta */
+.al-inicio { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--noche-3); color: var(--claro); } .codigo-sala > .al-inicio, .codigo-pie > .al-inicio { position: absolute; left: max(14px, env(safe-area-inset-left)); top: max(14px, env(safe-area-inset-top)); z-index: 2; }
+.hoja-salir { width: min(100%, 400px); display: grid; gap: 14px; padding: 24px 20px 20px; border-radius: 24px; background: var(--noche-2); color: var(--claro); } .hoja-salir h2 { font-size: 1.5rem; } .hoja-salir p { font-weight: 600; line-height: 1.45; color: var(--claro-2); } .hoja-salir p b { color: var(--dinero); } .hoja-salir .boton { width: 100%; }
+.velo-cel { position: fixed; z-index: 90; inset: 0; display: grid; place-items: center; padding: 20px; background: rgb(8 14 32 / .74); animation: aparece 160ms; } @keyframes aparece { from { opacity: 0; } }

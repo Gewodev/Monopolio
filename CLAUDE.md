@@ -12,7 +12,9 @@ Juego de mesa digital de compra y alquiler de propiedades, ambientado en el Per�
 - Reglas clásicas completas: subasta, construcción pareja, hipoteca, comisaría, tratos, bancarrota. Configurables antes de empezar.
 - Las fichas, casas y hoteles se modelan en Blender.
 - Quiere nivel de juego de consola, algo más minimalista y muy dinámico: tipografía y botones nuevos, celular sin espacios vacíos ni textos cortados, jugadores alrededor del tablero sin bloques simples.
-- Los dados se lanzan deslizando en el celular y caen en el tablero; la cámara sigue la ficha casilla por casilla.
+- Cada partida empieza con un sorteo: cada quien lanza y el número más alto va primero; quien empata vuelve a lanzar. Ese empate es solo del sorteo.
+- Los intercambios están siempre abiertos, también en el turno de otro: no es una opción.
+- Los dados se lanzan deslizando en el celular y caen en el tablero, con física realista y sin paredes invisibles; la cámara sigue la ficha casilla por casilla.
 - Cartas y billetes con tamaño y proporción de la vida real, pero con diseño propio.
 - Trabaja por versiones: entrega algo jugable, recibe comentarios, propone mejoras y las valida con el usuario antes de hacerlas.
 - Quiere calidad alta de diseño y experiencia de uso. Usa las skills que apliquen si están instaladas: `blender`, `threejs`, `3dviz-pro-max`, `frontend-design`, `impeccable`, `animacion-ui`, `test-driven-development`.
@@ -41,7 +43,7 @@ Juego de mesa digital de compra y alquiler de propiedades, ambientado en el Per�
 ## Cómo se trabaja
 - `JUGAR.cmd` compila lo necesario y enciende el servidor en el puerto 8080. Desarrollo: `pnpm --filter @soles/relevo start` y `pnpm --filter @soles/web dev` (5173).
 - Pruebas: `pnpm test`. Tipos: `pnpm typecheck`. Economía: `pnpm simular`.
-- Pantallas del celular sin red: `/jugar?demo=compra|subasta|deuda|trato|comisaria|colocar|rica|sala|fin|partida|cobro|pago|carta|espera|cambio|ideas|propio|peaje|debes|corto|puja|sinefectivo|truque|quiebra|cierres|propuesto` (solo en desarrollo). Tablero sin red: `/tablero?demo=sala|turno|compra|pobre|subasta|trato|tratolleno|aparte|suceso|deuda|colocar|fin&n=0..8`, y `mesa.jugada(eventos, cambiar)` en la consola anima lo que haga falta. Escena 3D: `/escena-demo.html`. Mesa llena de verdad: `web/pruebas/mesa-llena.ts`.
+- Pantallas del celular sin red: `/jugar?demo=sorteo|compra|subasta|deuda|trato|comisaria|colocar|rica|sala|fin|partida|cobro|pago|carta|espera|cambio|ideas|propio|peaje|debes|corto|puja|sinefectivo|truque|quiebra|cierres|propuesto` (solo en desarrollo). Tablero sin red: `/tablero?demo=sala|sorteo|turno|compra|pobre|subasta|trato|tratolleno|aparte|suceso|deuda|colocar|fin&n=0..8`, y `mesa.jugada(eventos, cambiar)` en la consola anima lo que haga falta. Escena 3D: `/escena-demo.html`. Mesa llena de verdad: `web/pruebas/mesa-llena.ts`.
 - La guía «Cómo se juega» está en `web/src/guia/`: montos y prácticas salen del motor, pero sus frases no. Si cambias una regla en `motor/`, revisa `Capitulos.tsx`.
 - `web/src/comun/contrato.ts` es el contrato entre tablero, celular y escena: cambiarlo afecta a los tres.
 - Isologo: `node arte/logo/logo.mjs` (letras y llama en `arte/logo/trazos.mjs`) escribe logo, iconos y la palabra de las cartas; luego hay que reimprimir `tablero.mjs centro` y `cartas.mjs dorso-titulo`. Lleva tilde solo en el dibujo; en los textos es PERUPOLY.

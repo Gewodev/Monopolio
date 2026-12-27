@@ -1,7 +1,7 @@
 import { batch, signal, type ReadonlySignal } from '@preact/signals'
 import { casillas, type Evento, type NombreMazo, type Trato, type Vista } from '@soles/motor'
 import type { MesaCelular } from '../comun/contrato.ts'
-import { CARTA, COMPRA, DADOS, OBRA, ORDEN, PAGO, pasoDe, recorrido, SALTO, SE_VE, tandas, TRUEQUE } from './ritmo.ts'
+import { CARTA, COMPRA, DADOS, EMPATE, OBRA, ORDEN, PAGO, pasoDe, recorrido, SALTO, SE_VE, SORTEO, tandas, TRUEQUE } from './ritmo.ts'
 
 /**
  * En línea cada celular es su propio tablero. El servidor manda el resultado y lo ocurrido de una vez; aquí se cuenta en orden:
@@ -9,6 +9,8 @@ import { CARTA, COMPRA, DADOS, OBRA, ORDEN, PAGO, pasoDe, recorrido, SALTO, SE_V
  */
 type Dinero = Extract<Evento, { tipo: 'dinero' }>
 export type Momento = { id: number } & (
+  | { tipo: 'sorteo' }
+  | { tipo: 'empate'; jugadores: string[] }
   | { tipo: 'orden'; ev: Extract<Evento, { tipo: 'orden' }> }
   | { tipo: 'dados'; jugador: string; dados: [number, number]; doble: boolean }
   | { tipo: 'carta'; jugador: string; mazo: NombreMazo; tarjeta: string }
@@ -25,6 +27,8 @@ export interface Vivo {
   nivel: Record<number, number>
   turno: string | null
   dados: [number, number] | null
+  /** Casilla que la cámara mira de cerca mientras alguien avanza. */
+  foco: number | null
 }
 export interface Cola {
   /** La partida hasta la última jugada que ya se contó. */
@@ -48,10 +52,10 @@ export function vivoDe(v: Vista): Vivo {
   return {
     casilla: por(j => j.casilla), preso: por(j => j.comisaria !== null), efectivo: por(j => j.efectivo),
     dueno: Object.fromEntries(titulos.map(([c, t]) => [c, t.dueno])), nivel: Object.fromEntries(titulos.map(([c, t]) => [c, t.nivel])),
-    turno: v.jugadores[v.turno]?.id ?? null, dados: v.dados,
+    turno: v.jugadores[v.turno]?.id ?? null, dados: v.dados, foco: null,
   }
 }
-const NADA: Vivo = { casilla: {}, preso: {}, efectivo: {}, dueno: {}, nivel: {}, turno: null, dados: null }
+const NADA: Vivo = { casilla: {}, preso: {}, efectivo: {}, dueno: {}, nivel: {}, turno: null, dados: null, foco: null }
 
 export function crearCola(mesa: Pick<MesaCelular, 'alPasar' | 'vista'>): Cola {
   const vista = signal<Vista | null>(mesa.vista.value)
@@ -75,13 +79,16 @@ export function crearCola(mesa: Pick<MesaCelular, 'alPasar' | 'vista'>): Cola {
     const ev = tanda[0]!, id = ++serie
     for (const e of tanda) for (const cb of oyentes) cb(e, v)
     switch (ev.tipo) {
+      case 'sorteo': momento.value = { id, tipo: 'sorteo' }; return espera(SORTEO)
+      case 'empate': momento.value = { id, tipo: 'empate', jugadores: ev.jugadores }; return espera(EMPATE)
       case 'orden': momento.value = { id, tipo: 'orden', ev }; return espera(ORDEN)
       case 'turno': cambiar({ turno: ev.jugador, dados: null }); return
       case 'dados': batch(() => { cambiar({ dados: ev.dados, turno: vivo.value.turno ?? ev.jugador }); momento.value = { id, tipo: 'dados', jugador: ev.jugador, dados: ev.dados, doble: ev.doble } }); return espera(DADOS)
       case 'mover':
-        for (const casilla of recorrido(ev)) { if (cerrada || document.hidden) break; mover(ev.jugador, casilla); await espera(pasoDe(ev.pasos)) }
+        for (const casilla of recorrido(ev)) { if (cerrada || document.hidden) break; mover(ev.jugador, casilla); cambiar({ foco: casilla }); await espera(pasoDe(ev.pasos)) }
         mover(ev.jugador, ev.hasta)
-        return espera(220)
+        await espera(220)
+        return cambiar({ foco: null })
       case 'entraComisaria': batch(() => { mover(ev.jugador, COMISARIA); cambiar({ preso: { ...vivo.value.preso, [ev.jugador]: true } }) }); return espera(SALTO)
       case 'saleComisaria': cambiar({ preso: { ...vivo.value.preso, [ev.jugador]: false } }); return
       case 'tarjeta': momento.value = { id, tipo: 'carta', jugador: ev.jugador, mazo: ev.mazo, tarjeta: ev.tarjeta }; return espera(CARTA)

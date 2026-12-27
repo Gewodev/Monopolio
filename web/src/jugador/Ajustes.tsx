@@ -4,6 +4,7 @@ import { ACABADOS, COLORES } from '../comun/catalogo.ts'
 import { ajustes, cambiarAjustes, puedeVibrar } from '../comun/ajustes.ts'
 import { BotonGuia } from '../guia/BotonGuia.tsx'
 import { CodigoRegreso } from './CodigoRegreso.tsx'
+import { Icono } from './iconos.tsx'
 import { Escena } from './piezas.tsx'
 
 interface Props {
@@ -12,13 +13,13 @@ interface Props {
   pin: string | null
   asientos: Asiento[]
   onCerrar: () => void
+  alSalir: () => void
 }
 
 /** Perfil y ajustes del celular. Nombre, color y acabado van al tablero; el resto se guarda aquí. */
-export function Ajustes({ mesa, asiento, pin, asientos, onCerrar }: Props) {
+export function Ajustes({ mesa, asiento, pin, asientos, onCerrar, alSalir }: Props) {
   const [nombre, setNombre] = useState(asiento?.nombre ?? '')
   const [error, setError] = useState<string | null>(null)
-  const [salir, setSalir] = useState(false)
   const a = ajustes.value
 
   async function guardar(cambios: { nombre?: string; color?: string; acabado?: Acabado }): Promise<void> {
@@ -52,12 +53,7 @@ export function Ajustes({ mesa, asiento, pin, asientos, onCerrar }: Props) {
         <Interruptor etiqueta="Letra más grande" activo={a.textoGrande} onCambio={v => cambiarAjustes({ textoGrande: v })} />
       </div>
       {error && <p class="error" role="alert">{error}</p>}
-      {!salir ? <button class="boton contorno peligro" type="button" onClick={() => setSalir(true)}>Salir de la partida</button> : (
-        <div class="confirmar" role="alertdialog" aria-label="Confirmar salida">
-          <p>Tu lugar te espera: puedes volver cuando quieras desde este celular, o desde otro con tu código <b>{pin}</b>.</p>
-          <div class="par"><button class="boton oscuro" type="button" onClick={() => setSalir(false)}>Seguir jugando</button><button class="boton contorno peligro" type="button" onClick={() => mesa.salir()}>Sí, salir</button></div>
-        </div>
-      )}
+      <button class="boton contorno peligro" type="button" onClick={alSalir}><Icono nombre="salir" tam={22} />Salir de la partida</button>
     </Escena>
   )
 }

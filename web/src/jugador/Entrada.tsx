@@ -11,6 +11,7 @@ import { BotonGuia } from '../guia/BotonGuia.tsx'
 import { Icono } from './iconos.tsx'
 import { Disco, tono } from './piezas.tsx'
 import { Retrato } from './retrato.tsx'
+import { AlInicio } from './Salir.tsx'
 
 /** Primero se ve y se puede escribir; el visor 3D se monta cuando el celular queda libre. Mientras, está el retrato. */
 const desocupado = (): Promise<void> => new Promise(r => {
@@ -39,6 +40,7 @@ export function CodigoSala({ error }: { error?: string }) {
   }
   return (
     <main class="pantalla centrada codigo-sala">
+      <AlInicio />
       <Logo />
       <Anfitrion pose="saluda" quien="pareja" />
       <div class="codigo-pie">
@@ -99,7 +101,7 @@ export function Personaje({ mesa, info: { asientos, sala, config }, yo, alCerrar
   return (
     <form class="pantalla entrada" style={{ '--c': c.hex, '--t': c.tinta }} onSubmit={e => { e.preventDefault(); if (!falta && !ocupado) void entrar() }}>
       <section class="vitrina">
-        <header><Logo forma="lado" /><span>{esSalaEnLinea(info.sala) ? 'Sala' : 'Mesa'} <b>{codigoLegible(info.sala)}</b></span></header>
+        <header>{!yo && <AlInicio />}<Logo forma="lado" /><span>{esSalaEnLinea(info.sala) ? 'Sala' : 'Mesa'} <b>{codigoLegible(info.sala)}</b></span></header>
         <FichaVisor ficha={ficha} color={color} acabado={acabado} />
         <div class="vitrina-pie">
           <p><b>{fichaDe(ficha).nombre}</b>{fichaDe(ficha).lema}</p>

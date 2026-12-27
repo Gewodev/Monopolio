@@ -46,7 +46,7 @@ export function Avisos({ mesa, estado }: { mesa: MesaTablero; estado: Estado }) 
 
   let aviso = null
   if (!animando) switch (f.tipo) {
-    case 'sorteo': aviso = <><Cara id={turno.id} /><p><Nombre id={turno.id} /> lanza para su turno: desliza los dados en tu celular</p></>; break
+    case 'sorteo': aviso = <><Cara id={turno.id} /><p><Nombre id={turno.id} />, desliza los dados en tu celular</p></>; break
     case 'tirar': aviso = <><Cara id={turno.id} /><p><Nombre id={turno.id} /> {turno.comisaria !== null ? 'busca salir de la Comisaría' : estado.dobles ? 'sacó dobles y lanza otra vez' : 'lanza los dados desde su celular'}</p></>; break
     case 'administrar': aviso = <><Cara id={turno.id} /><p><Nombre id={turno.id} /> puede construir, negociar o terminar</p></>; break
     case 'decidirCompra': {
